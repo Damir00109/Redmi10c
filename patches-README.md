@@ -19,7 +19,7 @@
 | `05-ufs-khaje` | UFS host/core quirks + QMP UFS PHY |
 | `06-ipa-sm6225` | IPA PAS memory setup |
 | `07-clk-interconnect-soc` | GCC/DISPCC/GPUCC SM6375, alpha PLL, interconnect, soc/qcom |
-| `08-audio-sm6225` | LPASS макросы, wcd937x, q6asm/q6core, SoundWire, hci_qca |
+| `08-audio-sm6225` | LPASS/q6*, SoundWire, hci_qca |
 | `09-display-gpu` | MSM DSI PHY, MDSS, GPU, панель FT8006S |
 | `10-usb` | dwc3, qusb2/snps-femto PHY, wusb3801 |
 | `11-new-drivers` | написанные с нуля: sh366101, smb1351, aw87xxx, wl2866d, fts_spi, i2c-geni, geni-serial |

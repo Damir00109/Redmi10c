@@ -28,7 +28,7 @@ DT-модель: `RAIN KHAJE IDP nopmi`.
 | 13 | VCM (AF) | **GT9764** | i2c0-000c, в модуле задней камеры | GIANTEC | **NORMAL** (пробивается; автофокус внутри CAMSS-пути) |
 | 14 | EEPROM камер | at24: 24c128 + 24c64 + 24c02 | i2c0-51/i2c1-51 | Atmel-compat | **FULL** (читаются, содержимое верифицировано) |
 | 15 | Питание камер | **WL2866D** LDO-PMIC | i2c2-0028 | WillSemi | **FULL** |
-| 16 | Аудиокодек | **WCD937x** (WCD9375-класс, 2 SWR-slave) | SoundWire swr0/1 | Qualcomm | **NORMAL** (карта/PCM/1135 миксеров на месте, BT-аудио работает; локальный маршрут (динамик) в PulseAudio не поднят — только `auto_null`) |
+| 16 | Аудиокодек | **WCD937x** (WCD9375-класс, 2 SWR-slave) | SoundWire swr0/1 | Qualcomm | **NORMAL** |
 | 17 | Усилитель динамика | **AW87xxx** PA | i2c2-0058 | Awinic | **FULL** |
 | 18 | Акселерометр | **SC7A20** | SSC (SLPI) | Silan | **FULL** — ядерных IIO нет (шина DSP), данные идут через `hexagonrpcd`/libssc и публикуются в приложения мостом `rain-sensor-bridge` (`net.hadess.SensorProxy`) |
 | 19 | ALS + Proximity | **TMD2755** | SSC (SLPI) | ams AG | **FULL** (ALS и proximity — через мост `rain-sensor-bridge`: `LightLevel`, `ProximityNear`) |
@@ -113,8 +113,6 @@ DT-модель: `RAIN KHAJE IDP nopmi`.
 | USB-C порт | DWC3 + CC-контроллеры | данные + зарядка | **NORMAL** (data/charge OK; роль-менеджмент CC частично) |
 | Батарея | SMB1351 + SH366101 | ~5000 мАч | **FULL** |
 | Динамик | AW87xxx PA | громкоговоритель | **FULL** |
-| Ресивер | WCD937x | телефонный динамик | **LOW** — DAPM-граф содержит `EAR/EAR_RDAC/EAR_PA`/`RX_EAR Mode`, но локальная карта не открывается (EINVAL) → нужен UCM/routing (блок D) |
-| Микрофоны ×2 | аналог → WCD937x ADC | основной + шумодав | **LOW** — микшеры есть (`ADC1..3`), но локальная карта **не открывается** (`arecord`/`aplay` → EINVAL) — нет UCM/routing (блок D) |
 | Джек 3.5мм | WCD937x MBHC + FSA4480 | детект + кнопки гарнитуры | **FULL** |
 | Кнопки | pon (pwrkey/resin) + gpio-keys | power, vol± | **FULL** |
 | Fingerprint | FPC rear | биометрия | **NOT SUPPORTED** |

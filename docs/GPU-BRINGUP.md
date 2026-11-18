@@ -66,7 +66,7 @@ dmesg errors по GPU: нет (остались только psci/Bluetooth — 
 
 - **`out/boot-GOOD8-gpu-full.img`** (`15b0112e…`) — **GPU полностью работает**
 - `out/boot-GOOD7-gpu.img` (`41cdd158…`) — GPU поднимался, но OPP падал
-- звуковые: `boot-GOOD{,2,3,4,5,6}` (GOOD6 = `c6da05c3…`)
+- `boot-GOOD{,2,3,4,5,6}` (GOOD6 = `c6da05c3…`)
 
 ## Таблица частот (исправлено 2026-09-25)
 

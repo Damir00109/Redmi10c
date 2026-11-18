@@ -1,6 +1,0 @@
->Music
- Voice
- Bypass
- Fm
- Receiver
- Off

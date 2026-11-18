@@ -14,7 +14,7 @@ Mainline Linux на Xiaomi Redmi 10C (`rain`/`fog`, Qualcomm SM6225 «Khaje»):
 | `initramfs/` | Rescue-initramfs (shell на экране и через USB ACM, без rootfs) |
 | `rootfs/` | **Ubuntu-rootfs**: `build-rootfs.sh`, `pivot-init` (mount `cust` → `switch_root`), `tools/rain-overlay/` (systemd-юниты, netplan, скрипты), `tools/rain-loc-tool.c` (A-GPS) |
 | `tools/` | `fetch-firmware.sh` (прошивки + sensors из релиза), `pack-firmware.sh`, `regen-patch.sh`, `boot-and-check.sh` |
-| `docs/` | Разборы bring-up (GPU, IPA, cellular, audio, …) |
+| `docs/` | Разборы bring-up (GPU, IPA, cellular, …) |
 
 ## Поддерживаемые устройства
 
@@ -74,7 +74,7 @@ Location + `gnss-share`, A-GPS-бандл из mainline). Не работает:
 | `build.sh` | Один скрипт: clone → patch → build kernel → build initramfs → pack boot image |
 | `rootfs/build-rootfs.sh` | Ubuntu 26.04 rootfs: apt в chroot (qemu binfmt) → пользователи → `rain-overlay` → `rain-loc-tool` → ext4 + sparse |
 | `rootfs/pivot-init` | initramfs: монтирует `PARTLABEL=cust` и делает `switch_root` в Ubuntu |
-| `rootfs/tools/rain-overlay/` | systemd-юниты и скрипты: `rain-stable-boot`, `rain-audio`, `rain-bt`, `sensors-setup` + `hexagonrpcd-*`, `rain-gps` + `gnss-share`/`gnss-keepalive`, `uim-provision`/`uim-hotplug`, `qcom-firmware-stage`, netplan, udev-правила |
+| `rootfs/tools/rain-overlay/` | systemd-юниты и скрипты: `rain-stable-boot`, `rain-bt`, `sensors-setup` + `hexagonrpcd-*`, `rain-gps` + `gnss-share`/`gnss-keepalive`, `uim-provision`/`uim-hotplug`, `qcom-firmware-stage`, netplan, udev-правила |
 | `rootfs/tools/rain-loc-tool.c` | A-GPS-бандл вендорского HAL через libqmi напрямую (UTC-время, SUPL, режим, XTRA-орбиты) — `qmicli` этого не умеет |
 | `tools/fetch-firmware.sh` | Тянет из GitHub-релиза `firmware/` (ADSP/модем/WLAN/BT/GPU/тач), `qcom/` (-R дерево) и `sensors/` (hexagonrpcd + musl) |
 | `out/` | Локальные исходники, сборка и готовый образ (не коммитятся) |
@@ -99,7 +99,7 @@ Location + `gnss-share`, A-GPS-бандл из mainline). Не работает:
   - `[Firmware Bug]: Kernel image misaligned at boot, please fix your bootloader!`
   - `psci: [Firmware Bug]: failed to set PC mode: -3`
 - Из `.config` вырезаны мусорные built-in драйверы: Intel (e1000/e1000e/igb/igbvf/ixgbe/i40e/ice), Marvell (sky2, mvneta, mvpp2), Hisilicon HNS/HNS3, ThunderX, SMSC, TI, Freescale ENETC, TUN/TAP/VETH/VIRTIO_NET и др.
-- Дополнительно убраны: PCI/PCIe host controllers, USB host HCD, USB HID/storage, SATA/PATA/RAID, MMC/SD, звук (SND), IIO, media, HID-периферия других вендоров.
+- Дополнительно убраны: PCI/PCIe host controllers, USB host HCD, USB HID/storage, SATA/PATA/RAID, MMC/SD, SND, IIO, media, HID-периферия других вендоров.
 - Отключены все vendor-платформы в `Platform selection` — оставлен только `ARCH_QCOM`. Вместе с ними выпали чужие clock/pinctrl/soc-драйверы (`hisi_rng`, `imx_sm_bbm_key`, `pinctrl_bcm2835` и т.п.).
 - Убраны драйверы без `depends on ARCH_*`: XEN, CAN, NET_DSA, ChromeOS EC, USB-net адаптеры, ethernet PHY/MAC (`QCOM_EMAC` в т.ч.), Broadcom Wi-Fi/BT, чужие MFD-PMIC (AXP20X, RK8XX, MT63xx, TPS*, ROHM, SEC, HI6421), MTD flash (CFI/PHYSMAP/DENALI/SPI_NOR), TPM TIS, TI/NXP/Cadence/misc.
 - Выключены целые мёртвые подсистемы: `CONFIG_ACPI` (DT-only устройство), `CONFIG_KVM`/`VIRTUALIZATION`/`PARAVIRT`, `CONFIG_HIBERNATION`, IPMI, PS/2-стек (`MOUSE_PS2`/`KEYBOARD_ATKBD`), USB host `ISP1760`, ULPI.
@@ -113,50 +113,6 @@ Location + `gnss-share`, A-GPS-бандл из mainline). Не работает:
 - Тачскрин end-to-end проверен: реальные evdev-события с координатами/давлением (`MT_X=360 MT_Y=903 MT_PRESS=37..51 BTN_TOUCH=1`), IRQ fts_ts инкрементится при касаниях. Input-нода: `/dev/input/event4` (`fts_ts`, может сдвигаться при добавлении устройств).
 - Термистор вспышки работает: `pm6125_adc` + канал `camera_flash_therm` (ADC5_GPIO1_100K_PU, ch 0x52, 100K-PU, ratiometric); читается как `in_temp_camera_flash_therm_input` в миллиградусах (~33°C). `CONFIG_IIO=y` + `QCOM_SPMI_ADC5=y`.
 - SD-карта работает: `sdhc_2` (mmc@4784000, `sdhci-msm-v5`) + `CONFIG_MMC_SDHCI_MSM=y`; QDSD-пады 117-119, `broken-cd` (CD gpio88 в reserved). Карта видна как `/dev/mmcblk0`, SDR104, чтение 77 MB/s.
-- **Звук (динамик) работает** — mainline-стек доведён до воспроизведения, вендор-паритет по SWR и кодеку:
-  - `swr0` (RX-мастер `a610000`): был неверный `iface`-клок (`q6afecc LPASS_HW_DCODEC_VOTE`), а гейт SWR-клока живёт в RX-макро (`swclk_gate_enable` → `CDC_RX_CLK_RST_CTRL_SWR_CONTROL`). Исправлено на `<&lpass_rx_macro>` + `resets = <&lpass_audiocc LPASS_AUDIO_SWR_RX_CGCR>`; добавлен `qcom,swrm-hctl-reg` (HCTL/div2 для v1.6.0) обоим мастерам.
-  - DAI-link `WCD Playback`: `RX_CODEC_DMA_RX_1` ↔ `<&lpass_rx_macro 1>` (AIF2). Было `lpass_rx_macro 0` (AIF1) → DAPM-путь AIF не питался, DSP не сливал буфер (`hw_ptr=0`).
-  - **Форма кадра SWR как у вендора** (`bengal-port-config.h`/`swr-mstr-ctrl.c`, khaje): `rows=50, cols=2` + поле `SSP_PERIOD=47` в `FRAME_CTRL` (mainline писал `cols=16` и не писал SSP вообще). Именно это убрало «хрип/фарш».
-  - **Порты SWR** приведены к вендорским khaje: `sinterval-low=<3 31 31 7 0>`, `offset1=<1 0 11 1 0>`, `lane-control=<0 0 0 0 0>`.
-  - `q6asm_dai_ack()`: защита от underflow `appl_ptr - queue_ptr` (после XRUN разность уходила в минус → ~750k «буферов» → runaway → soft lockup).
-  - `RX HPH Mode`: исправлена таблица enum (была смещена на 1 — выбор «CLS_AB» реально включал `CLS_H_LOHIFI`); дефолт `CLS_H_ULP` (как у вендора). Добавлен контроль `AUX PATH Mode` (HP/NORMAL) = бит 6 `WCD937X_DIGITAL_CDC_PATH_MODE`.
-  - AUX-PA кодека приведён к вендору (убраны лишние биты 6/7 в `ANA_RX_SUPPLIES`, `PDM_WD_CTL2=0x05`); таблица reg-дефолтов кодека — 2 значения к вендору (`ANA_EAR=0x40`, `MBHC_TEST_CTL=0x30`). class-H у нас и так идентичен вендорскому.
-  - PA `aw87xxx-mini`: профиль Music = вендорские рантайм-значения (`0x59=0x4A, 0x06=0x0E, 0x66=0x10, 0x67=0x23, 0x72=0xFE, 0x76=0x04, 0x77=0x00, 0x78=0x01`). `0x60` — динамический статус PA (не конфиг).
-  - Надёжность: `pm_runtime_forbid` для SWR-мастера и кодека (повторные прогоны стабильны), `hung_task_panic=1`+`panic=15` в init (cmdline из boot-образа перекрывается `vendor_boot`), debugfs монтируется в init (доступен покер `wcd937x-reg`).
-  - **Mute/unmute RX3** (как вендорское болеро-событие): `POST_PMU` снимает mute AUX-PGA, `PRE_PMD` глушит **до** снятия питания — заметно убрало щелчок и шум переходного процесса.
-  - **PA в покое выключен** (как в Android): обёртка `/bin/play <файл>` включает усилитель на время воспроизведения и гасит после — постоянный шум усилителя в простое убран.
-  - **Остаточный шум:** ВЧ-шипение (3–16 кГц) во время воспроизведения — это **аналоговая шумовая полка кодекса WCD937x**, которую усиливает PA; в Android её нет из-за калибровки **ACDB** (грузится userspace-HAL). Полный разбор — `docs/audio/NOISE-ANALYSIS.md`.
-- Стабильность прогнана (лог `logs/stress-soak-test.log`): CPU burn 8 ядер × 60с (load 5.06, пик 41°C), md5-hammer 4×45с на 256MB, UFS read storm 40с, 1.2GB tmpfs fill — без OOM/сталлов. 15-мин idle soak: 15/15 сэмплов ноль RCU stalls, температурный дрейф <1.5°C, зарядка 96→98%. **Известный триггер зависания:** `devmem` по TLMM gpio-регистрам вешает шину (сырой MMIO к неразрешённой зоне) — не трогать; с шеллом/FF-ioctl работает всё.
-- Тачскрин работает: downstream-драйвер `fts_spi` (Focaltech FT8006S, Xinli) в `drivers/input/touchscreen/fts_spi/` — probed по spi-gpio bitbang, `event3` с multitouch ABS, IRQ gpio80 флудит при касаниях. **Важно:** IC не имеет постоянной app-прошивки — грузится в boot mode, драйвер заливает `focaltech_ts_fw_xinli.bin` в PRAM при каждом probe (как в Android). Файл извлечён из `/vendor/firmware/` и лежит в `initramfs/lib/firmware/` → `/lib/firmware/` в образе.
-
-## Звук: тест динамика
-
-```sh
-tinymix set 'RX_CODEC_DMA_RX_1 Audio Mixer MultiMedia1' 1
-tinymix set 'RX_MACRO RX2 MUX' AIF2_PB
-tinymix set 'RX INT2_1 MIX1 INP0' RX2
-tinymix set 'AUX_RDAC Switch' 1
-tinymix set 'LO Switch' 1                 # SWR-порт 4 (AUX/RDAC4)
-tinymix set 'AUX_HPF Switch' 1
-tinymix set 'AUX PATH Mode' HP_MODE       # бит 6 WCD937X_DIGITAL_CDC_PATH_MODE
-tinymix set 'RX HPH Mode' CLS_H_ULP       # вендорский дефолт class-H
-tinymix set 'RX_RX2 Digital Volume' 84    # 0 дБ (совпадает с вендорским runtime)
-play /SAO-20s-mono16-norm.wav             # PA вкл/выкл автоматически (как в Android)
-```
-
-`play` — обёртка над `tinyplay`: включает PA (`mode=music`) только на время
-воспроизведения и выключает после, поэтому в покое динамик молчит.
-
-Тестовые файлы в образе: `/SAO-20s-mono16-norm.wav` (60%), `-mid` (25%), `-mono16.wav` (5%),
-`/SAO-20s-silence.wav` (чистая тишина), `/SAO-20s-quiet.wav` (±1 LSB),
-`/test-1k.wav`, `/test-1k-mono.wav`. Пустая дорожка без файла — `pcm-hold <сек>`.
-
-Отладка: `/sys/kernel/debug/wcd937x-reg` (покер регистров кодека, debugfs монтируется в init):
-```sh
-echo 3128 > /sys/kernel/debug/wcd937x-reg        # прочитать -> dmesg | grep wcd937x-dbg
-echo "30b4 1" > /sys/kernel/debug/wcd937x-reg    # записать
-```
-
 ## Требования к хосту
 
 ```bash

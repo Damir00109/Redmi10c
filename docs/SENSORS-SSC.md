@@ -94,7 +94,7 @@ fog/rain», а каталог `rain`, поэтому `-R` в юните пока
 
 - `rain-sensor-suspend.service` (`Before=sleep.target`) гасит оба `hexagonrpcd`:
   удерживаемая fastrpc-сессия роняет `frpc_dsp` после resume, remoteproc
-  перезапускает весь ADSP, и от этого сыпались SoundWire/кодек.
+  перезапускает весь ADSP,.
 - `rain-sensor-resume.service` поднимает их обратно (иначе сенсоры мертвы до
   ребута). В upstream-юните sensorspd это делается через
   `Conflicts/Before=suspend.target` + `Restart=always` — кандидат на упрощение.

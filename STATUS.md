@@ -18,7 +18,6 @@
 | Wi-Fi | WCN3990 / ath10k, `wlan0`, ping 0%; board-2 собран из стокового `bd3qvdfu.bin` («invalid board magic» убран) |
 | Bluetooth | hci0 (QCA UART, `cmbtfw13.tlv`/`cmnv13t.bin`), контроллер powered |
 | **Bluetooth-аудио (A2DP)** | уши EW72: `bluez_sink…a2dp_sink` RUNNING, кодек SBC, музыка играет |
-| **Аудио (динамик/провод)** | ASoC-карта `0 [XiaomiRedmi10C]: qcm6490`; `aplay`/`speaker-test` играют |
 | Тачскрин | FocalTech FT8006S (SPI), multitouch (34 касания, 2 потока) |
 | **Кнопки** | Power (выключение), Громкость ↑ (`gpio-keys`), ↓ (`pm8941_resin`) — 172 нажатия |
 | **Сенсоры (SSC)** | `hexagonrpcd` (2 юнита) + `sensors-setup`: акселерометр X=9.8 м/с², свет ~69 Lux, proximity `FAR` через `ssccli` |
@@ -43,15 +42,14 @@
 | **GPS: фикс координат** | Движок не захватывает спутники (`$GPGSA` пустой, `$GPGSV` без PRN) — условия приёма или созвездия (`Set GNSS Constellation` в libqmi нет). Решающий тест — GPS в Android на том же месте |
 | Сенсоры: desktop-интеграция | Данные есть (`ssccli`), но `iio-sensor-proxy` не поднят (в Ubuntu нет пакета с libssc); автоповорот без него не работает. Оси акселерометра повёрнуты (фирмварь отдаёт нулевую матрицу) |
 | Магнитометр / компас | В железе Redmi 10C их нет (проверено: данных нет) |
-| Audio calibration (ACDB) | Вендорная калибровка не перенесена: ВЧ-шум аналоговой полки кодека |
 | **Data в слоте 2 SIM** | Регистрация/голос идут, data модем отвергает (`cm error: no-service`); нужна DSD-подписка, которую ставит только RIL Android. Слот 2 погашен (`uim-provision`) |
 | Suspend при включённом BT | **Исправлено (2026-10-18)**: `rain-bt-suspend.service` (Before=sleep.target) отвязывает serdev `serial0-0` перед сном, `rain-bt-resume.service` привязывает обратно. Проверено с включённым BT: сон состоялся (`suspend_stats=2`, 0 «Some devices failed»), `hci0` вернулся `UP RUNNING` |
 | ADB после resume | **Исправлено (2026-10-18)**: `usb-adb-resume.service` перепривязывает гаджет (unbind → restart adbd → bind) — `adb` возвращается онлайн сам |
-| ADSP после resume | **Исправлено (2026-10-18)**: причина оказалась не в питании и не в отсутствии уведомления о сне, а в **fastrpc-сессии**, которую `hexagonrpcd` держит через сон — сервис `frpc_dsp` на DSP падает сразу после пробуждения, remoteproc перезапускает весь ADSP, и от этого сыпались SoundWire/кодек. `rain-sensor-suspend.service` (Before=sleep.target) гасит `hexagonrpcd` до сна: ADSP переживает resume, шквал исчез (проверено: счётчик крахов не растёт, 0 строк SoundWire в окне resume) |
+| ADSP после resume | **Исправлено (2026-10-18)**: причина оказалась не в питании и не в отсутствии уведомления о сне, а в **fastrpc-сессии**, которую `hexagonrpcd` держит через сон — сервис `frpc_dsp` на DSP падает сразу после пробуждения, remoteproc перезапускает весь ADSP,. `rain-sensor-suspend.service` (Before=sleep.target) гасит `hexagonrpcd` до сна: ADSP переживает resume, шквал исчез (проверено: счётчик крахов не растёт) |
 | Сенсоры после resume | **Исправлено (2026-10-18)**: краш DSP-процесса `sensor_process` рвёт fastrpc (`Broken pipe`) → оба `hexagonrpcd` деактивируются и сенсоры мертвы до ребута. `rain-sensor-resume.service` перезапускает их после пробуждения |
 | I2C во время сна | **Исправлено (2026-10-18)**: опрос зарядника/гейджа шёл на незамораживаемой `system_wq` → `i2c-3: Transfer while suspended` WARNING. Оба драйвера переведены на `system_freezable_wq` |
 | Сенсоры в приложения | **Сделано (2026-10-18)**: ядерных IIO у нас нет (сенсоры на шине ADSP), поэтому `rain-sensor-bridge.py` публикует акселерометр и ALS на system-bus в интерфейсе `net.hadess.SensorProxy` (тот, что даёт iio-sensor-proxy и ждут GNOME/Plasma/phosh): `AccelerometerOrientation`, `LightLevel`, `Claim*`. Проверено: свойства читаются, значения живые (свет 120 лк, ориентация считается) |
-| **Рестарт ADSP** | **Исправлено (2026-10-20)**: рестарт ADSP ронял SoC — Oops в `clk_q6dsp_prepare` (drvdata публиковался после регистрации клоков, а регистрация запускает reparent-orphans → `prepare` на новом родителе). После этого сыпались `clk.c:1188/1047` WARN'ы из `clk_unregister` (enable/disable-танец при переселении в orphan, хотя мигрировать некуда). Оба места починены; проверено: два цикла stop/start ADSP подряд — ноль WARN/Oops, `remoteproc1: running`, звуковая карта жива, fastrpc-сервисы перезапускаются. Остаточное: SoundWire-кодек после рестарта DSP требует ре-инициализации (в окне рестарта `trf on Slave 1 failed`) |
+| **Рестарт ADSP** | **Исправлено (2026-10-20)**: рестарт ADSP ронял SoC — Oops в `clk_q6dsp_prepare` (drvdata публиковался после регистрации клоков, а регистрация запускает reparent-orphans → `prepare` на новом родителе). После этого сыпались `clk.c:1188/1047` WARN'ы из `clk_unregister` (enable/disable-танец при переселении в orphan, хотя мигрировать некуда). Оба места починены; проверено: два цикла stop/start ADSP подряд — ноль WARN/Oops, `remoteproc1: running`, fastrpc-сервисы перезапускаются |
 | ModemManager | Падает с SIGSEGV на неудачных connect (quirk 1.25.95); смягчено перезапуском |
 | **Камера depth OV02B1B** | **Отложена (2026-10-27)**: сенсор на `0x3c`, EEPROM 24c02 на `0x59`, виден на CCI1 только при `gpio66=1`. Сток гоняет его как **DPHY combo mode 1+1** (data lane 2, clock lane 3, `LANE_ENABLE=0x50`, clock-паттерн в блоке `0x600`, settle 20) через `csid2/tfe2`; в mainline всё это воспроизведено и регистры CSIPHY совпадают с вендорским дампом байт-в-байт, сенсор в стриме (`0xc2=1`), но кадров нет — аппаратный счётчик байтов RDI CSID показывает ноль. Подробности и что уже исключено — `docs/CAMERA-DEPTH.md`. Задняя (S5KJN1) и передняя (Hi556) камеры работают |
 | Голос/SMS через модем | Не тестировалось |
@@ -68,7 +66,7 @@
 
 | Тема | Итог |
 |---|---|
-| **Сенсоры + аудио** | Корневая причина найдена: `rain-stable-boot.sh` глушил **все** remoteproc'и, включая ADSP (remoteproc1) — модем потом поднимался, а ADSP нет. Скрипт теперь глушит только модем. Следствия: заработали сенсоры (`/dev/fastrpc-adsp`, hexagonrpcd) и ASoC-карта (не было `no soundcards`) |
+| **Сенсоры** | Корневая причина найдена: `rain-stable-boot.sh` глушил **все** remoteproc'и, включая ADSP (remoteproc1) — модем потом поднимался, а ADSP нет. Скрипт теперь глушит только модем. Следствия: заработали сенсоры (`/dev/fastrpc-adsp`, hexagonrpcd) |
 | **Ядро** | `q6dsp-lpass-clocks.c`: guard `q6dsp_cc_get()` против NULL-deref на PDR-индикации ADSP (в `kernel.patch`, прошито) |
 | **BT-аудио** | `--disallow-module-loading` в `pulseaudio.service` мешал динамической загрузке `module-bluez5-device`; убран + ликвидирован второй инстанс PA |
 | **GPS** | `rain-loc-tool` (libqmi напрямую) воспроизводит бандл вендорского HAL: UTC-время, SUPL, режим MSB, **XTRA-орбиты**; `gnss-keepalive` держит приёмник. MM этого не может (ждёт индикаций) |
@@ -93,10 +91,6 @@
 | Vibrator | **Работает** | `gpio-vibrator` (input0, FF_RUMBLE); румбл проверен на устройстве |
 | Фонарик | **Работает** | LED `white:torch`; вкл/выкл проверены |
 | Зарядка / fuel gauge | **Работает** | SMB1351 + SH366101; базовые SBS-свойства и расширенные gaugeinfo-блоки (Qmax/SOH, энергия, OCV, внутр. темпа) — см. `docs/hardware-inventory.md` |
-| SoundWire RX | **Работает** | Khaje frame/порт-параметры и RX-маршрут стабильны |
-| Speaker audio | **Работает** | `audio-bind` сервис привязывает `a7c0000.pinctrl` после подъёма ADSP (гонка за clock `q6afecc`), применяет вендорный маршрут (RX2 → aw87xxx); карта `card0`, sink `speaker` |
-| Audio calibration (ACDB) | **Не реализовано** | Android ACDB/userspace calibration ещё не перенесены |
-| RX mute sequencing | **Частично проверено** | Vendor-подобная mute/unmute логика добавлена; тестировать только пустыми файлами |
 | Wi-Fi | **Работает** | WCN3990/ath10k, подключение к сети проверено |
 | Bluetooth | **Работает** | hci0 QCA UART (cmbtfw13.tlv/cmnv13t.bin); наушники подключены, A2DP-аудио через VLC проверено |
 | Adreno 610 kernel init | **Работает** | DRM, SMMU, GMU, ZAP и GPU hw init проходят |
@@ -112,7 +106,6 @@
 | Камера задняя S5KJN1 | **Работает** | Полный путь сенсор→CSIPHY0→CSID0→TFE0→память: кадры 4080x3072 RAW10 непрерывно (проверено сотнями кадров). Контролы exposure/gain/vblank/hblank доходят до регистров. WL2866D питает рельсы. Ограничения: нет AE/AWB/LSC/color matrix (задача ISP-стека, не драйвера), второй режим 8160x6144 не проверен |
 | Камера передняя Hi556 | **Работает** | Сенсор на CCI1 (i2c-1) адрес 0x28 (не 0x40!), CSIPHY2→CSID2→VFE2_RDI0→/dev/video8. Кадры 2592x1944 GRBG10 RAW10. Питание: WL2866D DVDD1=1.2В/AVDD1=2.8В (enable 0x05), MCLK0 19.2МГц gpio20, reset gpio24. Фикс: upstream-драйвер был ACPI-only → добавлен of_match_table. Ограничения: нет AE/AWB (как у задней) |
 | Камера EEPROM ×3 | **Работает** | Все три модульных EEPROM привязаны через at24 и читаются из sysfs: задний S5KJN1 `0-0051` 16КБ (24c128, Sunny: module info + AWB/LSC + AF-калибровка DAC для GT9764), передний Hi556 `1-0051` 8КБ (24c64, AAC "V6457"), depth OV02B1B `1-0059` 256Б (24c02, AAC "B313"). Содержимое совпало с raw-дампами побайтово. Бэкап: `/mnt/128/backups/camera-20261013-eeprom/` |
-| Audio microphone / recording | **Не завершено** | Полный capture path не подтверждён |
 
 ## Что означает статус
 
@@ -126,7 +119,6 @@
 
 - `boot-GOOD8-gpu-full.img` — локальный образ с рабочим GPU kernel bring-up.
 - `docs/GPU-BRINGUP.md` — подробности GPU.
-- `docs/audio/NOISE-ANALYSIS.md` — расследование шума в аудио.
 - `tools/fetch-firmware.sh` — загрузка закрытых firmware из release asset.
 
 ## Модем и GPS
@@ -290,11 +282,10 @@ boot-раздел 128 МиБ, но буфер загрузчика меньше)
 
 **Старт-ап сервисов.** `pivot-init` теперь печатает метку времени
 (`[+Ns]`) на каждой строке. Разбор dmesg показал провал ~21 с между монтированием
-persist и подъёмом аудиокодека: `hexagonrpcd-adsp-sensorspd` в `start_post`
-ждёт первое измерение датчика (до 6×4 с), а `audio-bind` и `modem-net` были
+persist и подъёмом ADSP: `hexagonrpcd-adsp-sensorspd` в `start_post`
+ждёт первое измерение датчика (до 6×4 с), а `modem-net` был
 `after hexagonrpcd` — хотя датчики им не нужны. Зависимость убрана
-(`audio-bind` → `after sensors-setup`, `modem-net` — только `before
-modemmanager`), теперь аудио и модем не ждут сенсоров.
+(`modem-net` — только `before modemmanager`), теперь модем не ждёт сенсоров.
 
 **ModemManager и polkit**: пакетные D-Bus-файлы содержали реальные `Exec`
 (`/usr/sbin/ModemManager`, `/usr/lib/polkit-1/polkitd`), из-за чего D-Bus
@@ -779,8 +770,7 @@ rescue `fastboot boot`, USB ACM `/dev/ttyACM0`, ADB+Magisk в Android.
 schedutil, GPU devfreq, DSI+backlight, fts_ts, Wi-Fi 5GHz −51dBm,
 BT UP, hexagonrpcd×3, camss 33 entities, remoteproc×2 running,
 UFS HS_GEAR3. Аномалии эталона (не регрессии): SIM физически
-отсутствует (`sim-missing` — норма), pulseaudio только `auto_null`
-(звук осознанно не трогаем), `earlycon` malformed option.
+отсутствует (`sim-missing` — норма), pulseaudio только `auto_null`, `earlycon` malformed option.
 
 ### Аудит kernel.patch (93 файла, +17.5k): к чему стремимся
 
@@ -814,7 +804,7 @@ UFS HS_GEAR3. Аномалии эталона (не регрессии): SIM ф�
   UFS clk scaling если стабильно; ревизия FTS_*_EN и DT-нод.
 - Фаза 4: оформить upstream-кандидаты отдельными патчами.
 
-Не трогаем: звук (pulse/ASoC), SIM/LTE (нет карты), soundwire-таблицы.
+Не трогаем: SIM/LTE (нет карты).
 
 ---
 
@@ -839,7 +829,7 @@ UFS HS_GEAR3. Аномалии эталона (не регрессии): SIM ф�
 - dmesg-дифф против baseline: удалены 3× `mdt relocate` и 4× ufs
   dev_info — как задумано; новых warnings/errors нет. rodata −4 KiB.
 - fts_ts на event4, `/proc/ftxxxx-debug` отсутствует, UFS HS_GEAR3,
-  camss 33 entities, remoteproc0/1 running, Wi-Fi/BT/sound на месте.
+  camss 33 entities, remoteproc0/1 running, Wi-Fi/BT на месте.
 - Единственное отличие: `hci0: command tx timeout` на втором init
   (t=32с) — самовосстановился (firmware докачан, Powered:yes);
   известная гонка hci_qca, не связана с правками. Помечено для Фазы 2.
@@ -890,8 +880,8 @@ pinctrl (убрать ioremap-хак), pinctrl-msm bisect-костыли, ipa re
 **Проверка (kernel #4, fastboot boot):** `running`, 0 failed,
 HS_GEAR3, remoteproc0/1 up, fts_ts event4, camss 33 entities,
 BT UP RUNNING, Wi-Fi online. dmesg-дифф: новое — 3 строки
-`q6afe AFE failed to vote`/`Unknown cmd 0x100f4` (гонка APR при
-подъёме ASoC, карта probed нормально — флэки); убрано — весь
+`q6afe AFE failed to vote`/`Unknown cmd 0x100f4` (флэки при
+подъёме ADSP); убрано — весь
 целевой шум. `hci0 tx timeout` на этом буте не повторился — флэки.
 
 **Отложено сознательно:** аудит всех status="okay" DT-нод по железу
@@ -1008,7 +998,7 @@ cnoc — `qhs_ahb2phy_usb` к PHY-регистрам); поодиночке ви
 
 **C1:** аудит `status="okay"` — все 37 нод fog.dts + 6 в dtsi
 маппятся на реальное пробившееся железо (i2c: камеры/VCM/EEPROM/
-NFC/фонарик/топливомер/PA/зарядка/Type-C; soundwire wcd937x×2;
+NFC/фонарик/топливомер/PA/зарядка/Type-C; 
 CCI; IPA; GPU/SMMU; UFS; DSI). Фантомов нет, в dmesg 0 probe-фейлов.
 Отключать нечего.
 

@@ -10,7 +10,7 @@
 |---|---|
 | `build-rootfs.sh` | Главный скрипт: extract → chroot apt → overlay → ext4 → sparse |
 | `cache/` | `ubuntu-26.04-server-cloudimg-arm64-root.tar.xz` (уже скачан, ~241 МБ, sha256 `6ed455eb…`) |
-| `tools/rain-overlay/` | Canonical overlay из ветки `main` репо (111 файлов): Wi-Fi/modem/BT/audio скрипты + systemd units |
+| `tools/rain-overlay/` | Canonical overlay из ветки `main` репо (111 файлов): Wi-Fi/modem/BT скрипты + systemd units |
 | `tools/pivot-init` | Initramfs-init: USB PHY + ACM gadget → mount cust → switch_root |
 | `tools/pack-ubuntu-boot.sh` | Упаковка `boot-linux.img` (ядро + slim pivot initramfs) |
 | `tools/build-ubuntu-dualboot.sh` | Старый dualboot-скрипт (debootstrap-путь, для справки) |
