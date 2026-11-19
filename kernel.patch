@@ -172,7 +172,7 @@ new file mode 100644
 index 000000000..638fc4467
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm6225-xiaomi-fog.dts
-@@ -0,0 +1,1411 @@
+@@ -0,0 +1,1429 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Copyright (c) 2026 Damir00109 <internet00109@gmail.com>
@@ -1220,7 +1220,8 @@ index 000000000..638fc4467
 +	 * (vendor names them TX SWR_MIC0-11; AMIC1/ADC1 = slot 0).
 +	 * Additional mics (AMIC2-4/DMIC) can be enabled later. */
 +	audio-routing = "AMIC1", "MIC BIAS1",
-+			"TX SWR_INPUT0", "ADC1_OUTPUT";
++			"TX SWR_INPUT0", "ADC1_OUTPUT",
++			"IN3_AUX", "AUX_OUT";
 +
 +	mm1-dai-link {
 +		link-name = "MultiMedia1";
@@ -1240,6 +1241,23 @@ index 000000000..638fc4467
 +
 +		cpu {
 +			sound-dai = <&q6afedai TX_CODEC_DMA_TX_3>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++	};
++
++	wcd-playback-dai-link {
++		link-name = "WCD Playback";
++
++		codec {
++			/* RX_CODEC_DMA_RX_1 -> RX macro AIF2_PB -> SWR -> WCD937x RX -> AUX_OUT */
++			sound-dai = <&wcd937x 0>, <&swr0 0>, <&lpass_rx_macro 1>;
++		};
++
++		cpu {
++			sound-dai = <&q6afedai RX_CODEC_DMA_RX_1>;
 +		};
 +
 +		platform {
