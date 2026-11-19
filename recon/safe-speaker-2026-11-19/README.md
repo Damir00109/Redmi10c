@@ -1,8 +1,27 @@
 # Safe speaker state — 2026-11-19 (best known working config)
 
 First clean+audible speaker playback on mainline 7.3.0-dirty.
-Tone: 1 kHz sine, 20% amplitude, stereo 48 kHz — sound good, residual noise
-lower than before, but clicks still present at path/PA transitions.
+Tone: 1 kHz sine, 20% amplitude, stereo 48 kHz — sound good, clicks ELIMINATED
+via digital-mute wrap (see below). Residual low-level noise at stream start
+may remain (PA bias settle); acceptable for now.
+
+## Click-free playback (FINAL, verified)
+
+Use `tools/speaker-play.sh <wav> [len]` — implements this sequence:
+
+- t=0:    `RX_RX2 Digital Volume = 0` + `RX_RX2 Mix Digital Volume = 0`,
+          PA `off`, then `aplay` starts (codec AUX powers up on silence)
+- t=1.0:  PA `music` (PA on while codec input still muted)
+- t=1.5:  digital volume -> 70 (-14 dB)
+- t=LEN-0.9: digital volume -> 0
+- t=LEN-0.5: PA `off`  **must be >= ~0.5 s before stream close** —
+          otherwise codec AUX power-down clicks into the live PA
+          (this was the remaining end-click cause, A/B verified)
+- stream closes -> codec powers down silently
+
+Root cause of original clicks: mainline lacks vendor's RX3-mute event
+(`WCD_BOLERO_EVT_RX_MUTE` in wcd937x AUX PA handler) — digital mute via
+`RX_RX2 Digital Volume` achieves the same effect from userspace.
 
 ## Recipe (run on device, card `XiaomiRedmi10C`)
 
