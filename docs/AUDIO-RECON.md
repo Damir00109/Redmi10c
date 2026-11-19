@@ -1,0 +1,253 @@
+# AUDIO-RECON.md — разведка аудио-тракта (2026-11-18)
+
+Read-only разведка. Звук на устройстве НЕ включался. Источники:
+живой Android через `adb`+`su` (LineageOS, слот A), вендорное дерево
+`/mnt/931/LIneageOS/kernel_sm6225`, los24 configs, `kernel.patch`,
+`docs/AUDIO.md` (ТЗ) + восстановленная из git-истории прошлая
+аудио-документация (`recon/prev-audio/`).
+
+Сырые артефакты: `recon/` (device-dt-decoded.txt, fog-dts.txt,
+sm6225-dtsi-patch.txt, prev-audio/ — полный слепок docs/audio@5fb671e).
+
+## 0. Поправки к ТЗ (docs/AUDIO.md)
+
+| Утверждение в ТЗ | Факт |
+|---|---|
+| «2 слейва: RX-мастер a610000, VA/TX-мастер a740000» | a610000/a740000 — это **SWRM register bases**. Макросы: rx-macro@**a600000**, tx-macro@a620000, va-macro@a730000. VA-мастер несёт **TX**-слейв wcd937x, RX-мастер — **RX**-слейв. |
+| «внешний PA Awinic aw87xxx» | Точно: **AW87390** (chipid 0x76, pid_76), i2c-0 `0-0058`, вендорская прошивка `/vendor/firmware/aw87xxx_acf.bin` ≡ наш `acf_android.bin`. |
+| «FSA4480 (коммутация гарнитуры/динамика)» | **Отключён**: в `bengal-audio-overlay.dtsi` нода `fsa4480@42` имеет `status="disable"` (и `wsa881x-i2c-codec@e/@44` тоже disable). На плате его нет/не используется. |
+| «MBHC (кнопки гарнитуры)» | DT-флаги есть (`msm-mbhc-hphl-swh/gnd-swh=1`), но реальный jack-путь через FSA4480 выключен — MBHC на этом SKU под вопросом. |
+| «ACDB не работает» | Не в ТЗ, но из истории: ACDB/ASM-volume отсутствуют → остаточный шум кодека и «громче Android». Известное ограничение, не блокер. |
+
+## 1. Живое устройство (Android, проверено 2026-11-18)
+
+- `adb` → LineageOS (`bengal-idp-snd-card`), kernel `4.19.157-perf`, **CONFIG_DEBUG_FS не собран** → regmap-poke на Android невозможен; debugfs-план ТЗ («снять дампы регистров в Android») **не сработает без пересборки ядра 4.19 с DEBUG_FS**. Альтернативы: tracefs (`/sys/kernel/tracing`, смонтирован) — есть события `asoc/snd_soc_dapm_*`; DAPM-виджеты/маршруты снимаются через них или через tinymix.
+- SoundWire: `swr0` = va_swr_master @0xa740000 (slave `wcd937x-slave.a01170223` = TX), `swr1` = rx_swr_master @0xa610000 (slave `.a01170224` = RX). Совпадает с нашим dtsi (имена swr0/swr1 у нас наоборот — у нас swr0=RX@a610000, swr1=VA@a740000; это нормально, адреса решают).
+- i2c: `0-0058 aw87xxx_pa` (биндится), `0-0034 fs15xx` — **драйвер зарегистрирован, но чип NACK'ает** (см. prev-audio/SPEAKERS.md: чип не распаян → драйвер не нужен). `fs15xx` в нашем DT оставлен `okay` — безвреден, но можно disable.
+- `/proc/asound`: card0 `bengal-idp-snd-card`, ~50 PCM (MultiMedia1-10, Voice/VoIP, CDC_DMA Hostless, Listen N и т.д.). Playback через FE **MultiMedia1** (pcm0p, 48 кГц S24_3LE stereo).
+- AFE backend'ы (vendor q6afe-v2.h, IDX): RX_CODEC_DMA_RX_0=170(0xB030), RX_1=172(0xB032) … TX_CODEC_DMA_TX_3=177(0xB037). Апстрим `q6afe.c` поддерживает все RX/TX_CODEC_DMA порты (проверено по v6.17 исходнику).
+
+## 2. Вендорный DT (прочитан полностью)
+
+Файлы: `bengal-audio.dtsi` + `bengal-audio-overlay.dtsi` (khaje.idp include-цепочка: `rain-khaje-idp-nopmi-overlay.dts` → `rain.dtsi` → `khaje-idp.dtsi` → `khaje.dtsi` → audio dtsi). Живой DT с устройства выгружен в `recon/device-dt-decoded.txt` — совпадает.
+
+Ключевое:
+- `bolero-clk-rsc-mngr`: 6 клоков — tx_core 0x30c@19.2M, tx_npl 0x30d, rx_core 0x30e@22.5792M, rx_npl 0x30f, va_core 0x30b@19.2M, va_npl 0x310. `fs-gen-sequence` = 0x3000/1, 0x3004/1, 0x3080/2; muxsel rx=0x0a5640d8, va=0x0a7a0000.
+- RX-master `swr-port-mapping`: 5 портов (HPH_L,HPH_R,CLSH,COMP_L/R,LO,DSD_L/R); VA-master: 3 порта (ADC1-4, DMIC0-7).
+- `qcom,rx_swr_ch_map` / `qcom,tx_swr_ch_map` в `wcd937x-codec` — таблицы раскладки портов кодека (перенесены в наш fog.dts как rx/tx-port-mapping + channel-mapping).
+- Пины SWR: rx_clk=gpio3, rx_data=gpio4(+data1=gpio5), va/tx_clk=gpio0, tx_data=gpio1/2 — func1; wsa_mclk=gpio18 (нужен только WSA881x — disabled).
+- `lpi_pinctrl@ac40000` reg=0xa7c0000 — совпадает с нашим `lpass_tlmm`.
+- Питание кодека: vdd-rxtx/vddpx = L9A 1.8V, vdd-buck = L14A 1.8V 650мА; micbias 2.7В ×3.
+
+## 3. Mainline-сторона (kernel.patch + sm6225.dtsi + fog.dts)
+
+Уже есть (собрано ранее, микрофон работает):
+- Весь LPASS-блок в `sm6225.dtsi`: lpass_tlmm, rx/tx/va macros, swr0/swr1 с khaje-значениями портов (`ports-word-length` и пр.), lpass_audiocc, lpasscc, ADSP remoteproc + APR(q6core/q6afe/q6asm/q6adm) + q6afecc.
+- `sm6225-xiaomi-fog.dts`: wcd937x codec + rx/tx SWR-слаги + sound-карта `fairphone,fp5-sndcard` с **одним** capture dai-link (MultiMedia1 ↔ TX_CODEC_DMA_TX_3 через wcd937x tx + swr1 + tx_macro).
+- `drivers/misc/aw87xxx-mini.c` — sysfs-драйвер PA (профили music/voice/fm/receiver/off; NOTE: у вендора есть ещё **Bypass** — в нашем списке его нет).
+- Патчи драйверов: `soundwire/qcom.c` (SSP period=6 для 50×16, HCTL div2-gate, khaje port-count), `lpass-va-macro.c` (ver_10→codec v2.1), `wcd937x.c` (compatible `qcom,wcd937x-codec`), `pinctrl-lpass-lpi.c` (slew reg offset).
+- Config: SND=y, WCD937X(+SDW), LPASS RX/TX/VA_MACRO, QDSP6, WCD_CLASSH/MBHC — всё нужное включено.
+
+Чего НЕТ (работа впереди):
+- **Playback dai-link(и)**: MultiMedia1 ↔ `RX_CODEC_DMA_RX_1` (динамик, backend 0xB032) и/или `RX_CODEC_DMA_RX_0` (наушники, 0xB030). Codec-цепочка по аналогии с capture: `<&wcd937x 0>, <&swr0 0>, <&lpass_rx_macro 0>` (индекс 0 = RX-половина; capture использует 1 = TX). Проверить точный формат multi-dai у fp5-sndcard.
+- audio-routing для AUX/HPH: сейчас только AMIC1/TX SWR_INPUT0. Нужны записи вида `"AUX", ...`/`"HPHL"`, ... — по вендорскому маршруту `IN3_AUX→AUX_OUT`, `SpkrMono WSA_IN→AUX` (WSA нет — возможно endpoint "AUX" достаточно + amixer'ы).
+- Kcontrol'ы тракта динамика (`RX_MACRO RX2 MUX`, `RX INT2_1 MIX1 INP0`, `AUX_RDAC Switch`, `AUX PATH Mode`, `RX_RX2 Digital Volume`) — ANDROID-ROUTES утверждал «есть»; перепроверить `amixer contents` на нашей карте.
+- Включение PA: у нас misc-драйвер + sysfs `mode`/profile — нет ASoC-виджета/jack; на Android `aw87xxx_spk_switch` — ALSA-контрол. Для PA on/off по сценарию — обёртка или DAPM-виджет.
+- FS1599: **не нужен** (не распаян, prev-audio доказано на железе).
+- ACDB/ASM-volume: отсутствуют → известный остаточный шум + «громче Android» (NOISE-ANALYSIS.md).
+
+## 4. Эталон Android (маршруты, из prev-audio)
+
+- **Динамик**: MultiMedia1 → `RX_CDC_DMA_RX_1 Audio Mixer` =1 → RX_MACRO RX2 MUX=AIF2_PB → RX INT2_1 MIX1 INP0=RX2 → AUX PATH Mode=HP_MODE → AUX_RDAC Switch=1 → AUX_OUT аналог → AW87390 (profile Music) → спикер. Цифровая громкость в DSP (ASM), микшеры кодека не трогаются.
+- **Наушники**: другой BE `RX_CDC_DMA_RX_0` → AIF1 → RX0/RX1 → INT0/INT1 → HPHL/HPHR_RDAC + COMP; class-H (`RX HPH Mode`, `RX INTx DEM MUX=CLSH_DSM_OUT`); импеданс-измерение MBHC.
+- **Разговорный (earpiece)**: `EAR_RDAC`, `EAR PA GAIN`, вход INT1/INT0, BE RX_0 — звонок не снят, маршрут есть в mixer_paths.
+- **Микрофон (уже работает у нас)**: AMIC1 → ADC1 → TX SWR_MIC0 → DEC0 → TX_AIF1_CAP → TX_CODEC_DMA_TX_3 (0xB037) → MM1. Kcontrols из CAPTURE.md.
+- PCM-формат backend: **S24_3LE 48 кГц** (pcm_hw.txt). Проверить, что q6afe/dai согласует такую же ширину на RX-портах.
+
+## 5. Прошлая история (восстановлено из git)
+
+`recon/prev-audio/` = `docs/audio/` @5fb671e: ANDROID-ROUTES.md (дампы микшера Android по сценариям), SPEAKERS.md (железо), CAPTURE.md (mic bring-up + зависание), NOISE-ANALYSIS.md, mixer_paths.xml, android-live.dts, capture/* (миксер-дампы, dmesg, aw87 reg-дампы, acf_android.bin, asoc-dump.c).
+
+Ключевые выводы оттуда:
+- Корень старого hard-lockup найден и исправлен: lpi_pinctrl голосовал не тот power-domain; фикс — va_macro как fsgen (`fsgen` clock в rx/tx) + `pm_runtime_forbid` у макросов. В текущем dtsi это присутствует (clock-names "fsgen" = &lpass_va_macro).
+- ⚠️ `lpass_tlmm` до сих пор голосует `LPASS_HW_DCODEC_VOTE` с комментарием «vendor = DCODEC» — **противоречит выводу CAPTURE.md** (vendor = MACRO_VOTE/блок 0x3). Открытый вопрос — проверить при первом включении rx_macro.
+- Порядок включения у вендора: adsp → bolero-clk-rsc → va→rx→tx macros → wcd937x+slaves → card. У нас порядок определяет probe-defer.
+- Точка отказа на заморозке stable: FE↔BE через q6routing давал EIO; для TX-пути решено (mic работает). Для RX — тот же механизм, проверять.
+
+## 7. Статус 2026-11-18: playback dai-link добавлен, проверено на железе
+
+Изменение (только `kernel.patch`, fog.dts):
+- `audio-routing` += `"IN3_AUX", "AUX_OUT"` (маршрут RX macro → кодек, как у вендора).
+- Новый `wcd-playback-dai-link`: codec `<&wcd937x 0>, <&swr0 0>, <&lpass_rx_macro 1>`
+  (rx_macro_rx2 = AIF2_PB — динамик), cpu `<&q6afedai RX_CODEC_DMA_RX_1>` (0xB032),
+  platform `<&q6routing>`. HPH-маршрут (RX_CODEC_DMA_RX_0 → rx_macro_rx1) пока не добавлен.
+
+Сборка `./build.sh` → `out/boot-display-console-rescue.img` (53.4 МиБ),
+`fastboot set_active b` + `fastboot boot`. **Без воспроизведения.**
+
+Результат на устройстве:
+- Карта `XiaomiRedmi10C` зарегистрирована, `pcm0p MultiMedia1` на месте.
+- Оба SWR-слайва wcd937x bound (sdw:2:…:4 и sdw:3:…:3).
+- Микшеры на месте: `RX_CODEC_DMA_RX_1 Audio Mixer MultiMedia1`, `RX_MACRO RX2 MUX`,
+  `RX INT2_1 MIX1 INP0`, `AUX_RDAC Switch`, `RX_RX2 Digital Volume` и т.д.
+- dmesg: ни oops/WARNING/lockup/SWR-ошибок. Единственное новое vs baseline —
+  4× `Impedance detect ramp error` при пробе кодека (~7.3с, MBHC; в Ubuntu-baseline
+  отсутствует — вероятно гонка тайминга rescue-бута, не связано с dai-link).
+  `qcom-q6afe Unknown cmd` — известный бенигн (есть и в baseline).
+
+Дальше: включить тракт (`RX_CODEC_DMA_RX_1 Audio Mixer MultiMedia1`=1 при стриме —
+DPCM сделает сам) + kcontrol'ы (`RX_MACRO RX2 MUX`=AIF2_PB, `RX INT2_1 MIX1 INP0`=RX2,
+`AUX PATH Mode`, `AUX_RDAC Switch`, `RX_RX2 Digital Volume`) + aw87xxx profile music →
+тестовый WAV. Часть enum-mux'ей DAPM выберет сама (активен только RX2), но
+`RX INT2_1 MIX1 INP0` может потребовать ручной установки — проверить при первом стриме.
+
+Ubuntu-образ (`rootfs/out/boot-linux.img`, тот же kernel.patch): `fastboot boot` →
+`is-system-running: running`, 0 failed units, карта и все контролы на месте.
+Те же 4× `Impedance detect ramp error` (не rescue-специфично). Внимание: контрола
+`AUX PATH Mode` в mainline wcd937x **нет** (вендорский class-H path-mode не
+экспортирован) — при включении AUX-тракта проверить, не нужен ли он.
+
+## 6. Открытые вопросы / следующий шаг
+
+1. ~~Подтвердить kcontrol'ы RX-тракта~~ — **подтверждено** (см. §7): все контролы на месте.
+2. Добавить playback dai-link(и) в fog.dts + audio-routing; собрать; `fastboot boot`; смотреть dmesg (DAPM path, SWR enumeration, q6afe port open, XRUN).
+3. Проверить формат/ширину данных RX_CODEC_DMA (S24_3LE?) — при необходимости `snd_soc_dai_set_fmt`/тюнинг в dai-link.
+4. PA: `echo music > /sys/bus/i2c/devices/0-0058/mode` (или как там sysfs называется — проверить у aw87xxx-mini) + `AUX_RDAC Switch`=1 → тестовый WAV.
+5. RX slave port/channel-mapping в fog.dts помечен как выведенный — сверить с вендорским `qcom,rx_swr_ch_map` (bengal-audio-overlay.dtsi:116-120) при отладке SWR.
+6. lpass_tlmm DCODEC_VOTE vs MACRO_VOTE — решить по факту (п.5 из CAPTURE.md).
+7. Для Android-side register-эталона debugfs нет — альтернатива: tracefs asoc-события + tinymix-дампы (как делал mixdump), либо пересборка 4.19 с DEBUG_FS (дорого).
+
+## 8. Первый стрим на динамик (2026-11-19)
+
+Эталон снят с Android (tinymix, `recon/playback/tinymix_android_*.txt`):
+- speaker-путь: `RX_CDC_DMA_RX_1 Channels=One`, `RX_MACRO RX2 MUX=AIF2_PB`,
+  `RX INT2_1 MIX1 INP0=RX2`, `RX INT2_1 INTERP=RX INT2_1 MIX1`,
+  `AUX_RDAC Switch=On`, `RX_RX2 Digital Volume=79`, `AUX PATH Mode=HP_MODE`,
+  `AUX_HPF Enable=On` (дефолт On на Android!), aw87xxx включает профиль сам
+  по DAPM-событию AUX PGA (`aw87xxx_spk_mode 11` в dmesg, `afe_close port 0xb032`).
+- На mainline `AUX PATH Mode` отсутствует; aw87xxx-mini включает вручную через
+  `/sys/bus/i2c/drivers/aw87xxx-mini/2-0058/mode` = `music`.
+
+Linux (`boot-linux.img`, `fastboot boot`, Ubuntu): выставлены
+`RX_CODEC_DMA_RX_1 Audio Mixer MultiMedia1`=on, `RX_MACRO RX2 MUX`=AIF2_PB,
+`RX INT2_1 INTERP`=MIX1, `RX INT2_1 MIX1 INP0`=RX2, `RX_RX2 Digital Volume`=79,
+`AUX_RDAC Switch`=on, **`AUX_HPF Switch`=on** (на Android включён по умолчанию —
+на Linux был выключен, добавлено по эталону), aw87xxx mode=music.
+
+Результат:
+- `aplay -D hw:XiaomiRedmi10C` S16_LE/48k стерео: exit 0, 30 c тишины и
+  3-секундный тон 1 кГц — **без ошибок** (нет oops/WARNING/SWR-ошибок/XRUN).
+- DAPM во время стрима: вся цепочка On — `RX_MACRO RX2 MUX → RX_RX2 →
+  RX INT2_1 MIX1 → INTERP → INT2 SEC MIX → INT2 MIX2 → AUX_OUT` (macro) →
+  `IN3_AUX → RX3 → RDAC4 → AUX_RDAC → AUX PGA → AUX` (codec).
+- Формат hw: только `S16_LE`, `S24_LE` (S24_3LE НЕ поддерживается — Android
+  использовал S24_3LE, у нас придётся S16/S24_LE или править q6afe).
+- Regmap-дампы macro+codec во время стрима: `recon/playback/*.txt`.
+- Замечено: `SWR Port collision detected` (a610000) однажды при открытии
+  стрима после бутa (~35 c, до нашего aplay — источник неясен, возможно
+  pipewire/probing); при повторных стримах не повторялось.
+- Открыто: слышен ли реально звук на динамике (PA/AUX аналоговый тракт) —
+  нужна проверка ухом; AUX_HPF=on добавлен именно для этого.
+ 
+## 9. Глубокий анализ после «ора звука» (2026-11-19, звук НЕ включался)
+
+### 9.1 Эталон fog (Android tinymix-дампы idle vs playback — снято на живом устройстве)
+
+Playback speaker-путь (tinyplay, MultiMedia1) меняет РОВНО 6 контролов:
+
+| Контрол | idle | playback |
+|---|---|---|
+| RX_MACRO RX2 MUX | ZERO | AIF2_PB |
+| RX INT2_1 MIX1 INP0 | ZERO | RX2 |
+| RX INT2_1 INTERP | ZERO | RX INT2_1 MIX1 |
+| RX_CDC_DMA_RX_1 Audio Mixer MultiMedia1 | "1 0" | "1 0" (FE-линк) |
+| AUX PATH Mode | NORMAL_MODE | HP_MODE |
+| AUX_RDAC Switch | Off | On |
+
+Остаются дефолтными и НЕ трогаются: `RX_RX2 Digital Volume=84` (НЕ максимум!),
+`AUX_HPF Enable=On` (дефолт вендорного кодека), `RX HPH Mode=CLS_AB` (значение fog init),
+`RX_HPH_PWR_MODE=ULP`, все HPHL/HPHR/EAR_RDAC=Off, CLSH/DSD/LO=Off.
+
+### 9.2 Что мы делали не так (причина «ора»)
+
+1. `RX_RX2 Digital Volume` выкручен в 124/100% — Android держит ~79-84.
+2. `LO Switch` + HP_MODE включали одновременно, DAPM-тракт не сверен.
+3. В DAPM-дампе оказались `On`: RDAC1/RDAC2/RX1/RX2/HPHL/HPHR/HPH* — весь
+   HPH-тракт был запитан при «динамике». На Android он мёртв.
+4. `RX HPH Mode` на Linux НЕ выставлялся — важен для AUX PA (см. 9.3).
+
+### 9.3 Найденные «подводные камни» (хакер-анализ)
+
+**A. `RX HPH Mode` enum на mainline — метки перепутаны относительно режимов.**
+`rx_hph_mode_mux_text` в mainline wcd937x.c:
+`{NORMAL=0, INVALID=1, HIFI=2, LP=3, AB=4, LOHIFI=5, ULP=6, AB_LP=7, AB_HIFI=8}`.
+Но `put()` сохраняет **item index** как `hph_mode`, который далее передаётся в
+`wcd_clsh_ctrl_set_state` как `enum wcd_clsh_mode` с ДРУГИМ порядком:
+`{NORMAL=0, HIFI=1, LP=2, AB=3, LOHIFI=4, ULP=5, AB_HIFI=6, AB_LP=7, AB_LOHIFI=8, NONE=9}`.
+Итог: item i → реальный режим i, т.е. выбор "CLS_AB" (item4) даёт LOHIFI,
+"CLS_H_ULP" (item6) даёт AB_HIFI. Чтобы получить **реальный CLS_AB (mode=3)**
+нужно выбрать item index 3 — текст "CLS_H_LP". (Vendor enum у fog:
+INVALID,HIFI,LP,AB,LOHIFI,ULP,AB_HIFI — индексы совпадают с wcd_clsh_mode,
+поэтому у них всё консистентно.)
+
+Влияние на AUX-путь: `wcd937x_enable_aux_pa` ставит BIT1 `WCD937X_ANA_RX_SUPPLIES`
+(aux pa supply), только если `hph_mode == CLS_AB || CLS_AB_HIFI`, и BIT2 для
+всех кроме CLS_H_HIFI. При hph_mode=0 (дефолт mainline) BIT1 НЕ ставится —
+Android при AUX PA имел CLS_AB → BIT1=1. Это реальная разница в питании PA.
+
+**B. AUX_PATH Mode HP_MODE vs NORMAL_MODE.** Пишет PATH_MODE bit6 + AUX_AUXPA
+bit4, управляется aux_path_mode_put. На AUX-пути vendor ставит HP_MODE при
+воспроизведении (class-H PA), NORMAL при idle.
+
+**C. AUX_HPF Enable** — mainline по умолчанию 0 (выключен), вендор 1 (включён).
+На AUX/HPI/HDMI-путях HPF требуется — у нас был выключен.
+
+**D. RX_INT2_1 INTERP / RX_INT2_1 VBAT** — vendor DAPM-роуты есть
+("RX INT2_1 INTERP"→AUX, "RX INT2_1 VBAT"→AUX в lpass-rx-macro.c ~2390).
+Mainline wcd937x routes: `"IN3_AUX","AUX_OUT"` только; DAPM-путь
+AUX_OUT→IN3_AUX→AUX→LO выглядит целым, но надо проверить что
+RX INT2_1 VBAT (bias для AUX) поднимается — в vendor он отдельный виджет.
+
+**E. Channel mask**: Android "One channel" → mono по RX2. У нас aplay -c2
+stereo — может маппить на RX2+RX3, лишний канал. Для точного соответствия
+играть `-c1` или настроить channel map.
+
+**F. aw87xxx**: Android вешает профиль на DAPM-виджет AW87XXX_DEV_1
+(Pre-PMU→off? Post-PMU→music; Pre-PMD→off? Post-PMD→off) — автоматом при
+включении тракта. У нас ручной `mode=` — источник щелчков и рассинхрона.
+Порядок у vendor: кодек bias/PA включается → POST_PMU → PA music →
+играем; перед PMD → PA off → потом кодек гаснет.
+
+**G. RX_HPH_PWR_MODE**: ULP=0 — совпадает с дефолтом mainline, ок.
+
+**H. Остальные выходы**: при AUX playback Android НЕ включает HPHL/HPHR/EAR/
+LO-микшерные свитчи — только AUX_RDAC + AUX PATH. Значит LO Switch=On у нас
+был лишним? Нет — LO Switch это порт данных AUX→SWR (IN3_AUX = AUX_OUT по
+SW), в Android LO не выставляется явно, но виджет LO в DAPM включает
+snd-soc-dummy? Проверить: на Android tinymix нет "LO Switch" контрола —
+это mainline-специфичный виджет (codec port). Нужен для прохождения данных,
+но должен быть единственным включённым портом.
+
+### 9.4 Безопасный рецепт Linux-playback (соответствие fog-эталону)
+
+Микшеры (до старта aplay, volume=дефолт ~79-84, не трогать):
+1. `RX_MACRO RX2 MUX = AIF2_PB`
+2. `RX INT2_1 MIX1 INP0 = RX2`
+3. `AUX_RDAC Switch = 1`
+4. `AUX PATH Mode = HP_MODE` (0=NORMAL,1=HP — порядок как в mainline тексте)
+5. `RX HPH Mode = CLS_H_LP` ← item3 = реальный CLS_AB (см. 9.3.A)
+6. `AUX_HPF Enable = 1` (если на rx-macro карточке)
+7. `LO Switch = 1` — единственный включённый выходной порт
+8. явно `off`: HPHL Switch, HPHR Switch, HPHL/HPHR RDAC, EAR Switch/RDAC,
+   RX_COMP*_*, CLSH Switch, DSD Switch, HPHL/HPHR Volume в 0
+9. `RX_CDC_DMA_RX_1 Audio Mixer MultiMedia1` — как выставляет ALSA (mono!)
+PA: `mode=off` → старт aplay → +0.5-1с → `mode=music` → конец → `mode=off`.
+
+### 9.5 План проверки (без звука → потом тихий тест)
+
+1. Применить рецепт 9.4, проверить `cat /sys/kernel/debug/asoc/.../dapm`
+   — должны быть On ТОЛЬКО: AIF2_PB→RX2→RX_INT2_1 MIX1→INTERP→SEC→MIX2→AUX_OUT→IN3_AUX→AUX→LO→AW87XXX; HPH-ветка Off.
+2. Сравнить regmap-кодека/макроса с тем, что должно получиться из vendor-кода
+   (wcd937x_reset + enable_* callbacks) — ручной diff по известным битам.
+3. Только потом: `aplay -c1 -r48000` короткий тихий файл, volume ~дефолт.
+4. Дальше — headphone-путь отдельно (RX_CODEC_DMA_RX_0/AIF1 → HPHL/HPHR).

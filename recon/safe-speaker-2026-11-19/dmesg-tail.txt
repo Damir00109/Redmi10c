@@ -1,0 +1,200 @@
+[    8.031420] pivot-dbg: sde56 partname=storsec
+[    8.043708] pivot-dbg: sde57 partname=multiimgqti
+[    8.055899] pivot-dbg: sde58 partname=uefivarstore
+[    8.070576] pivot-dbg: sde59 partname=secdata
+[    8.083533] pivot-dbg: sde6 partname=mdtpsecapp_a
+[    8.095919] pivot-dbg: sde60 partname=catefv
+[    8.108118] pivot-dbg: sde61 partname=catecontentfv
+[    8.121610] pivot-dbg: sde7 partname=mdtp_a
+[    8.138549] pivot-dbg: sde8 partname=abl_a
+[    8.152428] pivot-dbg: sde9 partname=dsp_a
+[    8.174250] pivot-dbg: sdf1 partname=ALIGN_TO_128K_2
+[    8.189272] pivot-dbg: sdf2 partname=modemst1
+[    8.201240] pivot-dbg: sdf3 partname=modemst2
+[    8.215424] pivot-dbg: sdf4 partname=fsg
+[    8.232374] pivot-dbg: sdf5 partname=fsc
+[    8.540804] cust=/dev/sda8
+[    9.851967] EXT4-fs (sda8): mounted filesystem 65096a34-84a6-4515-826b-8dfd3ca075e3 r/w with ordered data mode. Quota mode: none.
+[   10.242521] systemd[1]: System time advanced to built-in epoch: Wed 2026-09-16 14:55:31 UTC
+[   10.318442] systemd[1]: systemd 259.9-0ubuntu0.1 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +IPE +SMACK +SECCOMP +GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +KMOD +LIBCRYPTSETUP +LIBCRYPTSETUP_PLUGINS +LIBFDISK +PCRE2 +PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD +BPF_FRAMEWORK +BTF -XKBCOMMON -UTMP +SYSVINIT +LIBARCHIVE)
+[   10.329212] systemd[1]: Detected architecture arm64.
+[   10.346026] systemd[1]: Hostname set to <rain-ubuntu>.
+[   10.422430] systemd[1]: bpf-restrict-fs: BPF LSM hook not enabled in the kernel, BPF LSM not supported.
+[   11.513402] systemd[1]: /usr/lib/systemd/system/system-xfs_scrub.slice:15: Support for option CPUAccounting= has been removed and it is ignored
+[   11.662126] systemd[1]: /etc/systemd/system/networkd-dispatcher.service.d/10-retry.conf:4: Unknown key 'StartLimitIntervalSec' in section [Service], ignoring.
+[   11.669425] systemd[1]: Configuration file /etc/systemd/system/mic-enable.service is marked world-writable. Please remove world writability permission bits. Proceeding anyway.
+[   11.719580] systemd[1]: /etc/systemd/system/NetworkManager-dispatcher.service:11: Unknown key 'StopWhenUnneeded' in section [Service], ignoring.
+[   11.734516] systemd[1]: Queued start job for default target graphical.target.
+[   11.762467] systemd[1]: Created slice system-modprobe.slice - Slice /system/modprobe.
+[   11.772457] systemd[1]: Created slice system-xfs_scrub.slice - xfs_scrub background service slice.
+[   11.783952] systemd[1]: Created slice user.slice - User and Session Slice.
+[   11.791859] systemd[1]: Started systemd-ask-password-wall.path - Forward Password Requests to Wall Directory Watch.
+[   11.802109] systemd[1]: proc-sys-fs-binfmt_misc.automount - Arbitrary Executable File Formats File System Automount Point skipped, unmet condition check ConditionPathExists=/proc/sys/fs/binfmt_misc
+[   11.812318] systemd[1]: Expecting device dev-disk-by\x2dpartlabel-modem_a.device - /dev/disk/by-partlabel/modem_a...
+[   11.823912] systemd[1]: Reached target imports.target - Image Downloads.
+[   11.831129] systemd[1]: Reached target integritysetup.target - Local Integrity Protected Volumes.
+[   11.843297] systemd[1]: Reached target remote-fs.target - Remote File Systems.
+[   11.851092] systemd[1]: Reached target slices.target - Slice Units.
+[   11.859715] systemd[1]: Reached target swap.target - Swaps.
+[   11.867615] systemd[1]: Reached target veritysetup.target - Local Verity Protected Volumes.
+[   11.881102] systemd[1]: Listening on syslog.socket - Syslog Socket.
+[   11.894403] systemd[1]: Listening on systemd-ask-password.socket - Query the User Interactively for a Password.
+[   11.910915] systemd[1]: Listening on systemd-creds.socket - Credential Encryption/Decryption.
+[   11.928267] systemd[1]: Listening on systemd-factory-reset.socket - Factory Reset Management.
+[   11.943845] systemd[1]: Listening on systemd-journald-dev-log.socket - Journal Socket (/dev/log).
+[   11.959796] systemd[1]: Listening on systemd-journald.socket - Journal Sockets.
+[   11.973818] systemd[1]: Listening on systemd-mute-console.socket - Console Output Muting Service Socket.
+[   11.988819] systemd[1]: systemd-pcrextend.socket - TPM PCR Measurements skipped, unmet condition check ConditionSecurity=measured-uki
+[   11.998696] systemd[1]: systemd-pcrlock.socket - Make TPM PCR Policy skipped, unmet condition check ConditionSecurity=measured-uki
+[   12.010553] systemd[1]: Listening on systemd-resolved-monitor.socket - Resolve Monitor Varlink Socket.
+[   12.027528] systemd[1]: Listening on systemd-resolved-varlink.socket - Resolve Service Varlink Socket.
+[   12.045244] systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
+[   12.062771] systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
+[   12.075736] systemd[1]: Listening on systemd-udevd-varlink.socket - udev Varlink Socket.
+[   12.095427] systemd[1]: dev-hugepages.mount - Huge Pages File System skipped, unmet condition check ConditionPathExists=/sys/kernel/mm/hugepages
+[   12.119002] systemd[1]: Mounting dev-mqueue.mount - POSIX Message Queue File System...
+[   12.141843] systemd[1]: Mounting sys-kernel-debug.mount - Kernel Debug File System...
+[   12.159513] systemd[1]: sys-kernel-tracing.mount - Kernel Trace File System skipped, unmet condition check ConditionPathExists=/sys/kernel/tracing
+[   12.176184] systemd[1]: systemd-journald.service: unit configures an IP firewall, but the local system does not support BPF/cgroup firewalling.
+[   12.190517] systemd[1]: systemd-journald.service: (This warning is only shown for the first unit using IP firewalling.)
+[   12.230869] systemd[1]: Starting systemd-journald.service - Journal Service...
+[   12.263060] systemd[1]: Starting fake-hwclock-load.service - Restore the current clock...
+[   12.301570] systemd[1]: Starting keyboard-setup.service - Set the console keyboard layout...
+[   12.343590] systemd[1]: Starting kmod-static-nodes.service - Create List of Static Device Nodes...
+[   12.370857] systemd[1]: modprobe@configfs.service - Load Kernel Module configfs skipped, unmet condition check ConditionKernelModuleLoaded=!configfs
+[   12.388599] systemd[1]: modprobe@drm.service - Load Kernel Module drm skipped, unmet condition check ConditionKernelModuleLoaded=!drm
+[   12.406533] systemd[1]: modprobe@efi_pstore.service - Load Kernel Module efi_pstore skipped, unmet condition check ConditionKernelModuleLoaded=!efi_pstore
+[   12.438683] systemd[1]: Starting modprobe@fuse.service - Load Kernel Module fuse...
+[   12.462887] systemd[1]: systemd-hibernate-clear.service - Clear Stale Hibernate Storage Info skipped, unmet condition check ConditionPathExists=/sys/firmware/efi/efivars/HibernateLocation-8cf2644b-4b0b-428f-9387-6d876050dc67
+[   12.517278] systemd-journald[767]: Collecting audit messages is disabled.
+[   12.517500] systemd[1]: Starting systemd-modules-load.service - Load Kernel Modules...
+[   12.544322] systemd[1]: systemd-pcrmachine.service - TPM PCR Machine ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
+[   12.561776] systemd[1]: systemd-tpm2-setup-early.service - Early TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
+[   12.578115] systemd[1]: systemd-pcrnvdone.service - TPM PCR NvPCR Initialization Separator skipped, unmet condition check ConditionPathExists=/etc/initrd-release
+[   12.594121] systemd[1]: systemd-pcrproduct.service - TPM NvPCR Product ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
+[   12.624409] systemd[1]: Starting systemd-udev-load-credentials.service - Load udev Rules from Credentials...
+[   12.668891] fuse: init (API version 7.46)
+[   12.682013] systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
+[   12.755400] systemd[1]: Mounted dev-mqueue.mount - POSIX Message Queue File System.
+[   12.774306] systemd[1]: Mounted sys-kernel-debug.mount - Kernel Debug File System.
+[   12.795524] systemd[1]: fake-hwclock-load.service: Deactivated successfully.
+[   12.806844] systemd[1]: Finished fake-hwclock-load.service - Restore the current clock.
+[   12.839078] systemd[1]: Finished kmod-static-nodes.service - Create List of Static Device Nodes.
+[   12.863655] systemd[1]: modprobe@fuse.service: Deactivated successfully.
+[   12.873094] systemd[1]: Finished modprobe@fuse.service - Load Kernel Module fuse.
+[   12.890546] systemd[1]: Finished systemd-modules-load.service - Load Kernel Modules.
+[   12.909120] systemd[1]: Finished systemd-udev-load-credentials.service - Load udev Rules from Credentials.
+[   12.961837] systemd[1]: Mounting sys-fs-fuse-connections.mount - FUSE Control File System...
+[   12.983988] systemd[1]: systemd-fsck-root.service - File System Check on Root Device skipped, unmet condition check ConditionPathIsReadWrite=!/
+[   13.010783] systemd[1]: Starting systemd-remount-fs.service - Remount Root and Kernel File Systems...
+[   13.047545] systemd[1]: Starting systemd-sysctl.service - Apply Kernel Variables...
+[   13.073671] systemd[1]: Starting systemd-tmpfiles-setup-dev-early.service - Create Static Device Nodes in /dev gracefully...
+[   13.138150] systemd[1]: Mounted sys-fs-fuse-connections.mount - FUSE Control File System.
+[   13.179954] systemd[1]: Finished keyboard-setup.service - Set the console keyboard layout.
+[   13.224685] systemd[1]: Finished systemd-sysctl.service - Apply Kernel Variables.
+[   13.224685] EXT4-fs (sda8): re-mounted 65096a34-84a6-4515-826b-8dfd3ca075e3.
+[   13.243623] systemd[1]: Finished systemd-remount-fs.service - Remount Root and Kernel File Systems.
+[   13.254060] systemd[1]: systemd-hwdb-update.service - Rebuild Hardware Database skipped, unmet condition check ConditionNeedsUpdate=/etc
+[   13.254638] systemd[1]: systemd-pstore.service - Platform Persistent Storage Archival skipped, unmet condition check ConditionDirectoryNotEmpty=/sys/fs/pstore
+[   13.268327] systemd[1]: Starting systemd-random-seed.service - Load/Save OS Random Seed...
+[   13.276485] systemd[1]: systemd-tpm2-setup.service - TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
+[   13.309283] systemd[1]: Started systemd-journald.service - Journal Service.
+[   13.451330] systemd-journald[767]: Received client request to flush runtime journal.
+[   13.476990] systemd-journald[767]: /var/log/journal/63ab5c8145f143649a93b357f17b83c9/system.journal: Realtime clock jumped backwards relative to last journal entry, rotating.
+[   13.477132] systemd-journald[767]: Rotating system journal.
+[   25.824702] nxp_nci: loading out-of-tree module taints kernel.
+[   25.825537] nxp_nci: exports duplicate symbol nxp_nci_fw_recv_frame (owned by kernel)
+[   26.236502] at24 0-0051: supply vcc not found, using dummy regulator
+[   26.258621] ipa 5840000.ipa: IPA driver initialized
+[   26.272177] ipa 5840000.ipa: IPA driver setup completed successfully
+[   26.324220] at24 0-0051: 16384 byte 24c128 EEPROM, read-only
+[   26.336799] at24 1-0051: supply vcc not found, using dummy regulator
+[   26.412609] at24 1-0051: 8192 byte 24c64 EEPROM, read-only
+[   26.413507] at24 1-0059: supply vcc not found, using dummy regulator
+[   26.500452] at24 1-0059: 256 byte 24c02 EEPROM, read-only
+[   27.042433] ------------[ cut here ]------------
+[   27.042457] Unbalanced enable for IRQ 156
+[   27.042483] WARNING: kernel/irq/manage.c:775 at __enable_irq+0x4c/0x80, CPU#4: alsactl/1220
+[   27.042516] Modules linked in: at24 ipa rpmsg_ctrl fuse
+[   27.042541] CPU: 4 UID: 0 PID: 1220 Comm: alsactl Tainted: G           O        7.3.0-dirty #2 PREEMPT 
+[   27.042550] Tainted: [O]=OOT_MODULE
+[   27.042552] Hardware name: Xiaomi Redmi 10C fog/rain (DT)
+[   27.042557] pstate: 600000c5 (nZCv daIF -PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[   27.042562] pc : __enable_irq+0x4c/0x80
+[   27.042567] lr : __enable_irq+0x4c/0x80
+[   27.042571] sp : ffff800080e8b970
+[   27.042574] x29: ffff800080e8b970 x28: ffffa3e31b543748 x27: 0000000000003009
+[   27.042579] x26: 0000000000000080 x25: 0000000000000080 x24: ffff000008e3b880
+[   27.042583] x23: ffff000008615010 x22: 0000000000000002 x21: ffff00000441c280
+[   27.042587] x20: 000000000000009c x19: 0000000000000000 x18: 000000000000000a
+[   27.042590] x17: 0000000000000000 x16: 0000000000000000 x15: 0000000000000000
+[   27.042593] x14: 0000000000000000 x13: ffffa3e31ad8fc68 x12: 000000000000023a
+[   27.042597] x11: ffffffffffe0a118 x10: ffffffffffe0a0e8 x9 : ffffa3e31ad8fc68
+[   27.042601] x8 : 3ffffffffffeffff x7 : ffffa3e31b30fc68 x6 : 0000000000000001
+[   27.042604] x5 : ffff0000ba9ad748 x4 : 0000000000000000 x3 : 0000000000000027
+[   27.042607] x2 : 0000000000000000 x1 : 0000000000000000 x0 : ffff0000044abe00
+[   27.042612] Call trace:
+[   27.042617]  __enable_irq+0x4c/0x80 (P)
+[   27.042625]  enable_irq+0x70/0xe0
+[   27.042629]  wcd937x_codec_enable_hphl_pa+0xa4/0x2c0
+[   27.042638]  dapm_seq_check_event.isra.0+0xd0/0x148
+[   27.042646]  dapm_seq_run_coalesced+0x130/0x1d0
+[   27.042651]  dapm_seq_run+0x270/0x370
+[   27.042653]  dapm_power_widgets+0x65c/0x8ec
+[   27.042657]  dapm_mixer_update_power+0xcc/0x100
+[   27.042661]  snd_soc_dapm_put_volsw+0x27c/0x360
+[   27.042664]  snd_ctl_elem_write+0xe0/0x180
+[   27.042672]  snd_ctl_ioctl+0x700/0xb80
+[   27.042675]  __arm64_sys_ioctl+0xa4/0xf4
+[   27.042685]  invoke_syscall.constprop.0+0x40/0x108
+[   27.042693]  el0_svc_common.constprop.0+0xb8/0xd8
+[   27.042697]  do_el0_svc+0x1c/0x28
+[   27.042700]  el0_svc+0x38/0x1d0
+[   27.042711]  el0t_64_sync_handler+0xa0/0xe4
+[   27.042717]  el0t_64_sync+0x198/0x19c
+[   27.042723] ---[ end trace 0000000000000000 ]---
+[   28.478207] systemd-journald[767]: Time jumped backwards, rotating.
+[   30.507927] Bluetooth: MGMT ver 1.23
+[   31.034387] file system registered
+[   31.453098] EXT4-fs (sda2): mounted filesystem e97138a0-dd24-44e1-b865-933793068460 ro with ordered data mode. Quota mode: none.
+[   32.547892] read descriptors
+[   32.548757] bcdVersion must be 0x0100, stored in Little Endian order. Userspace driver should be fixed, accepting 0x0001 for compatibility.
+[   32.548833] bcdVersion must be 0x0100, stored in Little Endian order. Userspace driver should be fixed, accepting 0x0001 for compatibility.
+[   32.548937] read strings
+[   34.875236]  MultiMedia1: ASoC: no backend DAIs enabled for MultiMedia1, possibly missing ALSA mixer-based routing or UCM profile
+[   34.918101] qcom-soundwire a610000.soundwire: qcom_swrm_irq_handler: SWR Port collision detected
+[   39.935427] remoteproc remoteproc0: powering up modem
+[   39.947023] remoteproc remoteproc0: Booting fw image qcom/sm6225/modem.mdt, size 9100
+[   40.001034] ipa 5840000.ipa: received modem starting event
+[   44.274039] ipa 5840000.ipa: received modem running event
+[   44.274053] remoteproc remoteproc0: remote processor modem is now up
+[   46.491513] ath10k_snoc c800000.wifi: qmi chip_id 0x4130 chip_family 0x4007 board_id 0xff soc_id 0x40690000
+[   46.491578] ath10k_snoc c800000.wifi: qmi fw_version 0x324a83fe fw_build_timestamp 2022-02-21 20:19 fw_build_id QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-01022-QCAHLSWMTPLZ-1
+[   49.412245] ath10k_snoc c800000.wifi: wcn3990 hw1.0 target 0x00000008 chip_id 0x00000000 sub 0000:0000
+[   49.412262] ath10k_snoc c800000.wifi: kconfig debug 0 debugfs 0 tracing 0 dfs 0 testmode 0
+[   49.412266] ath10k_snoc c800000.wifi: firmware ver  api 5 features wowlan,mgmt-tx-by-reference,non-bmi,single-chan-info-per-channel crc32 a79c5b24
+[   49.441702] ath10k_snoc c800000.wifi: htt-ver 3.96 wmi-op 4 htt-op 3 cal file max-sta 32 raw 0 hwcrypto 1
+[   49.605767] ath: EEPROM regdomain: 0x809c
+[   49.605788] ath: EEPROM indicates we should expect a country code
+[   49.605794] ath: doing EEPROM country->regdmn map search
+[   49.605799] ath: country maps to regdmn code: 0x52
+[   49.605805] ath: Country alpha2 being used: CN
+[   49.605810] ath: Regpair used: 0x52
+[   53.459069] wlan0: regulatory prevented using AP config, downgraded
+[   53.486134] wlan0: authenticate with 50:fe:39:e3:93:13 (local address=f0:6c:5d:02:36:a2)
+[   53.486171] wlan0: send auth to 50:fe:39:e3:93:13 (try 1/3)
+[   53.490857] wlan0: authenticated
+[   53.492207] wlan0: associate with 50:fe:39:e3:93:13 (try 1/3)
+[   53.502126] wlan0: RX AssocResp from 50:fe:39:e3:93:13 (capab=0x1511 status=0 aid=6)
+[   53.568677] wlan0: associated
+[  130.062670] wcd937x_codec audio-codec-0: clk already disabled
+[  130.097936] wcd937x_codec audio-codec-0: clk already disabled
+[  151.490555] aw87xxx-mini 2-0058: profile 'off' applied
+[  152.534599] aw87xxx-mini 2-0058: profile 'music' applied
+[  156.578597] aw87xxx-mini 2-0058: profile 'off' applied
+[  166.730560] aw87xxx-mini 2-0058: profile 'off' applied
+[  167.778616] aw87xxx-mini 2-0058: profile 'music' applied
+[  172.826760] aw87xxx-mini 2-0058: profile 'off' applied
+[  185.646601] aw87xxx-mini 2-0058: profile 'off' applied
+[  186.702555] aw87xxx-mini 2-0058: profile 'music' applied
+[  191.742631] aw87xxx-mini 2-0058: profile 'off' applied
