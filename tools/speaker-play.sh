@@ -24,7 +24,7 @@ C="amixer -c $CARD cset"
 $C name="RX_RX2 Digital Volume" 0 >/dev/null
 $C name="RX_RX2 Mix Digital Volume" 0 >/dev/null
 echo off > "$PA"
-[ -w "$BOOST" ] && echo off > "$BOOST"
+[ -w "$BOOST" ] && echo off > "$BOOST" || true
 
 # t=0   aplay starts; codec AUX powers up with muted (vol=0) input
 # t=1.0 FS1599 boost on (PVDD for PA), then PA 'music' while input silent
@@ -34,7 +34,7 @@ echo off > "$PA"
 aplay -D hw:$CARD -c2 -r48000 "$WAV" &
 AP=$!
 sleep 1
-[ -w "$BOOST" ] && echo on > "$BOOST"
+[ -w "$BOOST" ] && echo on > "$BOOST" || true
 sleep 0.1
 echo music > "$PA"
 sleep 0.5
@@ -51,5 +51,5 @@ $C name="RX_RX2 Mix Digital Volume" 0 >/dev/null
 # currently at LEN-0.9, need PA off at LEN-0.5 -> +0.4
 sleep 0.4
 echo off > "$PA"
-[ -w "$BOOST" ] && echo off > "$BOOST"
+[ -w "$BOOST" ] && echo off > "$BOOST" || true
 wait $AP
