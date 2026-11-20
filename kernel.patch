@@ -19409,10 +19409,18 @@ index dbc5795b9..2ee4211ee 100644
  			version = LPASS_CODEC_VERSION_2_5;
  			break;
 diff --git a/sound/soc/codecs/wcd937x.c b/sound/soc/codecs/wcd937x.c
-index 0dd05604f..62a7d0e00 100644
+index 0dd05604f..f5e9245c5 100644
 --- a/sound/soc/codecs/wcd937x.c
 +++ b/sound/soc/codecs/wcd937x.c
-@@ -1266,6 +1266,41 @@ static int wcd937x_rx_hph_mode_put(struct snd_kcontrol *kcontrol,
+@@ -724,7 +724,6 @@ static int wcd937x_codec_enable_aux_pa(struct snd_soc_dapm_widget *w,
+ 	switch (event) {
+ 	case SND_SOC_DAPM_PRE_PMU:
+ 		val = WCD937X_DIGITAL_PDM_WD_CTL2_EN |
+-		      WCD937X_DIGITAL_PDM_WD_CTL2_TIMEOUT_SEL |
+ 		      WCD937X_DIGITAL_PDM_WD_CTL2_HOLD_OFF;
+ 		snd_soc_component_update_bits(component,
+ 					      WCD937X_DIGITAL_PDM_WD_CTL2,
+@@ -1266,6 +1265,41 @@ static int wcd937x_rx_hph_mode_put(struct snd_kcontrol *kcontrol,
  	return -EINVAL;
  }
  
@@ -19454,7 +19462,7 @@ index 0dd05604f..62a7d0e00 100644
  static int wcd937x_get_compander(struct snd_kcontrol *kcontrol,
  				 struct snd_ctl_elem_value *ucontrol)
  {
-@@ -1374,6 +1409,14 @@ static const char * const rx_hph_mode_mux_text[] = {
+@@ -1374,6 +1408,14 @@ static const char * const rx_hph_mode_mux_text[] = {
  static const struct soc_enum rx_hph_mode_mux_enum =
  	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(rx_hph_mode_mux_text), rx_hph_mode_mux_text);
  
@@ -19469,7 +19477,7 @@ index 0dd05604f..62a7d0e00 100644
  /* MBHC related */
  static void wcd937x_mbhc_clk_setup(struct snd_soc_component *component,
  				   bool enable)
-@@ -2058,6 +2101,8 @@ static const struct snd_kcontrol_new wcd937x_snd_controls[] = {
+@@ -2058,6 +2100,8 @@ static const struct snd_kcontrol_new wcd937x_snd_controls[] = {
  	SOC_SINGLE_TLV("ADC1 Volume", WCD937X_ANA_TX_CH1, 0, 20, 0, analog_gain),
  	SOC_SINGLE_TLV("ADC2 Volume", WCD937X_ANA_TX_CH2, 0, 20, 0, analog_gain),
  	SOC_SINGLE_TLV("ADC3 Volume", WCD937X_ANA_TX_CH3, 0, 20, 0, analog_gain),
@@ -19478,7 +19486,7 @@ index 0dd05604f..62a7d0e00 100644
  
  	SOC_SINGLE_EXT("HPHL Switch", WCD937X_HPH_L, 0, 1, 0,
  		       wcd937x_get_swr_port, wcd937x_set_swr_port),
-@@ -2976,6 +3021,9 @@ static void wcd937x_remove(struct platform_device *pdev)
+@@ -2976,6 +3020,9 @@ static void wcd937x_remove(struct platform_device *pdev)
  static const struct of_device_id wcd937x_of_match[] = {
  	{ .compatible = "qcom,wcd9370-codec" },
  	{ .compatible = "qcom,wcd9375-codec" },
@@ -19488,3 +19496,16 @@ index 0dd05604f..62a7d0e00 100644
  	{ }
  };
  MODULE_DEVICE_TABLE(of, wcd937x_of_match);
+diff --git a/sound/soc/codecs/wcd937x.h b/sound/soc/codecs/wcd937x.h
+index 3d0ba3cc0..b85a159bf 100644
+--- a/sound/soc/codecs/wcd937x.h
++++ b/sound/soc/codecs/wcd937x.h
+@@ -395,7 +395,7 @@
+ #define WCD937X_DIGITAL_PDM_WD_CTL2_HOLD_OFF	BIT(2)
+ #define WCD937X_DIGITAL_PDM_WD_CTL2_TIMEOUT_SEL	BIT(1)
+ #define WCD937X_DIGITAL_PDM_WD_CTL2_EN		BIT(0)
+-#define WCD937X_DIGITAL_PDM_WD_CTL2_MASK	GENMASK(2, 0)
++#define WCD937X_DIGITAL_PDM_WD_CTL2_MASK	(BIT(0) | BIT(2))
+ #define WCD937X_DIGITAL_INTR_MODE		0x346A
+ #define WCD937X_DIGITAL_INTR_MASK_0		0x346B
+ #define WCD937X_DIGITAL_INTR_MASK_1		0x346C
