@@ -421,3 +421,69 @@ fastboot boot /mnt/128/Redmi10c-audio-re/rootfs/out/boot-linux.img
   (ACDB/кодек/PA-профиль).
 - Если на Android жив — выяснить, что его будит (вероятно VDDD от
   регулятора, включаемого audio-машиной или codec driver).
+
+## 13. Статический анализ после FS1599 (2026-11-20, телефон offline)
+
+### FS1599 — гипотеза, скорее всего, мертва
+- Повторное подтверждение: probe bind'ится (`2-0034`), все транзакции
+  NAK (-6). Сырой i2c-rw scan bus2: ACK только на 0x3e/0x55/0x58.
+- В `recon/prev-audio/SPEAKERS.md` уже зафиксировано: «чип не
+  распаян/не отвечает, в Linux драйвер не нужен» — NAK воспроизводится
+  и при активном тракте (PA music + aplay silence).
+- Vendor probe (`fsm_i2c.c`) делает `fsm_vddd_on()` →
+  `regulator_get("fsm_vddd")` — в DT supply нет, на Android тоже
+  ошибка и probe продолжается; `fsm,rst-gpio` отсутствует.
+- **Решающий тест на Android (slot A, root)**: `dmesg | grep -i fsm`,
+  `i2cdetect`/`i2cget` на 0x34 в покое и во время speaker playback.
+  Если и там NAK — FS1599 закрываем окончательно.
+
+### Найден реальный регистровый diff: PDM_WD_CTL2
+- `wcd937x_codec_enable_aux_pa`, PRE_PMU:
+  - vendor: `PDM_WD_CTL2 = 0x05` (EN | HOLD_OFF, **TIMEOUT_SEL=0**)
+  - mainline: `0x07` (EN | TIMEOUT_SEL | HOLD_OFF)
+- Watchdog-IRQ handler в mainline — заглушка (`IRQ_HANDLED`), так что
+  IRQ сам по себе не мьютит, но TIMEOUT_SEL меняет поведение
+  PDM-watchdog'а AUX-тракта. Дёшево проверить: писать 0x05 как vendor.
+
+### Проверено и совпадает с vendor (diff чистый)
+- `rx_macro_enable_interp_clk` (ON/OFF): PGA mute, DSM clk, CFG2 HPF
+  cut freq, compander coeff, hd2, hphdelay, softclip, aux_hpf,
+  classh — всё на месте; `idle_detect_control` у vendor рано выходит
+  (hph_idle_detect_en=0 default) — не diff.
+- `rx_macro_enable_vbat` («RX INT2_1 VBAT») в mainline **отсутствует
+  вообще** — но это VBAT/BCL speaker-protection для INT2 SEC MIX,
+  спикер-путь его не использует; на Android `RX AUX VBAT Enable=0`.
+  Не причина.
+- Codec AUX-цепочка: IN3_AUX←VDD_BUCK/CLS_H_PORT→RX3→RDAC4→AUX_RDAC→
+  AUX PGA→AUX — идентична; `enable_aux_pa` в mainline — надмножество
+  vendor (добавляет RX_SUPPLIES bit6/7 — upstream-фикс, ок).
+- AUX analog-регистры (`AUX_SW_CTL`, `PA_AUX_IN_CONN`, `BIAS_AUX_*`)
+  никем не пишутся ни в vendor, ни в mainline — живут на дефолтах.
+- Codec reg_defaults diff — только EAR/MBHC, к AUX не относится.
+
+### aw87xxx / ACF
+- Vendor грузит `aw87xxx_acf.bin` (парсится `aw_acf_bin.c`):
+  data_type REG (профильные регистры) + AW_MONITOR (speaker-monitor
+  для защиты). Финальные регистры нашего `music`-профиля совпадают
+  с Android-dump'ом — monitor/DSP (`aw_dsp.c`, `aw_send_afe_cal_apr`)
+  это VMAX/protection через ADSP, не влияет на шумовой порог.
+- Открыто: убедиться, что ACF "Music" профиль не содержит регистров
+  помимо снятой таблицы (можно распарсить acf оффлайн).
+
+### ACDB — переоценка
+- DSP-обработка (гейт/лимитер) в ADSP **не может** убрать шум,
+  находящийся после ЦАП (аналоговый тракт кодека→PA) — на цифровой
+  тишине он всё равно был бы слышен. Остаётся вариант, что ACDB пишет
+  **регистры кодека напрямую** (device params) — проверяется только
+  полным дампом регистров.
+
+### План при следующем включении телефона
+1. На Linux: дамп `/sys/kernel/debug/regmap/*/registers` кодека и
+   rx-macro во время silence-playback (regmap debugfs включён).
+2. На Android (slot A, root): то же через vendor regmap debugfs,
+   playback → diff регистров → точный список отличий.
+3. A/B `AUX PATH Mode` NORMAL_MODE vs HP_MODE на silence (дешёвый тест,
+   раньше не прогонялся чисто).
+4. Патч PDM_WD_CTL2 0x07→0x05 (vendor-parity) — одной строкой.
+5. Если diff пуст — остаются: шумовой порог самого тракта (HW),
+   либо скрытая разница в питании PA (measure-only).
