@@ -251,3 +251,57 @@ PA: `mode=off` → старт aplay → +0.5-1с → `mode=music` → конец
    (wcd937x_reset + enable_* callbacks) — ручной diff по известным битам.
 3. Только потом: `aplay -c1 -r48000` короткий тихий файл, volume ~дефолт.
 4. Дальше — headphone-путь отдельно (RX_CODEC_DMA_RX_0/AIF1 → HPHL/HPHR).
+
+## 10. Гонка за постоянным шумом (2026-11-19, вечер)
+
+Симптом: после клик-фикса (`tools/speaker-play.sh`) звук «хороший», но на всём
+протяжении (включая цифровую тишину) идёт постоянный шум, не зависящий от
+цифровой громкости, class-H режима и mono/stereo → шум в аналоговом тракте
+кодек→PA или в шумовом пороге, а не в сигнале.
+
+### 10.1 Что проверено и исключено
+
+- **DAPM-маршрут**: при воспроизведении On только AUX-ветка
+  (RX2→INT2_1→AUX_OUT→IN3_AUX→AUX→LO→AW87XXX); HPHL/HPHR/EAR строго Off.
+- **Codec reg_defaults**: дифф таблиц `wcd937x_defaults` vendor vs mainline —
+  различия только в `ANA_EAR` (0x40 vs 0x00) и `MBHC_TEST_CTL` (0x30 vs 0),
+  к AUX не относятся.
+- **RX-macro vs vendor `rx_macro_enable_interp_clk`**: полностью эквивалентно
+  (DSM-регистр для AUX = RX2 DSM_CTL 0x054C в обоих; версия кодека VA-macro
+  = 2.1 → stride 0x80/stride2 0xC, карта сходится).
+- **wcd937x codec AUX events**: `aux_dac_event`/`enable_aux_pa`/`aux_path_mode`
+  идентичны vendor (биты 6/7 ANA_RX_SUPPLIES уже есть — upstream-фикс в дереве).
+- **Class-H FSM для AUX** (wcd-clsh-v2 v3-функции): пишет те же регистры, что
+  vendor `wcd_clsh_state_aux`.
+- **aw87xxx profile**: финальное состояние регистров нашего `music`-профиля
+  совпадает с Android-dump `aw87_play.txt` (кроме 0x60 SYSINT — read-only
+  статус: у нас 0xCA=UVLOI+OTNI+STARTOKI+PORNI, у Android 0x9C=UVLOI+ADAP_CPI+
+  STARTOKI+OVP1I — разные latched-флаги, конфиг не отличается).
+- **WSA881x**: в vendor DT `status="disable"` — не используется.
+- **VBAT/BCL**: Android `RX AUX VBAT Enable = 0` — не нужен.
+- **Vendor speaker path (mixer_paths.xml)**: `RX_CDC_DMA_RX_1 Channels=One`,
+  `RX_MACRO RX2 MUX=AIF2_PB`, `RX INT2_1 MIX1 INP0=RX2`, `AUX_RDAC=1`,
+  `RX_RX2 Digital Volume=79`, `aw87xxx_spk_switch=Music`, `AUX PATH Mode=HP_MODE`.
+  Всё воспроизведено.
+
+### 10.2 Найденный и исправленный баг
+
+`rx_macro_config_classh()` INTERP_AUX: `update_bits(CFG0_RX2, DLY_Z_EN_MASK
+=BIT(3), 1)` — значение 1 & маска 0x08 = 0 → бит DLY_Z **сбрасывался** вместо
+установки (vendor пишет 0x08). Подтверждено regmap-дампом: было CFG0=0x10,
+стало 0x18. **Шум не изменился** — DLY_Z влияет на class-H переходы, а не на
+шумовой порог.
+
+### 10.3 Оставшиеся гипотезы (по убыванию)
+
+1. **ACDB/ADSP-обработка**: Android гоняет поток через ADSP с ACDB-калибровкой
+   (лимитер/гейт/эквалайзер для speaker device). Mainline q6asm = passthrough.
+   Если шумовой порог — это шум кодека/PA, Android может маскировать его
+   DSP-гейтом. Тест: проиграть тишину в Android и послушать шумовой порог.
+2. **Runtime-регистры кодека**, которые vendor пишет вне mixer-контролов
+   (ACDB record-значения, analog gain trims). Нужен дамп `wcd937x_csr` regmap
+   во время playback на Linux vs ожидания из vendor-кода.
+3. **RX3-mute event** (`WCD_BOLERO_EVT_RX_MUTE` в enable_aux_pa) — есть только
+   userspace-обход; не влияет на шум в установившемся режиме.
+4. AUX PDM watchdog (`aux_pdm_wd_int`) — upstream RFC упоминает ложные
+   срабатывания; в dmesg не видно, но стоит проверить IRQ count.

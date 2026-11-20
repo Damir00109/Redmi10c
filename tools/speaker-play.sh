@@ -14,6 +14,7 @@
 set -e
 WAV="$1"
 LEN="${2:-5}"
+VOL="${VOL:-70}"           # RX_RX2 Digital Volume (84=0dB, 70=-14dB, 124=+40dB)
 CARD=XiaomiRedmi10C
 PA=/sys/bus/i2c/drivers/aw87xxx-mini/2-0058/mode
 C="amixer -c $CARD cset"
@@ -32,8 +33,8 @@ AP=$!
 sleep 1
 echo music > "$PA"
 sleep 0.5
-$C name="RX_RX2 Digital Volume" 70 >/dev/null
-$C name="RX_RX2 Mix Digital Volume" 70 >/dev/null
+$C name="RX_RX2 Digital Volume" "$VOL" >/dev/null
+$C name="RX_RX2 Mix Digital Volume" "$VOL" >/dev/null
 
 # sleep until LEN-0.9 from aplay start (elapsed so far ~1.5)
 ELAPSED=1.5

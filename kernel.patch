@@ -169,7 +169,7 @@ index 000000000..b709124c7
 +};
 diff --git a/arch/arm64/boot/dts/qcom/sm6225-xiaomi-fog.dts b/arch/arm64/boot/dts/qcom/sm6225-xiaomi-fog.dts
 new file mode 100644
-index 000000000..638fc4467
+index 000000000..8ef1bce3f
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm6225-xiaomi-fog.dts
 @@ -0,0 +1,1429 @@
@@ -19059,6 +19059,20 @@ index bcb090ee7..e46977b8b 100644
  	/* As the qrtr ns socket owner and creator is the same module, we have
  	 * to decrease the qrtr module reference count to guarantee that it
  	 * remains zero after the ns socket is created, otherwise, executing
+diff --git a/sound/soc/codecs/lpass-rx-macro.c b/sound/soc/codecs/lpass-rx-macro.c
+index 282a6aaa9..85a334177 100644
+--- a/sound/soc/codecs/lpass-rx-macro.c
++++ b/sound/soc/codecs/lpass-rx-macro.c
+@@ -2389,7 +2389,8 @@ static int rx_macro_config_classh(struct snd_soc_component *component,
+ 	case INTERP_AUX:
+ 		snd_soc_component_update_bits(component,
+ 				CDC_RX_RXn_RX_PATH_CFG0(rx, 2),
+-				CDC_RX_RX2_DLY_Z_EN_MASK, 1);
++				CDC_RX_RX2_DLY_Z_EN_MASK,
++				CDC_RX_DLY_ZN_ENABLE);
+ 		snd_soc_component_write_field(component,
+ 				CDC_RX_RXn_RX_PATH_CFG0(rx, 2),
+ 				CDC_RX_RX2_CLSH_EN_MASK, 1);
 diff --git a/sound/soc/codecs/lpass-va-macro.c b/sound/soc/codecs/lpass-va-macro.c
 index dbc5795b9..2ee4211ee 100644
 --- a/sound/soc/codecs/lpass-va-macro.c
@@ -19077,10 +19091,76 @@ index dbc5795b9..2ee4211ee 100644
  			version = LPASS_CODEC_VERSION_2_5;
  			break;
 diff --git a/sound/soc/codecs/wcd937x.c b/sound/soc/codecs/wcd937x.c
-index 0dd05604f..188532937 100644
+index 0dd05604f..62a7d0e00 100644
 --- a/sound/soc/codecs/wcd937x.c
 +++ b/sound/soc/codecs/wcd937x.c
-@@ -2976,6 +2976,9 @@ static void wcd937x_remove(struct platform_device *pdev)
+@@ -1266,6 +1266,41 @@ static int wcd937x_rx_hph_mode_put(struct snd_kcontrol *kcontrol,
+ 	return -EINVAL;
+ }
+ 
++static int wcd937x_aux_path_mode_get(struct snd_kcontrol *kcontrol,
++				     struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	int aux_mode;
++
++	aux_mode = (snd_soc_component_read(component,
++			WCD937X_DIGITAL_CDC_PATH_MODE) & 0x40) >> 6;
++	ucontrol->value.integer.value[0] = aux_mode;
++
++	return 0;
++}
++
++static int wcd937x_aux_path_mode_put(struct snd_kcontrol *kcontrol,
++				     struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
++	int aux_mode;
++
++	aux_mode = ucontrol->value.enumerated.item[0];
++
++	if (aux_mode) {
++		snd_soc_component_update_bits(component,
++				WCD937X_DIGITAL_CDC_PATH_MODE, 0x40, 0x40);
++		snd_soc_component_update_bits(component,
++				WCD937X_AUX_AUXPA, 0x10, 0x10);
++	} else {
++		snd_soc_component_update_bits(component,
++				WCD937X_DIGITAL_CDC_PATH_MODE, 0x40, 0x00);
++		snd_soc_component_update_bits(component,
++				WCD937X_AUX_AUXPA, 0x10, 0x00);
++	}
++	return 0;
++}
++
+ static int wcd937x_get_compander(struct snd_kcontrol *kcontrol,
+ 				 struct snd_ctl_elem_value *ucontrol)
+ {
+@@ -1374,6 +1409,14 @@ static const char * const rx_hph_mode_mux_text[] = {
+ static const struct soc_enum rx_hph_mode_mux_enum =
+ 	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(rx_hph_mode_mux_text), rx_hph_mode_mux_text);
+ 
++static const char * const wcd937x_aux_path_mode_text[] = {
++	"HP_MODE", "NORMAL_MODE",
++};
++
++static const struct soc_enum wcd937x_aux_path_mode_enum =
++	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(wcd937x_aux_path_mode_text),
++			    wcd937x_aux_path_mode_text);
++
+ /* MBHC related */
+ static void wcd937x_mbhc_clk_setup(struct snd_soc_component *component,
+ 				   bool enable)
+@@ -2058,6 +2101,8 @@ static const struct snd_kcontrol_new wcd937x_snd_controls[] = {
+ 	SOC_SINGLE_TLV("ADC1 Volume", WCD937X_ANA_TX_CH1, 0, 20, 0, analog_gain),
+ 	SOC_SINGLE_TLV("ADC2 Volume", WCD937X_ANA_TX_CH2, 0, 20, 0, analog_gain),
+ 	SOC_SINGLE_TLV("ADC3 Volume", WCD937X_ANA_TX_CH3, 0, 20, 0, analog_gain),
++	SOC_ENUM_EXT("AUX PATH Mode", wcd937x_aux_path_mode_enum,
++		     wcd937x_aux_path_mode_get, wcd937x_aux_path_mode_put),
+ 
+ 	SOC_SINGLE_EXT("HPHL Switch", WCD937X_HPH_L, 0, 1, 0,
+ 		       wcd937x_get_swr_port, wcd937x_set_swr_port),
+@@ -2976,6 +3021,9 @@ static void wcd937x_remove(struct platform_device *pdev)
  static const struct of_device_id wcd937x_of_match[] = {
  	{ .compatible = "qcom,wcd9370-codec" },
  	{ .compatible = "qcom,wcd9375-codec" },
