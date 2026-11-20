@@ -305,3 +305,69 @@ PA: `mode=off` → старт aplay → +0.5-1с → `mode=music` → конец
    userspace-обход; не влияет на шум в установившемся режиме.
 4. AUX PDM watchdog (`aux_pdm_wd_int`) — upstream RFC упоминает ложные
    срабатывания; в dmesg не видно, но стоит проверить IRQ count.
+
+## 11. Гипотеза FS1599 smart-boost (2026-11-19)
+
+### Симптомы
+Постоянный широкополосный шум на динамике, не зависящий от цифровой громкости,
+режима class-H, mono/stereo, softclip. Клики убраны userspace-мьютом
+(`tools/speaker-play.sh`). Шум остаётся и на цифровой тишине → источник в
+аналоговом тракте после ЦАП.
+
+### Ключевая находка
+В Android `device/xiaomi/fog/init/init.target.rc` грузится модуль
+`audio_fs1599`, `proprietary-files.txt` содержит `vendor/firmware/fs1599.fsm`.
+FS1599 (FourSemi, i2c 0x34) — smart-boost, питающий PVDD усилителя AW87xxx
+(см. комментарий в sm6225-xiaomi-fog.dts: «Smart-boost for the speaker
+amplifier PVDD»). В mainline драйвера НЕТ — чип работает на OTP-дефолтах,
+вся FSM-конфигурация Android не применяется.
+
+### Разбор fs1599.fsm (416 байт, распарсен)
+- preset_header: version 0x0100, customer "c3q", project "new",
+  size 0x1a0, ndev=1; dev_list: bus 0, addr 0x34, npreset 0,
+  reg_scenes 0x7.
+- index[]: {off,type}: SPK_INFO@0x0c, REG_COMMON@0x30, REG_SCENES@0x5a
+  (offsets от начала index, index начинается на 0x48 файла).
+- REG_COMMON (10 записей):
+  - 0x3e=0x8500, 0x3f=0x8110, 0x58=0x8250, 0x59=0x082c, 0x5a=0x00ac,
+    0x5b=0x2000, 0x1f(ACCKEY)=0xca91, 0xd7=0x0410, 0x1f=0x0000,
+    0xbc RMW pos15 len0 val 0x113e (clear bit15)
+- REG_SCENES: scene 0x0001 (MUSIC, то что ставит mixer `FSM_Scene=0` → BIT(0)):
+  0x21=0x0413, 0x22 RMW pos8 len2 val3, 0x23=0x0032, 0x18=0x000a,
+  0x3e/0x3f/0xbc clear bit15, 0x1f=0xca91, 0x58=0x8250, 0x59=0x082c,
+  0x19 RMW pos0 len4 val 0x000e, 0x5a=0x80ba, 0x5b=0x2004, 0x1f=0x0000.
+  Также есть scene 0x0002 (VOICE) и 0x0004 (RING) — не нужны для теста.
+- Формат reg_unit (u16 packed): bits[7:0]=addr, bits[11:8]=pos,
+  bits[15:12]=len; pos==0&&len==15 → полная 16-бит запись, иначе RMW
+  mask=((1<<(len+1))-1)<<pos. i2c-протокол fsm_reg_write: addr byte +
+  u16 value (см. fsm_i2c.c).
+
+### Последовательности из vendor fs1599.c
+- i2c_reset: PWRCTRL(0xf010)=0x0002 → dummy read → PWRCTRL=0x0001,
+  ждать CHIPINI(0xf00e)==0x0003|0x0300 (retry).
+- reg_init: ACCKEY(0xf01f)=0x0091 → FSM_SCENE_COMMON → scene table →
+  ACCKEY=0x0000.
+- start_up: ACCKEY=0xCA91, ANACTRL(0xf0c0)=0x0010, PWRCTRL=0x0000,
+  SYSCTRL(0xf011)=0x00C0, delay 10ms, ANACTRL=0x0000, ACCKEY=0x0000.
+- shut_down: SYSCTRL=0x0000, delay 20ms, PWRCTRL=0x0001.
+- REG(bf)=bf&0xFF → младший байт 16-битного "регистра" (старший байт —
+  страница/банк, кодируется в addr? проверить fsm_i2c.c: вероятно
+  16-бит адрес пишется как 2 байта).
+
+### План
+1. `fs1599-mini.c` по образцу aw87xxx-mini.c: i2c probe (chipid/CHIPINI),
+   reset→common+MUSIC→start_up при включении, shut_down при выключении;
+   sysfs mode/auto. DT-нода уже есть (compatible "foursemi,fs15xx" —
+   либо оставить её и добавить алиас, либо сменить compatible).
+2. `fastboot boot` → тест тишиной: если шум изменится/уйдёт — причина
+   найдена; если нет — FS1599 не при чём, копать ACDB/кодек дальше.
+
+### Fastboot-процедура (ВАЖНО — именно такой порядок)
+```sh
+fastboot reboot bootloader
+fastboot --set-active=b
+fastboot boot /mnt/128/Redmi10c-audio-re/rootfs/out/boot-linux.img
+```
+`fastboot boot` без reboot в bootloader давал `Load Error` (transient).
+`set-active=b` обязателен — Ubuntu на слоте B (cust-раздел). Android на A.
+НИКОГДА не `fastboot flash` — только `fastboot boot`.

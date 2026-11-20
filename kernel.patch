@@ -13778,10 +13778,10 @@ index 2123f6388..755d02d50 100644
  	.probe = camss_probe,
  	.remove = camss_remove,
 diff --git a/drivers/misc/Kconfig b/drivers/misc/Kconfig
-index 7364931da..44a4ff36b 100644
+index 7364931da..774e0c9f9 100644
 --- a/drivers/misc/Kconfig
 +++ b/drivers/misc/Kconfig
-@@ -586,4 +586,41 @@ source "drivers/misc/keba/Kconfig"
+@@ -586,4 +586,52 @@ source "drivers/misc/keba/Kconfig"
  source "drivers/misc/amd-sbi/Kconfig"
  source "drivers/misc/rp1/Kconfig"
  source "drivers/misc/issei/Kconfig"
@@ -13813,6 +13813,17 @@ index 7364931da..44a4ff36b 100644
 +	  The analog-input PA is configured with the register tables
 +	  decoded from the vendor aw87xxx_acf.bin blob.
 +
++config FS1599_MINI
++	tristate "FourSemi FS1599 smart-boost (minimal)"
++	depends on I2C
++	help
++	  Minimal driver for the FourSemi FS1599 smart-boost that
++	  supplies PVDD for the AW87xxx speaker amplifier on Xiaomi
++	  Redmi 10C (sm6225).  Applies the REG_COMMON + MUSIC scene
++	  register tables decoded from the vendor fs1599.fsm preset
++	  and exposes a sysfs power knob for the start_up/shut_down
++	  sequences.
++
 +config WL2866D
 +	tristate "Omnivision WL2866D camera LDO (minimal)"
 +	depends on I2C
@@ -13824,16 +13835,17 @@ index 7364931da..44a4ff36b 100644
 +
  endmenu
 diff --git a/drivers/misc/Makefile b/drivers/misc/Makefile
-index e8d8d5d88..4f6410324 100644
+index e8d8d5d88..a0962e692 100644
 --- a/drivers/misc/Makefile
 +++ b/drivers/misc/Makefile
-@@ -71,3 +71,7 @@ obj-y				+= keba/
+@@ -71,3 +71,8 @@ obj-y				+= keba/
  obj-y				+= amd-sbi/
  obj-$(CONFIG_MISC_RP1)		+= rp1/
  obj-$(CONFIG_INTEL_SSEI)	+= issei/
 +obj-$(CONFIG_QSEECOM_FP)		+= qseecom_fp.o
 +obj-$(CONFIG_SILEAD_FP)		+= silead_fp.o
 +obj-$(CONFIG_AW87XXX_MINI)		+= aw87xxx-mini.o
++obj-$(CONFIG_FS1599_MINI)		+= fs1599-mini.o
 +obj-$(CONFIG_WL2866D)		+= wl2866d.o
 diff --git a/drivers/misc/aw87xxx-mini.c b/drivers/misc/aw87xxx-mini.c
 new file mode 100644
@@ -14047,6 +14059,299 @@ index d4fac2cac..ac24def9e 100644
  	ctx = fastrpc_context_alloc(fl, kernel, sc, args);
  	if (IS_ERR(ctx))
  		return PTR_ERR(ctx);
+diff --git a/drivers/misc/fs1599-mini.c b/drivers/misc/fs1599-mini.c
+new file mode 100644
+index 000000000..036a79e4f
+--- /dev/null
++++ b/drivers/misc/fs1599-mini.c
+@@ -0,0 +1,287 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Minimal FourSemi FS1599 smart-boost driver for Redmi 10C bring-up.
++ *
++ * FS1599 supplies PVDD for the AW87xxx speaker amplifier.  On Android the
++ * vendor audio_fs1599 module + FSM framework configure it from
++ * fs1599.fsm (Fourier preset).  This driver implements only the
++ * FS1599-specific register sequences decoded from that preset and the
++ * vendor fs1599.c ops:
++ *
++ *   probe:    i2c reset -> ACCKEY unlock -> REG_COMMON -> MUSIC scene -> lock
++ *   power on:  fs1599_start_up() sequence
++ *   power off: fs1599_shut_down() sequence
++ *
++ * Register access is 1-byte address + 16-bit big-endian value over I2C
++ * (see vendor fsm_i2c.c).  The "registers" 0xF0xx in vendor sources map
++ * to their low byte on the wire.
++ */
++
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/delay.h>
++#include <linux/slab.h>
++#include <linux/sysfs.h>
++#include <linux/device.h>
++
++/* wire addresses (low byte of vendor 0xF0xx names) */
++#define FS1599_PWRCTRL	0x10
++#define FS1599_SYSCTRL	0x11
++#define FS1599_GAINCTRL	0x18
++#define FS1599_ACCKEY	0x1f
++#define FS1599_CHIPINI	0x0e
++#define FS1599_ANACTRL	0xc0
++
++struct fs1599_reg {
++	u8 addr;
++	u8 pos;	/* bit position */
++	u8 len;	/* bit count - 1 */
++	u16 value;
++};
++
++#define R16(a, v)	{ .addr = (a), .pos = 0, .len = 15, .value = (v) }
++#define RBF(a, p, l, v)	{ .addr = (a), .pos = (p), .len = (l), .value = (v) }
++
++/* FSM_SCENE_COMMON from fs1599.fsm */
++static const struct fs1599_reg fs1599_common[] = {
++	R16(0x3e, 0x8500), R16(0x3f, 0x8110), R16(0x58, 0x8250),
++	R16(0x59, 0x082c), R16(0x5a, 0x00ac), R16(0x5b, 0x2000),
++	R16(0x1f, 0xca91), R16(0xd7, 0x0410), R16(0x1f, 0x0000),
++	RBF(0xbc, 15, 0, 0x113e),
++};
++
++/* FSM_SCENE_MUSIC (scene bit 0x0001) from fs1599.fsm */
++static const struct fs1599_reg fs1599_scene_music[] = {
++	R16(0x21, 0x0413), RBF(0x22, 8, 2, 0x0003), R16(0x23, 0x0032),
++	R16(0x18, 0x000a), RBF(0x3e, 15, 0, 0x0000), RBF(0x3f, 15, 0, 0x0000),
++	RBF(0xbc, 15, 0, 0x0000), R16(0x1f, 0xca91), R16(0x58, 0x8250),
++	R16(0x59, 0x082c), RBF(0x19, 0, 4, 0x000e), R16(0x5a, 0x80ba),
++	R16(0x5b, 0x2004), R16(0x1f, 0x0000),
++};
++
++struct fs1599 {
++	struct i2c_client *client;
++	bool on;
++};
++
++static int fs1599_xfer(struct i2c_client *client, u8 *buf, int len)
++{
++	struct i2c_msg msg = {
++		.addr = client->addr,
++		.flags = 0,
++		.len = len,
++		.buf = buf,
++	};
++	int ret;
++
++	ret = i2c_transfer(client->adapter, &msg, 1);
++	if (ret != 1) {
++		dev_err(&client->dev, "i2c xfer len %d failed: %d\n", len, ret);
++		return ret < 0 ? ret : -EIO;
++	}
++	return 0;
++}
++
++static int fs1599_write(struct i2c_client *client, u8 reg, u16 val)
++{
++	u8 buf[3] = { reg, val >> 8, val & 0xff };
++
++	return fs1599_xfer(client, buf, sizeof(buf));
++}
++
++static int fs1599_read(struct i2c_client *client, u8 reg, u16 *val)
++{
++	u8 wbuf[1] = { reg };
++	u8 rbuf[2];
++	struct i2c_msg msgs[2] = {
++		{ .addr = client->addr, .flags = 0, .len = 1, .buf = wbuf },
++		{ .addr = client->addr, .flags = I2C_M_RD, .len = 2, .buf = rbuf },
++	};
++	int ret;
++
++	ret = i2c_transfer(client->adapter, msgs, 2);
++	if (ret != 2) {
++		dev_err(&client->dev, "i2c read 0x%02x failed: %d\n", reg, ret);
++		return ret < 0 ? ret : -EIO;
++	}
++	*val = (rbuf[0] << 8) | rbuf[1];
++	return 0;
++}
++
++static int fs1599_reg_write_tbl(struct i2c_client *client,
++				const struct fs1599_reg *tbl, size_t num)
++{
++	const struct fs1599_reg *r;
++	int ret = 0;
++
++	for (r = tbl; r < tbl + num; r++) {
++		if (r->pos == 0 && r->len == 15) {
++			ret |= fs1599_write(client, r->addr, r->value);
++			continue;
++		}
++		/* partial update: mask = ((1 << (len+1)) - 1) << pos */
++		{
++			u16 old, mask, val;
++			u32 v;
++
++			ret |= fs1599_read(client, r->addr, &old);
++			mask = ((1U << (r->len + 1)) - 1) << r->pos;
++			v = ((u32)r->value << r->pos) & mask;
++			val = (old & ~mask) | (u16)v;
++			ret |= fs1599_write(client, r->addr, val);
++		}
++	}
++	return ret;
++}
++
++/* vendor fs1599_i2c_reset: PWRCTRL=2, dummy read, 15ms, PWRCTRL=1, wait CHIPINI */
++static int fs1599_i2c_reset(struct i2c_client *client)
++{
++	u16 val = 0;
++	int i, ret = 0;
++
++	for (i = 0; i < 5; i++) {
++		ret = fs1599_write(client, FS1599_PWRCTRL, 0x0002);
++		ret |= fs1599_read(client, FS1599_PWRCTRL, &val);
++		msleep(15);
++		ret |= fs1599_write(client, FS1599_PWRCTRL, 0x0001);
++		ret |= fs1599_read(client, FS1599_CHIPINI, &val);
++		if (ret)
++			continue;
++		if (val == 0x0003 || val == 0x0300)
++			return 0;
++	}
++	dev_err(&client->dev, "fs1599 reset timeout (chipini=0x%04x)\n", val);
++	return ret ? ret : -ETIMEDOUT;
++}
++
++/* vendor fs1599_reg_init */
++static int fs1599_reg_init(struct i2c_client *client)
++{
++	int ret;
++
++	ret = fs1599_i2c_reset(client);
++	ret |= fs1599_write(client, FS1599_ACCKEY, 0x0091);
++	ret |= fs1599_reg_write_tbl(client, fs1599_common,
++				     ARRAY_SIZE(fs1599_common));
++	ret |= fs1599_reg_write_tbl(client, fs1599_scene_music,
++				     ARRAY_SIZE(fs1599_scene_music));
++	ret |= fs1599_write(client, FS1599_ACCKEY, 0x0000);
++	if (ret)
++		dev_err(&client->dev, "fs1599 reg_init failed: %d\n", ret);
++	return ret;
++}
++
++/* vendor fs1599_start_up */
++static int fs1599_start_up(struct i2c_client *client)
++{
++	int ret;
++
++	ret = fs1599_write(client, FS1599_ACCKEY, 0xca91);
++	ret |= fs1599_write(client, FS1599_ANACTRL, 0x0010);
++	ret |= fs1599_write(client, FS1599_PWRCTRL, 0x0000);
++	ret |= fs1599_write(client, FS1599_SYSCTRL, 0x00c0);
++	msleep(10);
++	ret |= fs1599_write(client, FS1599_ANACTRL, 0x0000);
++	ret |= fs1599_write(client, FS1599_ACCKEY, 0x0000);
++	return ret;
++}
++
++/* vendor fs1599_shut_down */
++static int fs1599_shut_down(struct i2c_client *client)
++{
++	int ret;
++
++	ret = fs1599_write(client, FS1599_SYSCTRL, 0x0000);
++	msleep(20);
++	ret |= fs1599_write(client, FS1599_PWRCTRL, 0x0001);
++	return ret;
++}
++
++static ssize_t power_show(struct device *dev, struct device_attribute *attr,
++			  char *buf)
++{
++	struct fs1599 *fs = dev_get_drvdata(dev);
++
++	return sysfs_emit(buf, "%s\n", fs->on ? "on" : "off");
++}
++
++static ssize_t power_store(struct device *dev, struct device_attribute *attr,
++			   const char *buf, size_t count)
++{
++	struct fs1599 *fs = dev_get_drvdata(dev);
++	struct i2c_client *client = fs->client;
++	int ret;
++
++	if (sysfs_streq(buf, "on")) {
++		if (fs->on)
++			return count;
++		ret = fs1599_start_up(client);
++		if (!ret)
++			fs->on = true;
++	} else if (sysfs_streq(buf, "off")) {
++		if (!fs->on)
++			return count;
++		ret = fs1599_shut_down(client);
++		if (!ret)
++			fs->on = false;
++	} else {
++		return -EINVAL;
++	}
++	return ret ? -EIO : count;
++}
++
++static DEVICE_ATTR_RW(power);
++
++static struct attribute *fs1599_attrs[] = {
++	&dev_attr_power.attr,
++	NULL,
++};
++
++static const struct attribute_group fs1599_group = {
++	.attrs = fs1599_attrs,
++};
++
++static const struct attribute_group *fs1599_groups[] = {
++	&fs1599_group,
++	NULL,
++};
++
++static int fs1599_probe(struct i2c_client *client)
++{
++	struct fs1599 *fs;
++	int ret;
++
++	fs = devm_kzalloc(&client->dev, sizeof(*fs), GFP_KERNEL);
++	if (!fs)
++		return -ENOMEM;
++	fs->client = client;
++	i2c_set_clientdata(client, fs);
++
++	ret = fs1599_reg_init(client);
++	if (ret) {
++		dev_err(&client->dev, "fs1599 init failed: %d\n", ret);
++		return ret;
++	}
++	dev_info(&client->dev, "fs1599 configured (music scene, boost off)\n");
++	return 0;
++}
++
++static const struct of_device_id fs1599_of_match[] = {
++	{ .compatible = "foursemi,fs15xx" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, fs1599_of_match);
++
++static struct i2c_driver fs1599_driver = {
++	.driver = {
++		.name = "fs1599-mini",
++		.of_match_table = fs1599_of_match,
++		.dev_groups = fs1599_groups,
++	},
++	.probe = fs1599_probe,
++};
++module_i2c_driver(fs1599_driver);
++
++MODULE_DESCRIPTION("Minimal FourSemi FS1599 smart-boost driver (Redmi 10C)");
++MODULE_LICENSE("GPL");
 diff --git a/drivers/misc/wl2866d.c b/drivers/misc/wl2866d.c
 new file mode 100644
 index 000000000..b9639bc66
