@@ -371,3 +371,53 @@ fastboot boot /mnt/128/Redmi10c-audio-re/rootfs/out/boot-linux.img
 `fastboot boot` без reboot в bootloader давал `Load Error` (transient).
 `set-active=b` обязателен — Ubuntu на слоте B (cust-раздел). Android на A.
 НИКОГДА не `fastboot flash` — только `fastboot boot`.
+
+## 12. FS1599-mini: реализация и результат первого теста (2026-11-20)
+
+### Реализовано
+- `drivers/misc/fs1599-mini.c` + Kconfig/Makefile/`CONFIG_FS1599_MINI=y`.
+  probe: i2c_reset → ACCKEY 0x0091 → REG_COMMON → MUSIC scene → lock.
+  sysfs `power` = on/off (vendor start_up/shut_down).
+- `tools/speaker-play.sh`: boost on перед PA music, off после PA off.
+- Коммит `9088c62`, образ `rootfs/out/boot-linux.img`.
+
+### Результат на железе
+- Драйвер привязался: `/sys/bus/i2c/devices/2-0034` (modalias
+  `foursemi,fs15xx`), `/sys/bus/i2c/drivers/fs1599-mini/` есть.
+- **Все i2c-транзакции NAK: -6 (ENXIO)** — чип не отвечает электрически.
+  Проверено сырым i2c-rw: scan bus2 даёт ACK только на 0x3e, 0x55, 0x58
+  (lcm-bias?, sh366101, aw87xxx). 0x34 мёртв.
+- NAK и при: PA mode=music; активном аудио-пути (aplay silence,
+  AUX_RDAC on, codec supplies up).
+
+### Анализ питания FS1599 (vendor fsm_i2c.c)
+- `fsm_i2c_probe`: `fsm_vddd_on()` → `regulator_get(dev,"fsm_vddd")`,
+  set 1.8V, enable. **В DT нет `fsm_vddd-supply`** → на Android тоже
+  уходит в "error getting fsm_vddd regulator" и продолжает — т.е.
+  VDDD либо always-on, либо этот путь не используется.
+- `fsm_ext_reset`: только если есть `fsm,rst-gpio` — в DT нет.
+- `fsm_probe`: читает DEVID reg 0x01 → при NAK probe фейлится.
+  Значит на Android либо чип отвечает, либо audio_fs1599 тоже падает
+  и FS1599 не используется (PA работает и без него — наш звук есть).
+- `fsm_speaker_onn/off` вызывается из wcd937x DAPM-виджета
+  `fs1599_dev_0_pa_event` (POST_PMU/PRE_PMD) — буст включается вместе
+  с аудио-трактом.
+
+### Гипотезы почему NAK
+1. **VDDD/AVDD чипа запитан от rail, который поднимается только в
+   определённом состоянии** (например от PA_VDD или codec supply,
+   который мы не воспроизвели). Проверить на Android: `dmesg | grep fsm`
+   и i2c ACK на 0x34 в покое и при playback.
+2. **Чип не распаян на данной ревизии** (fog/rain PCB могут отличаться;
+   dtsi общий). Если на Android audio_fs1599 probe тоже фейлится —
+   FS1599 отсутствует и гипотеза снимается.
+3. Нужен полный vendor-подобный power sequence до i2c (маловероятно —
+   i2c сам по себе не требует(boost off)).
+
+### Следующие шаги (когда телефон вернётся)
+- Загрузить Android (slot A), root: `dmesg | grep -i "fsm\|fs1599"`,
+  `lsmod | grep fs1599`, i2c scan 0x34 в покое и во время playback.
+- Если на Android чип мёртв — FS1599 ни при чём, искать дальше
+  (ACDB/кодек/PA-профиль).
+- Если на Android жив — выяснить, что его будит (вероятно VDDD от
+  регулятора, включаемого audio-машиной или codec driver).

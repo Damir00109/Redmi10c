@@ -14061,10 +14061,10 @@ index d4fac2cac..ac24def9e 100644
  		return PTR_ERR(ctx);
 diff --git a/drivers/misc/fs1599-mini.c b/drivers/misc/fs1599-mini.c
 new file mode 100644
-index 000000000..036a79e4f
+index 000000000..06e372ba1
 --- /dev/null
 +++ b/drivers/misc/fs1599-mini.c
-@@ -0,0 +1,287 @@
+@@ -0,0 +1,300 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Minimal FourSemi FS1599 smart-boost driver for Redmi 10C bring-up.
@@ -14129,6 +14129,7 @@ index 000000000..036a79e4f
 +struct fs1599 {
 +	struct i2c_client *client;
 +	bool on;
++	bool ready;
 +};
 +
 +static int fs1599_xfer(struct i2c_client *client, u8 *buf, int len)
@@ -14283,6 +14284,12 @@ index 000000000..036a79e4f
 +	if (sysfs_streq(buf, "on")) {
 +		if (fs->on)
 +			return count;
++		if (!fs->ready) {
++			ret = fs1599_reg_init(client);
++			if (ret)
++				return -EIO;
++			fs->ready = true;
++		}
 +		ret = fs1599_start_up(client);
 +		if (!ret)
 +			fs->on = true;
@@ -14325,12 +14332,18 @@ index 000000000..036a79e4f
 +	fs->client = client;
 +	i2c_set_clientdata(client, fs);
 +
++	/* Chip may be unpowered at boot; bind anyway and let 'power on'
++	 * retry the init sequence lazily. */
 +	ret = fs1599_reg_init(client);
 +	if (ret) {
-+		dev_err(&client->dev, "fs1599 init failed: %d\n", ret);
-+		return ret;
++		dev_warn(&client->dev,
++			 "fs1599 not ready yet (%d), will retry on power-on\n",
++			 ret);
++	} else {
++		fs->ready = true;
++		dev_info(&client->dev,
++			 "fs1599 configured (music scene, boost off)\n");
 +	}
-+	dev_info(&client->dev, "fs1599 configured (music scene, boost off)\n");
 +	return 0;
 +}
 +
