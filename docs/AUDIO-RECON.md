@@ -487,3 +487,48 @@ fastboot boot /mnt/128/Redmi10c-audio-re/rootfs/out/boot-linux.img
 4. Патч PDM_WD_CTL2 0x07→0x05 (vendor-parity) — одной строкой.
 5. Если diff пуст — остаются: шумовой порог самого тракта (HW),
    либо скрытая разница в питании PA (measure-only).
+
+## 14. ACF-разбор aw87xxx_acf.bin + rx-macro defaults diff (2026-11-20)
+
+### aw87xxx_acf.bin (1374 B, 7 DDE-записей по 0x40)
+- Формат: заголовок ACF → DDE v1.0.0.0 (type=2, dev_name="aw87390",
+  data_type ~0x0004_XXXX, data_offset/data_size) → блоки с bin-header
+  (`aw_data_with_header`, 60 B) + reg-пары (1B addr + 1B val).
+- Блок @0x290 = music-профиль: `67 23 | 02 07/00/1c | 03 08 | 04 05 |
+  05 0a | 06 0e | 07 4e | 08 09 | 09 08 | 0a 4b | 61 b3 | 62 24 |
+  63 09 | 64 24 | 65 15 | 79 7a 7a 6c 78 80 | 66 30 | 78 00 |
+  68 1b | 69 5b | 70 1c | 71 00 | 72 fe | 73 4f | 74 24 | 75 02 |
+  01 07`.
+- Отличия от нашей `aw87xx_prof_music`: ACF пишет `66 30`, `78 00`,
+  без `76/77`, без `59 4a`/`60 ca`, `66` не `10`. Наша таблица
+  извлечена из **живого Android-дампа** (включая runtime-правки
+  поверх профиля) — dump верифицирован, ему доверяем больше.
+- Открыто: имеет ли смысл A/B подменить music-профиль чистым
+  ACF-вариантом (66 30/78 00, без 76/77/59/60) — дёшево через sysfs,
+  если захочется исключить PA-конфиг.
+
+### rx-macro reg_defaults: vendor vs mainline — ПОЧТИ ИДЕНТИЧНЫ
+Скрипт-сравнение `bolero_defaults` (vendor, RX-окно 0x1000+) vs
+`rx_defaults`+`rx_2_5/pre_2_5` (mainline):
+- 239 общих регистров, **1 отличие**: `0x02A0` (BCL_VBAT_RF_PROC1)
+  vendor=0x00, mainline=0x2a — VBAT/BCL, не используется.
+- 46 регистров есть только в mainline-таблицах (RXn-path per-channel
+  defaults — у vendor они в другом виде/не в этой таблице).
+- Вывод: дефолтное состояние rx-macro совпадает; разница не в defaults.
+
+### Сводка статически исключённого
+codec+macro defaults ≈ идентичны; event-handlers ≈ идентичны
+(DLY_Z пофикшен); aux_pa/enable_aux_pa — mainline надмножество;
+io_init идентичен; class-H режимы A/B не влияют; softclip/HPF/mono/
+stereo/громкость не влияют; FS1599 мёртв на обоих; VBAT не нужен;
+ACDB DSP не может убрать post-DAC шум.
+
+### Осталось проверить на железе
+1. `AUX PATH Mode` NORMAL_MODE vs HP_MODE на silence (не прогонялось).
+2. PDM_WD_CTL2 0x07→0x05 (vendor parity, 1 строка).
+3. Описание характера шума от пользователя (hiss/hum/crackle?) —
+   снимет половину гипотез.
+4. Linux regmap-dump кодека+macro во время playback → сравнить
+   с vendor-ожиданиями; Android-дамп недоступен без root.
+5. Тест «шум есть при PA on без аудио-тракта?» — локализует
+   codec-vs-PA.
