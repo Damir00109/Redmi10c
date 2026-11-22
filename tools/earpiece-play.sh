@@ -14,13 +14,13 @@
 #
 # Usage: earpiece-play.sh <wav> [len-sec]
 #   VOL     = RX_RX0 Digital/Mix volume (84 = vendor 0 dB; default 70 = -14 dB)
-#   EAR_VOL = EAR_PA Volume raw 0..16 (0 = +6 dB vendor G_6_DB; default 8 ~ mid)
+#   EAR_VOL = EAR_PA Volume raw 0..16 (0 = +6 dB vendor G_6_DB; default 0)
 
 set -e
 WAV="$1"
 LEN="${2:-5}"
 VOL="${VOL:-70}"
-EAR_VOL="${EAR_VOL:-8}"
+EAR_VOL="${EAR_VOL:-0}"
 CARD=XiaomiRedmi10C
 PA=/sys/bus/i2c/drivers/aw87xxx-mini/2-0058/mode
 C="amixer -c $CARD cset"
@@ -58,6 +58,7 @@ $C name="RX INT0_1 MIX1 INP0" RX0 >/dev/null
 $C name="RX INT0_1 INTERP" "RX INT0_1 MIX1" >/dev/null
 $C name="RX INT0 DEM MUX" CLSH_DSM_OUT >/dev/null
 $C name="RX_EAR Mode Switch" on >/dev/null
+$C name="RX HPH Mode" "CLS_H_LOHIFI" >/dev/null
 $C name="RX_RX0 Digital Volume" 0 >/dev/null
 $C name="RX_RX0 Mix Digital Volume" 0 >/dev/null
 $C name="EAR_RDAC Switch" on >/dev/null
@@ -89,3 +90,4 @@ $C name="RX_EAR Mode Switch" off >/dev/null
 $C name="EAR_RDAC Switch" off >/dev/null
 $C name="RX_RX0 Digital Volume" 0 >/dev/null
 $C name="RX_RX0 Mix Digital Volume" 0 >/dev/null
+$C name="RX HPH Mode" "CLS_H_LOHIFI" >/dev/null
