@@ -590,3 +590,53 @@ sound/soc/codecs/lpass-rx-macro.c, функция rx_macro_config_compander().
 - Vendor `ADC1 Volume=8` (~2дБ); 20 = +5dБ → клиппинг на громкой речи.
   Android добирает уровень DSP/AGC — raw-путь тише, но чистый.
 - Муксы не персистентны между ребутами — скрипт ставит их каждый раз.
+
+## 12. Earpiece (handset) — РАБОТАЕТ (2026-11-23)
+
+Разговорный динамик заведён через второй DAI-link
+`RX_CODEC_DMA_RX_0 → RX macro AIF1_PB → SWR → WCD937x → EAR`
+(`wcd-earpiece-dai-link` в DT, коммит `aeb1924`).
+
+### Ключевая находка
+
+Тишина при живом тракте была из-за **`HPHL Switch`** — единственный
+контрол, который вызывает `wcd937x_connect_port()`: без него SWR-порт
+кодека (HPH_L channel) не подключается к master channel map, и
+`sdw_stream_add_slave()` на hw_params собирает поток без этого канала.
+Симптом: DAPM всё On, BE RUNNING, щелчки включения аналогового тракта —
+но данных нет. `HPHL Switch` обязан быть выставлен **до** старта
+потока (port_config читается в hw_params; установка после старта даёт
+EIO). Аналог speaker-пути — `LO Switch`.
+
+### Vendor handset-маршрут (Android tinymix/tinyplay — проверен, тон был)
+
+`RX_CODEC_DMA_RX_0 Audio Mixer MultiMedia1=1`, `RX_MACRO RX0 MUX=AIF1_PB`,
+`RX INT0_1 MIX1 INP0=RX0`, `RX INT0_1 INTERP=RX INT0_1 MIX1`,
+`RX INT0 DEM MUX=CLSH_DSM_OUT`, `RX_EAR Mode=ON`, `RX HPH Mode=CLS_H_ULP`,
+`RX_RX0 Digital/Mix Volume=84` (0 dB), `HPHL Switch=on`,
+`EAR_RDAC=on`, `RDAC3_MUX=RX1`, `EAR PA GAIN=G_6_DB`.
+
+### Отличия/грабли mainline
+
+- `RX HPH Mode` enum в mainline перемешан: строка `CLS_H_LOHIFI` =
+  vendor `CLS_H_ULP` (class-H режим питания EAR-каскада).
+- `HPHL_COMP`/`HPHR_COMP Switch` должны быть **off** (на Android Off;
+  включённые compander'ы добавляли белый шум).
+- Linux `EAR_PA Volume` 0..16: 0 = +6 dB = vendor G_6_DB.
+- DAPM при закрытии потока сам гасит весь тракт; ручное выключение
+  аналоговых ключей ПОСЛЕ close даёт pop.
+
+### Click-free shutdown
+
+Порядок в `tools/earpiece-play.sh`: digital mute → через ~1 с выключить
+`RX_EAR Mode`/`EAR_RDAC`/`HPHL` при ОТКРЫТОМ потоке (graceful PMD с
+class-H discharge) → закрытие потока ~через 2 с. Остаточный очень тихий
+щелчок на power-down не устранён (идеи: vendor shutdown ordering /
+регистры class-H POST_PA — TODO).
+
+### Проверено
+
+- Тон в разговорном динамике — есть (Android-маршрут воспроизведён 1:1).
+- Цифровая тишина на max gain: faint hiss как у speaker-пути (паритет
+  с Android), compander'ы off → шум минимален.
+- Микрофон и speaker-путь не пострадали.

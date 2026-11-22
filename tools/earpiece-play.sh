@@ -50,8 +50,12 @@ $C name="RX_EAR Mode Switch" off >/dev/null
 $C name="EAR_RDAC Switch" off >/dev/null
 $C name="RX_RX0 Digital Volume" 0 >/dev/null
 $C name="RX_RX0 Mix Digital Volume" 0 >/dev/null
+$C name="HPHL_COMP Switch" off >/dev/null
+$C name="HPHR_COMP Switch" off >/dev/null
 
 # --- Enable earpiece route (vendor "handset" path) ---
+# NOTE: HPHL Switch must be set BEFORE the stream starts — it builds the
+# codec SWR port_config consumed by sdw_stream_add_slave() at hw_params.
 $C name="RX_CODEC_DMA_RX_0 Audio Mixer MultiMedia1" 1 >/dev/null
 $C name="RX_MACRO RX0 MUX" AIF1_PB >/dev/null
 $C name="RX INT0_1 MIX1 INP0" RX0 >/dev/null
@@ -61,24 +65,33 @@ $C name="RX_EAR Mode Switch" on >/dev/null
 $C name="RX HPH Mode" "CLS_H_LOHIFI" >/dev/null
 $C name="RX_RX0 Digital Volume" 0 >/dev/null
 $C name="RX_RX0 Mix Digital Volume" 0 >/dev/null
+$C name="HPHL Switch" on >/dev/null
 $C name="EAR_RDAC Switch" on >/dev/null
 $C name="RDAC3_MUX" RX1 >/dev/null
 $C name="EAR_PA Volume" "$EAR_VOL" >/dev/null
 
-# Digital mute -> start stream -> unmute after codec powers up ->
-# mute before close (same click-free discipline as speaker-play.sh)
+# Digital mute -> start stream -> unmute -> mute before close -> delayed
+# teardown (same click-free discipline as speaker-play.sh)
 aplay -D hw:$CARD -c1 -r48000 "$WAV" &
 AP=$!
 sleep 1
 $C name="RX_RX0 Digital Volume" "$VOL" >/dev/null
 $C name="RX_RX0 Mix Digital Volume" "$VOL" >/dev/null
 
+# Click-free shutdown: mute -> power down the codec analog switches while
+# the stream is STILL OPEN (graceful PRE/POST_PMD sequence with class-H
+# discharge) -> only then let the stream close. Letting DAPM power the
+# analog stage down at stream close produces an audible pop.
 ELAPSED=1
-WAIT=$(awk -v l="$LEN" -v e="$ELAPSED" 'BEGIN{d=l-0.9-e; if(d<0)d=0; printf "%.2f", d}')
+WAIT=$(awk -v l="$LEN" -v e="$ELAPSED" 'BEGIN{d=l-3.4-e; if(d<0)d=0; printf "%.2f", d}')
 sleep "$WAIT"
 $C name="RX_RX0 Digital Volume" 0 >/dev/null
 $C name="RX_RX0 Mix Digital Volume" 0 >/dev/null
-sleep 0.4
+sleep 1.0
+$C name="RX_EAR Mode Switch" off >/dev/null
+$C name="EAR_RDAC Switch" off >/dev/null
+$C name="HPHL Switch" off >/dev/null
+sleep 0.8
 wait $AP
 
 # --- Teardown: leave nothing powered ---
@@ -86,8 +99,3 @@ $C name="RX_CODEC_DMA_RX_0 Audio Mixer MultiMedia1" 0 >/dev/null
 $C name="RX_MACRO RX0 MUX" ZERO >/dev/null
 $C name="RX INT0_1 MIX1 INP0" ZERO >/dev/null
 $C name="RX INT0 DEM MUX" NORMAL_DSM_OUT >/dev/null
-$C name="RX_EAR Mode Switch" off >/dev/null
-$C name="EAR_RDAC Switch" off >/dev/null
-$C name="RX_RX0 Digital Volume" 0 >/dev/null
-$C name="RX_RX0 Mix Digital Volume" 0 >/dev/null
-$C name="RX HPH Mode" "CLS_H_LOHIFI" >/dev/null
