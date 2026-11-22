@@ -572,3 +572,21 @@ droop_setting vs config_compander early-return.
 Баг воспроизводим на любом mainline с AUX/LO-выходом wcd937x+
 lpass-rx-macro — стоит отправить патч в ALSA. Файл:
 sound/soc/codecs/lpass-rx-macro.c, функция rx_macro_config_compander().
+
+## 12. Микрофон — подтверждён рабочим (2026-11-22)
+
+Запись AMIC1→ADC1→TX работает: `tools/mic-capture.sh` (адаптирован из
+старого дерева). Проверено на железе — разборчивая речь, без клиппинга
+при vendor `ADC1 Volume=8`.
+
+Грабли:
+- **`arecord -D default` пишет тишину**: на Ubuntu rootfs 'default'
+  резолвится через PulseAudio-плагин → источник Pulse = молчание,
+  кодек не открывается вообще (pcm status "closed", WAV из нулей).
+  Только `hw:0,0`.
+- `hw:CARD=...,DEV=0` может давать EINVAL в зависимости от состояния —
+  `hw:0,0` надёжнее.
+- `MultiMedia1 Mixer TX_CODEC_DMA_TX_3` (numid=783) должен быть on.
+- Vendor `ADC1 Volume=8` (~2дБ); 20 = +5dБ → клиппинг на громкой речи.
+  Android добирает уровень DSP/AGC — raw-путь тише, но чистый.
+- Муксы не персистентны между ребутами — скрипт ставит их каждый раз.
