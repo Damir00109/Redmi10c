@@ -532,3 +532,43 @@ ACDB DSP не может убрать post-DAC шум.
    с vendor-ожиданиями; Android-дамп недоступен без root.
 5. Тест «шум есть при PA on без аудио-тракта?» — локализует
    codec-vs-PA.
+
+## 11. РЕШЕНО: белый шум = DC_COEFF_SEL не выставлялся для AUX (2026-11-22)
+
+### Корневая причина
+Vendor `lpass-cdc-rx-macro.c::droop_setting()` пишет `RX_PATH_CFG3`
+(DC_COEFF_SEL, биты 0-1) для **всех** интерполяторов включая AUX/RX2:
+rate<6→0x03, <8→0x01, <0xB→0x02, иначе 0x00 (на 48 кГц → 0x03).
+
+В mainline та же логика живёт в `rx_macro_config_compander()`, но стоит
+`if (comp == INTERP_AUX) return 0;` **до** записи → AUX навсегда оставался
+на probe-default `0x02` вместо `0x03`. Неверный набор DC-коэффициентов
+интерполятора = постоянный белый шум на аналоговом выходе AUX, не
+зависящий от цифровой громкости/сигнала. Подтверждено живым чтением
+regmap: `0x0510 (RX2_PATH_CFG3) = 0x02` до фикса, `0x03` после.
+
+### Фикс (kernel.patch, коммит 478df06)
+Early-return `INTERP_AUX` в `rx_macro_config_compander()` перенесён
+НИЖЕ записи DC_COEFF_SEL — AUX получает тот же выбор коэффициентов,
+что и vendor; compander-часть для AUX по-прежнему пропускается.
+
+### Проверено на железе (fastboot boot, временно)
+- Тишина 10с: шум отсутствует (раньше — постоянный «ш-ш-ш» с задержкой ~2с).
+- Тон 440 Гц: слышен, чистый.
+- `speaker-play.sh` с ПРАВИЛЬНЫМ LEN=длительность файла: ноль щелчков.
+  ВАЖНО: LEN должен совпадать с реальной длиной WAV — при LEN>файла
+  aplay завершается раньше PA-off → щелчок на power-down кодека.
+- PA-профиль/AGC/гейн, AUX_AUXPA bit4, PDM watchdog — все исключены
+  как причины (проверены A/B, шум не зависел).
+
+### Цепочка поиска (для истории)
+PA regmap Android==Linux; микшеры Android==Linux; regulator'ы 1.8V==1.8V;
+codec init_reg идентичен vendor; class-H aux state идентичен;
+watchdog off — мимо; AUX_AUXPA bit4=0 — мимо; PA factory-default — мимо;
+RX-macro mixer parity — мимо; → vendor vs mainline driver diff →
+droop_setting vs config_compander early-return.
+
+### Кандидат на upstream
+Баг воспроизводим на любом mainline с AUX/LO-выходом wcd937x+
+lpass-rx-macro — стоит отправить патч в ALSA. Файл:
+sound/soc/codecs/lpass-rx-macro.c, функция rx_macro_config_compander().
