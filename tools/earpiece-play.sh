@@ -88,11 +88,12 @@ sleep "$WAIT"
 $C name="RX_RX0 Digital Volume" 0 >/dev/null
 $C name="RX_RX0 Mix Digital Volume" 0 >/dev/null
 sleep 1.0
-$C name="RX_EAR Mode Switch" off >/dev/null
 $C name="EAR_RDAC Switch" off >/dev/null
-$C name="HPHL Switch" off >/dev/null
-sleep 0.8
-wait $AP
+sleep 1.0
+# codec analog is down (EAR PGA/EAR PMD ran the vendor shutdown sequence);
+# let the stream close naturally — rx-macro teardown happens after close
+sleep 0.5
+wait $AP || true
 
 # --- Teardown: leave nothing powered ---
 $C name="RX_CODEC_DMA_RX_0 Audio Mixer MultiMedia1" 0 >/dev/null

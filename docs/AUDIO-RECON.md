@@ -703,3 +703,17 @@ widget PMD **вне stream-контекста** — rx-macro RX0 в этот м�
   `REGMAP_ALLOW_WRITE_DEBUGFS` или добавить pr_debug для сравнения
   порядка записей регистров.
 - Регрессия: speaker (`speaker-play.sh`) и mic (`mic-capture.sh`).
+
+### Результат тестов (2026-11-23, kernel bc53008 + scripts)
+
+- **T1 natural close** (без ручных codec-off): тройной щелчок — mass PMD
+  всех виджетов за раз всё ещё попит.
+- **EAR_RDAC-off mid-stream**: mute → 1с → `EAR_RDAC Switch off` →
+  закрытие — **чисто, без щелчков** (2 прогона). Кодек гаснет через
+  vendor POST_PMD-последовательность из kernel-патча; stream abort
+  (EIO) безвреден — всё уже замьючено/погашено.
+- `HPHL Switch` mid-stream НЕ трогать — это SWR port_config bookkeeping,
+  флип убивает running stream (EIO).
+- `RX_EAR Mode Switch` — rx-macro флаг class-H coeffs, не power; в
+  shutdown не нужен.
+- Speaker regression: OK (route + speaker-play.sh, exit 0).
