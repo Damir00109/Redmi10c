@@ -88,11 +88,12 @@ sleep "$WAIT"
 $C name="RX_RX0 Digital Volume" 0 >/dev/null
 $C name="RX_RX0 Mix Digital Volume" 0 >/dev/null
 sleep 1.0
+# EAR_RDAC off alone powers down the whole codec analog chain (verified:
+# the signal dies exactly here). HPHL Switch is SWR port_config bookkeeping
+# — toggling it mid-stream kills the running stream (EIO) — and the rest of
+# the route teardown happens after stream close anyway.
 $C name="EAR_RDAC Switch" off >/dev/null
 sleep 1.0
-# codec analog is down (EAR PGA/EAR PMD ran the vendor shutdown sequence);
-# let the stream close naturally — rx-macro teardown happens after close
-sleep 0.5
 wait $AP || true
 
 # --- Teardown: leave nothing powered ---
