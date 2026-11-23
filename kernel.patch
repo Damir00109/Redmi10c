@@ -19455,9 +19455,27 @@ index dbc5795b9..2ee4211ee 100644
  			version = LPASS_CODEC_VERSION_2_5;
  			break;
 diff --git a/sound/soc/codecs/wcd937x.c b/sound/soc/codecs/wcd937x.c
-index 0dd05604f..f5e9245c5 100644
+index 0dd05604f..cbd91e79b 100644
 --- a/sound/soc/codecs/wcd937x.c
 +++ b/sound/soc/codecs/wcd937x.c
+@@ -663,7 +663,7 @@ static int wcd937x_codec_enable_hphl_pa(struct snd_soc_dapm_widget *w,
+ 		usleep_range(100, 110);
+ 		set_bit(HPH_PA_DELAY, &wcd937x->status_mask);
+ 		snd_soc_component_update_bits(component,
+-					      WCD937X_DIGITAL_PDM_WD_CTL0, 0x07, 0x03);
++					      WCD937X_DIGITAL_PDM_WD_CTL0, 0x17, 0x13);
+ 		break;
+ 	case SND_SOC_DAPM_POST_PMU:
+ 		if (test_bit(HPH_PA_DELAY, &wcd937x->status_mask)) {
+@@ -699,7 +699,7 @@ static int wcd937x_codec_enable_hphl_pa(struct snd_soc_dapm_widget *w,
+ 
+ 		wcd_mbhc_event_notify(wcd937x->wcd_mbhc, WCD_EVENT_POST_HPHL_PA_OFF);
+ 		snd_soc_component_update_bits(component,
+-					      WCD937X_DIGITAL_PDM_WD_CTL0, 0x07, 0x00);
++					      WCD937X_DIGITAL_PDM_WD_CTL0, 0x17, 0x00);
+ 		snd_soc_component_update_bits(component,
+ 					      WCD937X_ANA_HPH, BIT(5), 0x00);
+ 		wcd_clsh_ctrl_set_state(wcd937x->clsh_info,
 @@ -724,7 +724,6 @@ static int wcd937x_codec_enable_aux_pa(struct snd_soc_dapm_widget *w,
  	switch (event) {
  	case SND_SOC_DAPM_PRE_PMU:
@@ -19466,7 +19484,49 @@ index 0dd05604f..f5e9245c5 100644
  		      WCD937X_DIGITAL_PDM_WD_CTL2_HOLD_OFF;
  		snd_soc_component_update_bits(component,
  					      WCD937X_DIGITAL_PDM_WD_CTL2,
-@@ -1266,6 +1265,41 @@ static int wcd937x_rx_hph_mode_put(struct snd_kcontrol *kcontrol,
+@@ -788,11 +787,11 @@ static int wcd937x_codec_enable_ear_pa(struct snd_soc_dapm_widget *w,
+ 		if (wcd937x->ear_rx_path & EAR_RX_PATH_AUX)
+ 			snd_soc_component_update_bits(component,
+ 						      WCD937X_DIGITAL_PDM_WD_CTL2,
+-						      BIT(0), BIT(0));
++						      0x05, 0x05);
+ 		else
+ 			snd_soc_component_update_bits(component,
+ 						      WCD937X_DIGITAL_PDM_WD_CTL0,
+-						      0x07, 0x03);
++						      0x17, 0x13);
+ 		if (!wcd937x->comp1_enable)
+ 			snd_soc_component_update_bits(component,
+ 						      WCD937X_ANA_EAR_COMPANDER_CTL,
+@@ -832,11 +831,25 @@ static int wcd937x_codec_enable_ear_pa(struct snd_soc_dapm_widget *w,
+ 		if (wcd937x->ear_rx_path & EAR_RX_PATH_AUX)
+ 			snd_soc_component_update_bits(component,
+ 						      WCD937X_DIGITAL_PDM_WD_CTL2,
+-						      BIT(0), 0x00);
++						      0x05, 0x00);
+ 		else
+ 			snd_soc_component_update_bits(component,
+ 						      WCD937X_DIGITAL_PDM_WD_CTL0,
+-						      0x07, 0x00);
++						      0x17, 0x00);
++		usleep_range(10000, 10010);
++		/* disable EAR CnP FSM */
++		snd_soc_component_update_bits(component,
++					      WCD937X_EAR_EAR_EN_REG,
++					      BIT(1), 0x00);
++		/* toggle EAR PA to let PA control registers take effect */
++		snd_soc_component_update_bits(component, WCD937X_ANA_EAR,
++					      BIT(7), BIT(7));
++		snd_soc_component_update_bits(component, WCD937X_ANA_EAR,
++					      BIT(7), 0x00);
++		/* enable EAR CnP FSM */
++		snd_soc_component_update_bits(component,
++					      WCD937X_EAR_EAR_EN_REG,
++					      BIT(1), BIT(1));
+ 		break;
+ 	}
+ 
+@@ -1266,6 +1279,41 @@ static int wcd937x_rx_hph_mode_put(struct snd_kcontrol *kcontrol,
  	return -EINVAL;
  }
  
@@ -19508,7 +19568,7 @@ index 0dd05604f..f5e9245c5 100644
  static int wcd937x_get_compander(struct snd_kcontrol *kcontrol,
  				 struct snd_ctl_elem_value *ucontrol)
  {
-@@ -1374,6 +1408,14 @@ static const char * const rx_hph_mode_mux_text[] = {
+@@ -1374,6 +1422,14 @@ static const char * const rx_hph_mode_mux_text[] = {
  static const struct soc_enum rx_hph_mode_mux_enum =
  	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(rx_hph_mode_mux_text), rx_hph_mode_mux_text);
  
@@ -19523,7 +19583,7 @@ index 0dd05604f..f5e9245c5 100644
  /* MBHC related */
  static void wcd937x_mbhc_clk_setup(struct snd_soc_component *component,
  				   bool enable)
-@@ -2058,6 +2100,8 @@ static const struct snd_kcontrol_new wcd937x_snd_controls[] = {
+@@ -2058,6 +2114,8 @@ static const struct snd_kcontrol_new wcd937x_snd_controls[] = {
  	SOC_SINGLE_TLV("ADC1 Volume", WCD937X_ANA_TX_CH1, 0, 20, 0, analog_gain),
  	SOC_SINGLE_TLV("ADC2 Volume", WCD937X_ANA_TX_CH2, 0, 20, 0, analog_gain),
  	SOC_SINGLE_TLV("ADC3 Volume", WCD937X_ANA_TX_CH3, 0, 20, 0, analog_gain),
@@ -19532,7 +19592,7 @@ index 0dd05604f..f5e9245c5 100644
  
  	SOC_SINGLE_EXT("HPHL Switch", WCD937X_HPH_L, 0, 1, 0,
  		       wcd937x_get_swr_port, wcd937x_set_swr_port),
-@@ -2976,6 +3020,9 @@ static void wcd937x_remove(struct platform_device *pdev)
+@@ -2976,6 +3034,9 @@ static void wcd937x_remove(struct platform_device *pdev)
  static const struct of_device_id wcd937x_of_match[] = {
  	{ .compatible = "qcom,wcd9370-codec" },
  	{ .compatible = "qcom,wcd9375-codec" },
