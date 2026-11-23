@@ -640,3 +640,66 @@ class-H discharge) → закрытие потока ~через 2 с. Оста�
 - Цифровая тишина на max gain: faint hiss как у speaker-пути (паритет
   с Android), compander'ы off → шум минимален.
 - Микрофон и speaker-путь не пострадали.
+
+## 13. Earpiece shutdown — vendor sequence vs mainline (анализ CAF, 2026-11-23)
+
+Источники: `recon/caf-src/wcd937x-caf.c` (sm6225 motregen),
+`recon/caf-src/rx-macro.c`, `recon/caf-src/internal.h`.
+Android debugfs недоступен (нет DEBUG_FS) — анализ по коду.
+
+### Vendor POST_PMD для EAR PGA (enable_ear_pa) — ПОЛНАЯ последовательность
+
+```
+comp_ctl 0x80 -> 0            (если comp1 off)
+usleep 7ms
+clsh FSM: POST_PA / STATE_EAR
+FLYBACK_EN bit2 -> 1
+PDM_WD_CTL2 (AUX) или PDM_WD_CTL0 -> 0     (mask 0x05 / 0x17!)
+clear WCD_EAR_EN
+usleep 10ms
+EAR_EAR_EN_REG bit1 -> 0      /* disable EAR CnP FSM */
+ANA_EAR bit7 -> 1             /* toggle EAR PA: on  */
+ANA_EAR bit7 -> 0             /* toggle EAR PA: off —
+                                "let PA control registers take effect" */
+EAR_EAR_EN_REG bit1 -> 1      /* re-enable CnP FSM */
+```
+
+Mainline `wcd937x_codec_enable_ear_pa` POST_PMD обрывается после
+`PDM_WD_CTL0 -> 0` — **отсутствует весь хвост**: 10ms sleep, CnP FSM
+gating (`EAR_EAR_EN_REG` bit1) и toggle `ANA_EAR` bit7. Это и есть
+vendor anti-pop последовательность для EAR power-down.
+
+### Прочие расхождения vendor vs mainline (EAR/HPHL путь)
+
+| Место | CAF vendor | Mainline |
+|---|---|---|
+| `PDM_WD_CTL0` (HPHL/EAR path) | mask `0x17`, val `0x13` (биты 0,1,4) | mask `0x07`, val `0x03` (биты 0,1) — **bit4 не ставится** |
+| RX_MUTE вокруг codec PMD | `update_wcd_event(RX_MUTE)` → rx-macro `PGA_MUTE` (bit4 `RX_PATH_CTL`+`MIX_CTL`) на RX0; mute в PRE_PMD, unmute в POST_PMU; пропускается если активен HPHL | нет cross-call; аналог — `snd_soc_dai_digital_mute()` на stream stop (до `dapm_stream_stop`) |
+| `swr_slvdev_datapath_control()` | true в PRE_PMU, false на PMD | нет (видимо покрыто sdw stream lifecycle) |
+| `WCD_EAR_EN`/`WCD_HPHL_EN` status bits | есть, управляют skip-логикой | есть (`status_mask`) |
+| `RX_EAR Mode` | rx-macro флаг `is_ear_mode_on` → class-H coeffs (CLSH_HPH_V_PA 0x39 vs 0x1C) | то же (`RX_EAR Mode Switch`) — только конфиг, не power |
+| HPHL PA POST_PMD | + `HPH_TIMER1` bit1, mbhc notifiers, `ANA_HPH` bit5, PDM_WD_CTL0 clear | почти то же |
+
+### Вывод по щелчку
+
+Ручное выключение `RX_EAR/EAR_RDAC/HPHL` из userspace запускает codec
+widget PMD **вне stream-контекста** — rx-macro RX0 в этот момент ещё
+немьючен (PGA_MUTE снимается только на stream stop) → живой сигнал в
+умирающий аналоговый каскад = pop. Vendor никогда не дёргает эти
+ключи руками — codec PMD идёт только через stream stop, где
+`digital_mute(1)` уже выставил PGA_MUTE.
+
+### План тестов на Linux
+
+- **T1 — natural close**: убрать ВСЕ ручные выключения codec-ключей;
+  только volume-mute хвост + закрытие потока; teardown ограничить
+  `RX_CODEC_DMA_RX_0 mixer=0` + цифровые rx-macro resets. Если чисто —
+  vendor-поведение достигнуто без патчей.
+- **T2 — kernel patch** (если T1 кликает): портировать vendor-хвост
+  POST_PMD в `wcd937x_codec_enable_ear_pa` (10ms → CnP FSM off →
+  ANA_EAR bit7 toggle → CnP FSM on) + `PDM_WD_CTL0` parity
+  (mask 0x17 val 0x13 вместо 0x07/0x03). Сборка → `fastboot boot`.
+- **T3 — диагностика**: при необходимости включить
+  `REGMAP_ALLOW_WRITE_DEBUGFS` или добавить pr_debug для сравнения
+  порядка записей регистров.
+- Регрессия: speaker (`speaker-play.sh`) и mic (`mic-capture.sh`).
