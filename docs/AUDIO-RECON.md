@@ -717,3 +717,13 @@ widget PMD **вне stream-контекста** — rx-macro RX0 в этот м�
 - `RX_EAR Mode Switch` — rx-macro флаг class-H coeffs, не power; в
   shutdown не нужен.
 - Speaker regression: OK (route + speaker-play.sh, exit 0).
+
+### Финал (2026-11-23)
+
+Рабочая click-free последовательность — **быстрый teardown всех ключей
+сразу после digital mute** (~0.1 c между выключениями, поток открыт):
+`EAR_RDAC off` → `HPHL Switch off` → `RX0 MUX/INT0/DEM ZERO` → закрытие.
+Разнесённые во времени выключения (>1 c) дают щелчок — видимо,
+частично погашенный тракт с живым rx-macro выходом ловит pop на
+последующих PMD. Медленный вариант с одним EAR_RDAC-off тоже чист,
+но только если rx-macro роутинг гасится до закрытия.

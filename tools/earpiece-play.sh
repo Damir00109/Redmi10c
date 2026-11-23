@@ -87,13 +87,17 @@ WAIT=$(awk -v l="$LEN" -v e="$ELAPSED" 'BEGIN{d=l-3.4-e; if(d<0)d=0; printf "%.2
 sleep "$WAIT"
 $C name="RX_RX0 Digital Volume" 0 >/dev/null
 $C name="RX_RX0 Mix Digital Volume" 0 >/dev/null
-sleep 1.0
-# EAR_RDAC off alone powers down the whole codec analog chain (verified:
-# the signal dies exactly here). HPHL Switch is SWR port_config bookkeeping
-# — toggling it mid-stream kills the running stream (EIO) — and the rest of
-# the route teardown happens after stream close anyway.
+# rapid full teardown right after mute (user-verified click-free):
+# EAR_RDAC kills codec analog, HPHL Switch + rx-macro route reset drop the
+# remaining widgets while the stream is still open and muted
 $C name="EAR_RDAC Switch" off >/dev/null
-sleep 1.0
+sleep 0.1
+$C name="HPHL Switch" off >/dev/null
+sleep 0.1
+$C name="RX_MACRO RX0 MUX" ZERO >/dev/null
+$C name="RX INT0_1 MIX1 INP0" ZERO >/dev/null
+$C name="RX INT0 DEM MUX" NORMAL_DSM_OUT >/dev/null
+sleep 0.4
 wait $AP || true
 
 # --- Teardown: leave nothing powered ---
