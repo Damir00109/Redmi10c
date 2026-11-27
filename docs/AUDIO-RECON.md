@@ -786,3 +786,23 @@ Android-parity 22.11 — мог стать заметнее на фоне тих
 `ignore_pmdown_time` отключает delayed work. Микрофон не пострадал
 (3 с, RMS ~70, 97 % ненулевых). Регрессия speaker — отдельная задача,
 проверять после разрешения (пункт 3).
+
+### Использование UCM2
+
+На устройстве нужен пакет `alsa-ucm-conf`; конфиги лежат в
+`rootfs-overlay/usr/share/alsa/ucm2/conf.d/qcm6490/` и ставятся в
+`/usr/share/alsa/ucm2/conf.d/qcm6490/`. Карта открывается по `hw:0`
+(по имени `XiaomiRedmi10C` `alsaucm` не находит конфиг).
+
+```
+alsaucm -c hw:0 set _verb Earpiece
+alsaucm -c hw:0 set _enadev Earpiece
+aplay -D hw:0,0 -c1 -r48000 /data/local/tmp/tone.wav
+alsaucm -c hw:0 set _disdev Earpiece
+
+alsaucm -c hw:0 set _verb Mic
+alsaucm -c hw:0 set _enadev Mic
+arecord -D hw:0,0 -c1 -r48000 -f S16_LE -d 5 /data/local/tmp/mic.wav
+```
+
+`VoiceCall`: `_verb VoiceCall`, затем `_enadev Earpiece` и `_enadev Mic`.
