@@ -4,7 +4,9 @@
 # Requires: Ubuntu rootfs, kernel with wcd-playback-dai-link,
 # card "XiaomiRedmi10C", aw87xxx-mini at 2-0058,
 # fs1599-mini boost at 2-0034 (optional, skipped if absent).
-# Route must be pre-configured (recon/safe-speaker-*/README.md).
+# The vendor speaker route is configured below on every run: DAPM tears
+# the mixer route down when the PCM closes, so re-applying it is required
+# for repeat playback.
 #
 # Usage: speaker-play.sh <wav> [audio-length-sec]
 #
@@ -20,6 +22,31 @@ CARD=XiaomiRedmi10C
 PA=/sys/bus/i2c/drivers/aw87xxx-mini/2-0058/mode
 BOOST=/sys/bus/i2c/drivers/fs1599-mini/2-0034/power
 C="amixer -c $CARD cset"
+
+# Vendor speaker route (mixer_paths.xml "speaker"): RX1 -> RX2 -> AUX.
+# Deliberately no LO Switch / RX HPH Mode: the vendor path does not set
+# them, and enabling them in mainline adds audible noise.
+$C name="RX_CODEC_DMA_RX_0 Audio Mixer MultiMedia1" 0 >/dev/null
+$C name="RX_MACRO RX0 MUX" ZERO >/dev/null
+$C name="RX INT0_1 MIX1 INP0" ZERO >/dev/null
+$C name="RX INT0 DEM MUX" NORMAL_DSM_OUT >/dev/null
+$C name="RX_EAR Mode Switch" off >/dev/null
+$C name="EAR_RDAC Switch" off >/dev/null
+$C name="HPHL Switch" off >/dev/null
+$C name="RX_CODEC_DMA_RX_1 Audio Mixer MultiMedia1" 1 >/dev/null
+$C name="RX_MACRO RX2 MUX" AIF2_PB >/dev/null
+$C name="RX INT2_1 MIX1 INP0" RX2 >/dev/null
+$C name="RX INT2_1 MIX1 INP1" ZERO >/dev/null
+$C name="RX INT2_1 MIX1 INP2" ZERO >/dev/null
+$C name="RX INT2_1 INTERP" "RX INT2_1 MIX1" >/dev/null
+$C name="AUX_HPF Switch" on >/dev/null
+$C name="AUX PATH Mode" HP_MODE >/dev/null
+$C name="AUX_RDAC Switch" on >/dev/null
+$C name="LO Switch" off >/dev/null
+$C name="RX_COMP1 Switch" off >/dev/null
+$C name="RX_COMP2 Switch" off >/dev/null
+$C name="HPHL_COMP Switch" off >/dev/null
+$C name="HPHR_COMP Switch" off >/dev/null
 
 $C name="RX_RX2 Digital Volume" 0 >/dev/null
 $C name="RX_RX2 Mix Digital Volume" 0 >/dev/null

@@ -806,3 +806,24 @@ arecord -D hw:0,0 -c1 -r48000 -f S16_LE -d 5 /data/local/tmp/mic.wav
 ```
 
 `VoiceCall`: `_verb VoiceCall`, затем `_enadev Earpiece` и `_enadev Mic`.
+
+## 16. Основной динамик — A/B с Android (2026-11-27, в работе)
+
+Эталон (Android, вендорный `speaker`-путь, `tinymix`/`tinyplay`):
+тишина 6 с на полной громкости — реального шума нет, только базовый
+очень тихий фон (слышен только слухом автора).
+
+Mainline (тот же набор + `LO Switch=on`, `RX HPH Mode`, PA `music`):
+- тон проходит только с `LO Switch=on` (без него тишина, тон не слышен);
+- шум полноценный и **не зависит от цифровой громкости** → источник
+  после DSP-громкости (AUX/class-H/LO/PA);
+- `RX HPH Mode`: UI-метки сдвинуты относительно `wcd_clsh_mode`
+  (`0=CLS_H_NORMAL 1=HIFI 2=LP 3=CLS_AB 4=LOHIFI 5=ULP 6=AB_HIFI 7=AB_LP
+  8=AB_LOHIFI`); значение 4 (LOHIFI) шум не уменьшило;
+- `speaker-play.sh`: маршрут теперь ставится заново перед каждым
+  прогоном (после закрытия PCM DAPM сносит route → EINVAL/EIO);
+- `ignore_pmdown_time` и cross-call не являются причиной шума
+  (клик ушёл, шум остался).
+
+Следующий шаг: снять regmap-дамп AUX/LO/class-H/PA в Android во время
+тишины и сравнить с mainline построчно.
