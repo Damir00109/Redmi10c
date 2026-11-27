@@ -631,8 +631,10 @@ EIO). Аналог speaker-пути — `LO Switch`.
 Порядок в `tools/earpiece-play.sh`: digital mute → через ~1 с выключить
 `RX_EAR Mode`/`EAR_RDAC`/`HPHL` при ОТКРЫТОМ потоке (graceful PMD с
 class-H discharge) → закрытие потока ~через 2 с. Остаточный очень тихий
-щелчок на power-down не устранён (идеи: vendor shutdown ordering /
-регистры class-H POST_PA — TODO).
+щелчок на power-down был устранён 2026-11-27 в ядре
+(`ignore_pmdown_time` + vendor cross-call RX mute) — см. раздел 15.
+Скрипт остаётся для клик-фри тестового тона, но обычный `aplay` через
+UCM-профиль теперь тоже чист.
 
 ### Проверено
 
@@ -735,6 +737,9 @@ Earpiece считается завершённым и зафиксированн
 - Звук + тишина на max gain подтверждены пользователем («идеален»).
 - `tools/earpiece-play.sh` — единственная точка входа; kernel.patch
   содержит DT-линк, enum-fix и vendor POST_PMD-хвост.
+- 2026-11-27: остаточный клик при закрытии потока устранён в ядре
+  (`ignore_pmdown_time` + vendor cross-call RX mute); UCM2-профили
+  `Earpiece`/`Mic`/`VoiceCall` добавлены. См. раздел 15.
 - Дальнейшие правки earpiece-тракта не планируются; при возврате —
   сначала этот раздел.
 
@@ -756,3 +761,28 @@ Android-parity 22.11 — мог стать заметнее на фоне тих
 (3) остаточное состояние кодека/AW87xxx через тёплые ребуты —
 проверить холодной загрузкой. Отдельно: 23.11 ядро упало в
 `ext4_htree_store_dirent` (UFS/ext4, известная проблема, не audio).
+
+## 15. Earpiece click — root cause и kernel fix (2026-11-27)
+
+Клик при закрытии потока был не в userspace и не в маршруте: вендорное
+ядро Android на том же handset-маршруте и том же `tinyplay` играет
+чисто, без клика. Причины в mainline — две:
+
+1. **Отложенный DAPM power-down.** ASoC по умолчанию ставит
+   `pmdown_time` (5 с) и гасит тракт не при закрытии PCM, а в
+   delayed work. Аналоговый EAR гаснет позже (на слух — через 1–2 с),
+   когда rx-macro уже никто не мьютит → pop. Фикс: `sm8250.c` ставит
+   `ignore_pmdown_time` для FE-линков, DAPM останавливается сразу.
+2. **Нет vendor cross-call RX mute.** Вендор в
+   `wcd937x_codec_enable_ear_pa` на `PRE_PMD` сначала мьютит rx-macro
+   RX0 (`PGA_MUTE`), и только потом гасит аналоговый EAR. В mainline
+   этого не было; codec-DAI глох раньше rx-macro. Фикс:
+   `lpass_rx_macro_mute_path()` (экспорт из `lpass-rx-macro.c`) +
+   вызов из `wcd937x` на `PRE_PMD` (mute) и `POST_PMU` (unmute).
+
+Проверено: UCM2-профиль `Earpiece` + обычный
+`aplay -D hw:0,0` — чисто, без клика, после свежей загрузки.
+`pmdown_time` в sysfs может показывать 5000 (это само поле), но
+`ignore_pmdown_time` отключает delayed work. Микрофон не пострадал
+(3 с, RMS ~70, 97 % ненулевых). Регрессия speaker — отдельная задача,
+проверять после разрешения (пункт 3).
