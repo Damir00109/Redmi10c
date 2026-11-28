@@ -21,6 +21,15 @@ VOL="${VOL:-70}"           # RX_RX2 Digital Volume (84=0dB, 70=-14dB, 124=+40dB)
 CARD=XiaomiRedmi10C
 PA=/sys/bus/i2c/drivers/aw87xxx-mini/2-0058/mode
 BOOST=/sys/bus/i2c/drivers/fs1599-mini/2-0034/power
+KERNEL_PA="${KERNEL_PA:-1}"
+
+# KERNEL_PA=1: the AW87xxx on/off timing is handled by the kernel
+# (lpass-rx-macro mute_stream).  Keep the script's PA writes only for
+# comparison with the old userspace sequence.
+pa_set() {
+	[ "$KERNEL_PA" = "1" ] && return 0
+	echo "$1" > "$PA" 2>/dev/null || true
+}
 C="amixer -c $CARD cset"
 
 # Vendor speaker route (mixer_paths.xml "speaker"): RX1 -> RX2 -> AUX.
@@ -52,7 +61,7 @@ $C name="HPHR_COMP Switch" off >/dev/null
 
 $C name="RX_RX2 Digital Volume" 0 >/dev/null
 $C name="RX_RX2 Mix Digital Volume" 0 >/dev/null
-echo off > "$PA"
+pa_set off
 [ -w "$BOOST" ] && echo off > "$BOOST" || true
 
 # t=0   aplay starts; codec AUX powers up with muted (vol=0) input
@@ -65,7 +74,7 @@ AP=$!
 sleep 1
 [ -w "$BOOST" ] && echo on > "$BOOST" || true
 sleep 0.1
-echo music > "$PA"
+pa_set music
 sleep 0.5
 $C name="RX_RX2 Digital Volume" "$VOL" >/dev/null
 $C name="RX_RX2 Mix Digital Volume" "$VOL" >/dev/null
@@ -79,6 +88,6 @@ $C name="RX_RX2 Mix Digital Volume" 0 >/dev/null
 
 # currently at LEN-0.9, need PA off at LEN-0.5 -> +0.4
 sleep 0.4
-echo off > "$PA"
+pa_set off
 [ -w "$BOOST" ] && echo off > "$BOOST" || true
 wait $AP

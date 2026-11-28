@@ -13872,10 +13872,10 @@ index e8d8d5d88..a0962e692 100644
 +obj-$(CONFIG_WL2866D)		+= wl2866d.o
 diff --git a/drivers/misc/aw87xxx-mini.c b/drivers/misc/aw87xxx-mini.c
 new file mode 100644
-index 000000000..06e3e3500
+index 000000000..7c940f4a3
 --- /dev/null
 +++ b/drivers/misc/aw87xxx-mini.c
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,228 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Minimal Awinic AW87xxx speaker PA driver for Redmi 10C bring-up.
@@ -13894,6 +13894,9 @@ index 000000000..06e3e3500
 +#include <linux/slab.h>
 +#include <linux/sysfs.h>
 +#include <linux/device.h>
++#include <linux/mutex.h>
++
++void lpass_rx_macro_register_pa_cb(void (*cb)(bool on));
 +
 +struct aw87xx_reg {
 +	u8 reg, val;
@@ -13967,8 +13970,11 @@ index 000000000..06e3e3500
 +
 +struct aw87xx {
 +	struct i2c_client *client;
++	struct mutex lock;
 +	int profile;
 +};
++
++static struct aw87xx *aw87xx_pa;
 +
 +static int aw87xx_apply(struct aw87xx *pa, int idx)
 +{
@@ -13976,6 +13982,7 @@ index 000000000..06e3e3500
 +	const struct aw87xx_reg *r;
 +	int ret;
 +
++	mutex_lock(&pa->lock);
 +	for (r = p->regs; r < p->regs + p->num; r++) {
 +		if (r->reg > 0x78)
 +			continue;
@@ -13983,14 +13990,26 @@ index 000000000..06e3e3500
 +		if (ret < 0) {
 +			dev_err(&pa->client->dev,
 +				"write 0x%02x failed: %d\n", r->reg, ret);
++			mutex_unlock(&pa->lock);
 +			return ret;
 +		}
 +	}
 +
 +	pa->profile = idx;
++	mutex_unlock(&pa->lock);
 +	msleep(20);
 +	dev_info(&pa->client->dev, "profile '%s' applied\n", p->name);
 +	return 0;
++}
++
++static void aw87xxx_pa_cb(bool on)
++{
++	struct aw87xx *pa = aw87xx_pa;
++
++	if (!pa)
++		return;
++
++	aw87xx_apply(pa, on ? 0 : (int)ARRAY_SIZE(aw87xx_profiles) - 1);
 +}
 +
 +static ssize_t mode_show(struct device *dev, struct device_attribute *attr,
@@ -14033,7 +14052,7 @@ index 000000000..06e3e3500
 +static int aw87xx_probe(struct i2c_client *client)
 +{
 +	struct aw87xx *pa;
-+	int chipid;
++	int chipid, ret;
 +
 +	chipid = i2c_smbus_read_byte_data(client, AW87XX_REG_CHIPID);
 +	if (chipid < 0) {
@@ -14045,11 +14064,25 @@ index 000000000..06e3e3500
 +	pa = devm_kmalloc(&client->dev, sizeof(*pa), GFP_KERNEL);
 +	if (!pa)
 +		return -ENOMEM;
++	mutex_init(&pa->lock);
 +	pa->client = client;
 +	pa->profile = ARRAY_SIZE(aw87xx_profiles) - 1; /* off */
 +	i2c_set_clientdata(client, pa);
 +
-+	return aw87xx_apply(pa, ARRAY_SIZE(aw87xx_profiles) - 1);
++	ret = aw87xx_apply(pa, ARRAY_SIZE(aw87xx_profiles) - 1);
++	if (ret)
++		return ret;
++
++	aw87xx_pa = pa;
++	lpass_rx_macro_register_pa_cb(aw87xxx_pa_cb);
++
++	return 0;
++}
++
++static void aw87xx_remove(struct i2c_client *client)
++{
++	lpass_rx_macro_register_pa_cb(NULL);
++	aw87xx_pa = NULL;
 +}
 +
 +static const struct of_device_id aw87xx_of_match[] = {
@@ -14065,6 +14098,7 @@ index 000000000..06e3e3500
 +		.dev_groups = aw87xx_groups,
 +	},
 +	.probe = aw87xx_probe,
++	.remove = aw87xx_remove,
 +};
 +module_i2c_driver(aw87xx_driver);
 +
@@ -19401,10 +19435,43 @@ index bcb090ee7..e46977b8b 100644
  	 * to decrease the qrtr module reference count to guarantee that it
  	 * remains zero after the ns socket is created, otherwise, executing
 diff --git a/sound/soc/codecs/lpass-rx-macro.c b/sound/soc/codecs/lpass-rx-macro.c
-index 282a6aaa9..e4f98c03e 100644
+index 282a6aaa9..2c6233674 100644
 --- a/sound/soc/codecs/lpass-rx-macro.c
 +++ b/sound/soc/codecs/lpass-rx-macro.c
-@@ -1952,6 +1952,21 @@ static int rx_macro_digital_mute(struct snd_soc_dai *dai, int mute, int stream)
+@@ -3,6 +3,7 @@
+ 
+ #include <linux/cleanup.h>
+ #include <linux/module.h>
++#include <linux/delay.h>
+ #include <linux/init.h>
+ #include <linux/io.h>
+ #include <linux/platform_device.h>
+@@ -1902,6 +1903,14 @@ static int rx_macro_get_channel_map(const struct snd_soc_dai *dai,
+ 	return 0;
+ }
+ 
++static void (*lpass_pa_cb)(bool on);
++
++void lpass_rx_macro_register_pa_cb(void (*cb)(bool on))
++{
++	lpass_pa_cb = cb;
++}
++EXPORT_SYMBOL_GPL(lpass_rx_macro_register_pa_cb);
++
+ static int rx_macro_digital_mute(struct snd_soc_dai *dai, int mute, int stream)
+ {
+ 	struct snd_soc_component *component = dai->component;
+@@ -1949,9 +1958,31 @@ static int rx_macro_digital_mute(struct snd_soc_dai *dai, int mute, int stream)
+ 			}
+ 		}
+ 	}
++
++	if (lpass_pa_cb && dai->id == RX_MACRO_AIF2_PB) {
++		lpass_pa_cb(!mute);
++		if (mute)
++			msleep(500);
++	}
++
  	return 0;
  }
  
@@ -19426,7 +19493,7 @@ index 282a6aaa9..e4f98c03e 100644
  static const struct snd_soc_dai_ops rx_macro_dai_ops = {
  	.hw_params = rx_macro_hw_params,
  	.get_channel_map = rx_macro_get_channel_map,
-@@ -2171,10 +2186,6 @@ static int rx_macro_config_compander(struct snd_soc_component *component,
+@@ -2171,10 +2202,6 @@ static int rx_macro_config_compander(struct snd_soc_component *component,
  {
  	u8 pcm_rate, val;
  
@@ -19437,7 +19504,7 @@ index 282a6aaa9..e4f98c03e 100644
  	pcm_rate = snd_soc_component_read(component, CDC_RX_RXn_RX_PATH_CTL(rx, comp)) & 0x0F;
  	if (pcm_rate < 0x06)
  		val = 0x03;
-@@ -2192,6 +2203,11 @@ static int rx_macro_config_compander(struct snd_soc_component *component,
+@@ -2192,6 +2219,11 @@ static int rx_macro_config_compander(struct snd_soc_component *component,
  	if (SND_SOC_DAPM_EVENT_OFF(event))
  		snd_soc_component_update_bits(component, CDC_RX_RXn_RX_PATH_CFG3(rx, comp),
  					      CDC_RX_DC_COEFF_SEL_MASK, 0x3);
@@ -19449,7 +19516,7 @@ index 282a6aaa9..e4f98c03e 100644
  	if (!rx->comp_enabled[comp])
  		return 0;
  
-@@ -2389,7 +2405,8 @@ static int rx_macro_config_classh(struct snd_soc_component *component,
+@@ -2389,7 +2421,8 @@ static int rx_macro_config_classh(struct snd_soc_component *component,
  	case INTERP_AUX:
  		snd_soc_component_update_bits(component,
  				CDC_RX_RXn_RX_PATH_CFG0(rx, 2),

@@ -860,3 +860,38 @@ VMAX/48k DC-коэф — не причина (проверены A/B).
 **Регрессия (2026-11-28):** на #20 после speaker-фикса проверены
 earpiece-тон и переключение earpiece→speaker — оба чистые, без
 щелчков/шума; mic-путь не затрагивался.
+
+## 18. PA (AW87xxx) — тайминг перенесён в ядро (2026-11-28)
+
+Раньше PA включался/выключался из `speaker-play.sh` по таймингу.
+Теперь это делает ядро:
+
+- `lpass-rx-macro.c`: на `mute_stream` для AIF2 (speaker) вызывается
+  колбэк PA:
+  - `mute=1` → PA `off`, затем `msleep(500)` **до** DAPM power-down
+    кодека (клик-фри shutdown);
+  - `mute=0` → PA `music` (после поднятия AUX-тракта).
+- `aw87xxx-mini.c`: регистрирует колбэк через
+  `lpass_rx_macro_register_pa_cb()`, применяет профиль `music`/`off`;
+  добавлен мьютекс на profile apply.
+- UCM2: добавлен профиль `HiFi` с устройством `Speaker`
+  (маршрут RX1/AUX/LO, ULP, громкость 70). PA в UCM не трогается —
+  его ведёт ядро.
+
+Использование без скрипта:
+
+```
+alsaucm -c hw:0 set _verb HiFi
+alsaucm -c hw:0 set _disdev Speaker
+alsaucm -c hw:0 set _enadev Speaker
+aplay -D hw:0,0 -c2 -r48000 tone.wav
+```
+
+`_disdev/_enadev` перед повторным запуском нужен потому, что DAPM
+сносит микшерный маршрут при закрытии PCM; UCM-aware плеер делает
+это сам. `tools/speaker-play.sh` теперь опционален (дефолт
+`KERNEL_PA=1`, PA не трогает) и остаётся удобной тестовой утилитой.
+
+Проверено: тишина и тон через `alsaucm + aplay` — чисто, без шума и
+щелчков; в `dmesg` PA `profile 'music' applied` → `'off' applied`.
+Earpiece/mic не затронуты.
