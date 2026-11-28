@@ -42,7 +42,9 @@ $C name="RX INT2_1 INTERP" "RX INT2_1 MIX1" >/dev/null
 $C name="AUX_HPF Switch" on >/dev/null
 $C name="AUX PATH Mode" HP_MODE >/dev/null
 $C name="AUX_RDAC Switch" on >/dev/null
-$C name="LO Switch" off >/dev/null
+$C name="LO Switch" on >/dev/null
+# Enum labels are scrambled: this string selects real CLS_H_ULP (item 5).
+$C name="RX HPH Mode" "CLS_H_LOHIFI" >/dev/null
 $C name="RX_COMP1 Switch" off >/dev/null
 $C name="RX_COMP2 Switch" off >/dev/null
 $C name="HPHL_COMP Switch" off >/dev/null

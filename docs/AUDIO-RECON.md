@@ -827,3 +827,32 @@ Mainline (тот же набор + `LO Switch=on`, `RX HPH Mode`, PA `music`):
 
 Следующий шаг: снять regmap-дамп AUX/LO/class-H/PA в Android во время
 тишины и сравнить с mainline построчно.
+
+## 17. Основной динамик — РЕШЕНО (2026-11-28)
+
+Симптом: реальный шум на speaker, не зависит от цифровой громкости.
+
+**PA-only тест:** `echo music` в PA **без PCM-потока**, кодек
+(AUX/LO/EAR) выключен — идеальная тишина. Значит PA сам по себе чист,
+а шумит аналоговый выход кодека AUX, который PA усиливает.
+
+**Корневая причина:** mainline `wcd937x_codec_aux_dac_event()` в
+`PRE_PMU` включал `WCD937X_AUX_AUXPA BIT(4)` (и выключал в
+`POST_PMD`) **вдобавок** к `AUX PATH Mode=HP_MODE`, который уже
+ставит этот бит (`wcd937x_aux_path_mode_put()`). Vendor CAF
+`wcd937x_codec_aux_dac_event()` этого не делает — бит4 ставится
+только через `AUX PATH Mode`. Лишний toggle PA-клока в DAC-событии
+оставлял аналоговый AUX-тракт в шумном состоянии.
+
+**Фикс:** убраны `AUX_AUXPA BIT(4)` set/clear из `aux_dac_event`
+(vendor parity). В этой же сборке:
+- vendor RX3 mute/unmute cross-call в `enable_aux_pa` (как RX0 для
+  earpiece);
+- `ANA_RX_SUPPLIES` биты 6/7 не ставятся (vendor CAF их не ставит);
+- `0x0510=0x03` на 48 кГц сохранён;
+- `speaker-play.sh` ставит `LO Switch=on` и `RX HPH Mode=CLS_H_LOHIFI`
+  (реальный ULP) и переприменяет маршрут перед каждым прогоном.
+
+**Проверено:** тишина — абсолютная; тон 1 кГц на VOL=70 (−14 дБ) и
+VOL=44 (~10%) — чисто, без шума и щелчков. ACDB/ASM topology/PA
+VMAX/48k DC-коэф — не причина (проверены A/B).
