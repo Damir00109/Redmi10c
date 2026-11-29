@@ -82,7 +82,7 @@ apt-get install -y --no-install-recommends \
   libqrtr1 net-tools wireless-regdb locales qbootctl \
   network-manager dbus \
   bluez pulseaudio pulseaudio-module-bluetooth pulseaudio-utils \
-  alsa-utils dbus-x11 python3-dbus adbd \
+  alsa-utils alsa-ucm-conf dbus-x11 python3-dbus adbd \
   gnss-share \
   libprotobuf-c1 libgudev-1.0-0 \
   gcc libqmi-glib-dev pkg-config \
@@ -233,6 +233,16 @@ if [ -d "$OVER" ]; then
   echo ">> rain-overlay applied ($(find "$OVER" -type f | wc -l) files)"
 else
   echo "WARN: $OVER missing — skipping overlay" >&2
+fi
+
+# Audio UCM2 profiles (Speaker/Earpiece/Mic/VoiceCall) live in the top-level
+# rootfs-overlay/. Install them here so a fresh rootfs built from a clean
+# checkout has working ALSA verbs without a manual copy.
+if [ -n "$REDMI" ] && [ -d "$REDMI/rootfs-overlay" ]; then
+  sudo rsync -a "$REDMI/rootfs-overlay/" "$RF/"
+  echo ">> rootfs-overlay (audio UCM) applied ($(find "$REDMI/rootfs-overlay" -type f | wc -l) files)"
+else
+  echo "WARN: $REDMI/rootfs-overlay missing — audio UCM profiles not installed" >&2
 fi
 
 sudo chown -R 0:0 "$RF/etc"
