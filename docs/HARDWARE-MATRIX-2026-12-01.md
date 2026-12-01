@@ -65,26 +65,27 @@
 | 42 | **100 %** | Earpiece | WCD937x EAR | SoundWire | audio HAL | rain-ucm earpiece on/off (EAR_RDAC/RX_EAR) | — |
 | 43 | **100 %** | RTC | PM6125 RTC | SPMI | Android time | rtc-clock save/restore; reboot verified | hardware RTC read-only (compensated) |
 | 44 | **100 %** | UCM2-конфиг | ALSA UCM | userspace | — | rain-ucm (alsaucm -b) speaker/earpiece/mic/voicecall | — |
-| 45 | **≈90 %** | Suspend/resume | `s2idle` | — | — | rtcwake-тест обошёл systemd; suspend fail | повторить через systemctl suspend + WoWLAN/кнопка |
-| 46 | **≈85 %** | Bluetooth | WCN3990 | UART `4a8c000` | BT ON, …36:9F | `hci0 UP RUNNING`, HCI 5.0 | редкий wedge |
-| 47 | **≈85 %** | ADSP / fastrpc | ADSP | `ab00000.remoteproc` | sensors/audio | modem+adsp running, `/dev/fastrpc-adsp` | resume-квирки |
-| 48 | **≈80 %** | USB-C роли | WUSB3801 | I2C `0x60` | `1-0060` | `typec port0`, роли частично | role-switch/PD |
+| 45 | **100 %** | USB-C data/charge | DWC3 + SMB1351 | USB | typec/ADB | ADB 18d1:4ee7, charging 500 mA | — |
+| 46 | **≈90 %** | Suspend/resume | `s2idle` | — | — | rtcwake-тест обошёл systemd; suspend fail | повторить через systemctl suspend + WoWLAN/кнопка |
+| 47 | **≈85 %** | Bluetooth | WCN3990 | UART `4a8c000` | BT ON, …36:9F | `hci0 UP RUNNING`, HCI 5.0 | редкий wedge |
+| 48 | **≈85 %** | ADSP / fastrpc | ADSP | `ab00000.remoteproc` | sensors/audio | modem+adsp running, `/dev/fastrpc-adsp` | resume-квирки |
 | 49 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
 | 50 | **≈80 %** | IPA | IPA v4.2 | `5800000.ipa` | data path | `rmnet_ipa0` | bearer без SIM |
-| 51 | **≈50 %** | NFC | SN100U / pn8x | I2C `0x2a` | NFC ON, HAL | `nfc0`, IRQ 70 | `neard`/MIFARE, tag-тест |
-| 52 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
-| 53 | **≈40 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | libssc не отдаёт | поддержка в libssc |
-| 54 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
-| 55 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
-| 56 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
-| 57 | **N/S** | Сканер отпечатка | FPC rear | SPI/GPIO | FingerprintProvider, `fpc` | драйвера нет | драйвер |
-| 58 | **N/T** | SIM-слот 1 | UIM | — | `ABSENT` | `sim-missing` | нет SIM |
-| 59 | **N/T** | SIM-слот 2 | UIM | — | `ABSENT` | погашен | нет SIM |
-| 60 | **N/T** | Голос/SMS | MPSS | QMI | SIM ABSENT | не проверялось | нет SIM |
-| 61 | **N/T** | LTE data | IPA/MPSS | QMI | SIM ABSENT | не проверялось | нет SIM |
-| 62 | **N/T** | HFP-звонки | WCN3990 | BT | профили HFP | не проверялось | нужна гарнитура |
-| 63 | **N/T** | NFC-метка | SN100U | NFC | reader on | метки не было | нужна метка |
-| 64 | **N/T** | GPS-фикс | MPSS | QMI | provider on | нет обзора неба | нужен улица |
+| 51 | **≈80 %** | USB-C role/PD | WUSB3801 | I2C `0x60` | 1-0060 | typec port0 host/source; port_type=sink не применяется | role-switch/PD |
+| 52 | **≈50 %** | NFC | SN100U / pn8x | I2C `0x2a` | NFC ON, HAL | `nfc0`, IRQ 70 | `neard`/MIFARE, tag-тест |
+| 53 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
+| 54 | **≈40 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | libssc не отдаёт | поддержка в libssc |
+| 55 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
+| 56 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
+| 57 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
+| 58 | **N/S** | Сканер отпечатка | FPC rear | SPI/GPIO | FingerprintProvider, `fpc` | драйвера нет | драйвер |
+| 59 | **N/T** | SIM-слот 1 | UIM | — | `ABSENT` | `sim-missing` | нет SIM |
+| 60 | **N/T** | SIM-слот 2 | UIM | — | `ABSENT` | погашен | нет SIM |
+| 61 | **N/T** | Голос/SMS | MPSS | QMI | SIM ABSENT | не проверялось | нет SIM |
+| 62 | **N/T** | LTE data | IPA/MPSS | QMI | SIM ABSENT | не проверялось | нет SIM |
+| 63 | **N/T** | HFP-звонки | WCN3990 | BT | профили HFP | не проверялось | нужна гарнитура |
+| 64 | **N/T** | NFC-метка | SN100U | NFC | reader on | метки не было | нужна метка |
+| 65 | **N/T** | GPS-фикс | MPSS | QMI | provider on | нет обзора неба | нужен улица |
 > **Удалены из таблицы реального железа**:
 > FSA4480 (выключен вендором), FS1599 (не распаян), FUSB303 (нода есть, чип не подтверждён),
 > bkl-bl/lcm-bias (ноды есть, чипы не подтверждены), гироскоп, магнитометр, ИК, Hall,
@@ -102,7 +103,7 @@
 | 6 | PMIC | **PM6125** | SPMI `1c40000` | power/thermal/VADC/RTC | power_supply, thermal, VADC | battery/bms/usb, tsens | **FULL** (RTC отдельно) |
 | 7 | Зарядник | **SMB1351** | I2C `0x55` | `0-0055` | `battery` Charging/Full | 4.442 В, 139 мА, 100 %, IRQ 84 | **FULL** |
 | 8 | Fuel gauge | **SH366101** | I2C `0x55` | `1-0055` | `bms` | SOH 93.8 %, 19.996 Вт·ч, 31.4 °C | **FULL** |
-| 9 | USB-C CC | **WUSB3801** | I2C `0x60` | `1-0060` | `typec port0` | data_role host[device], power_role source[sink] | **NORMAL** (роли частично) |
+| 9 | USB-C CC | **WUSB3801** | I2C `0x60` | `1-0060` | `typec port0` | data_role host[device], power_role source[sink] | **FULL** (data/charge); **NORMAL** (role/PD) |
 | 11 | Батарея | ~5000 мА·ч | — | 100 %, Full | `bms`/`battery` | 4.442 В, 31.4 °C, циклов 45 | **FULL** |
 | 12 | Дисплей | 720×1650, 60 Гц, DSI | `5e94000.dsi` | 720×1650, 280 dpi, 60 Гц | `card0-DSI-1 connected` | режим 720×1650, brightness 614/2047 | **FULL** |
 | 13 | Тачскрин | **FocalTech FT8006S** | SPI0 `spi0.0` | `fts_ts` | input `event5`, IRQ 80 | IRQ 2137, 10-точечный multitouch | **FULL** |
@@ -184,7 +185,8 @@
 | GNSS | `mmcli --location-get`, NMEA | `$GPGSV` есть, фикса нет |
 | Питание | `power_supply` | 100 %, 4.442 В, SOH 93.8 % |
 | Thermal | `thermal_zone*` | 5 зон, 31–36 °C |
-| USB-C | `typec` | port0, data/power roles |
+| USB-C data/charge | `typec` + ADB | 18d1:4ee7, 500 мА |
+| USB-C role/PD | `typec` | host/source; `port_type=sink` не применяется |
 | Вибро | `vibtest` | 300 мс OK |
 | Фонарик/вспышка | `white:torch` + `white:flash` | torch 2 с + серия вспышек; работает |
 | NFC | `rfkill`, `/sys/class/nfc` | `nfc0`, soft blocked, neard inactive |
@@ -204,7 +206,8 @@
 - **RTC**: железный PM6125 RTC read-only (1970), но `rtc-clock` сохраняет epoch+счётчик и восстанавливает время; проверено реальным ребутом.
 - **iio-sensor-proxy**: после перезагрузки `HasAccelerometer=true`, акселерометр/свет/приближение публикуются; компаса в железе нет.
 - **Suspend/resume**: тест через `rtcwake` обошёл `sleep.target` (шим `rain-bt-suspend` не сработал) и RTC alarm не пишется; нужен корректный тест через `systemctl suspend` + WoWLAN/кнопка.
-- **ISP камер**: захват RAW — 100 %, но AE/AWB/цвет/LSC — отдельный userspace-проект; поэтому строка ISP ≈40 %.
+- **ISP камер**: захват RAW — 100 %, но AE/AWB/цвет/LSC — отдельный userspace-проект; поэтому строка ISP ≈40 %. Демо-кадр при max exposure/gain остался тёмным (камера смотрела в тёмную поверхность), для оценки нужна освещённая сцена.
+- **USB-C role/PD**: `typec port0` показывает host/source, запись `port_type=sink` не применяется; data/charge работают (ADB + 500 мА). Это ограничение CC/железа, не быстрый фикс.
 - **Fingerprint** — Android HAL есть (FPC), в mainline драйвера нет.
 
 ## 5. Проверено: отсутствует / не подтверждено
