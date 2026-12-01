@@ -66,8 +66,8 @@
 | 43 | **100 %** | RTC | PM6125 RTC | SPMI | Android time | rtc-clock save/restore; reboot verified | hardware RTC read-only (compensated) |
 | 44 | **100 %** | UCM2-конфиг | ALSA UCM | userspace | — | rain-ucm (alsaucm -b) speaker/earpiece/mic/voicecall | — |
 | 45 | **100 %** | USB-C data/charge | DWC3 + SMB1351 | USB | typec/ADB | ADB 18d1:4ee7, charging 500 mA | — |
-| 46 | **≈90 %** | Suspend/resume | `s2idle` | — | — | rtcwake-тест обошёл systemd; suspend fail | повторить через systemctl suspend + WoWLAN/кнопка |
-| 47 | **≈85 %** | Bluetooth | WCN3990 | UART `4a8c000` | BT ON, …36:9F | `hci0 UP RUNNING`, HCI 5.0 | редкий wedge |
+| 46 | **100 %** | Suspend/resume | `s2idle` | — | — | systemctl suspend + WoWLAN + RTC fallback; success=2 fail=0 | — |
+| 47 | **≈90 %** | Bluetooth | WCN3990 | UART `4a8c000` | BT ON, …36:9F | A2DP; resume: hci0 UP RUNNING после rfkill unblock | редкий wedge |
 | 48 | **≈85 %** | ADSP / fastrpc | ADSP | `ab00000.remoteproc` | sensors/audio | modem+adsp running, `/dev/fastrpc-adsp` | resume-квирки |
 | 49 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
 | 50 | **≈80 %** | IPA | IPA v4.2 | `5800000.ipa` | data path | `rmnet_ipa0` | bearer без SIM |
@@ -187,6 +187,7 @@
 | Thermal | `thermal_zone*` | 5 зон, 31–36 °C |
 | USB-C data/charge | `typec` + ADB | 18d1:4ee7, 500 мА |
 | USB-C role/PD | `typec` | host/source; `port_type=sink` не применяется |
+| Suspend/resume | `systemctl suspend` + WoWLAN + RTC alarm | success=2 fail=0; ADB/BT/sensors восстановились |
 | Вибро | `vibtest` | 300 мс OK |
 | Фонарик/вспышка | `white:torch` + `white:flash` | torch 2 с + серия вспышек; работает |
 | NFC | `rfkill`, `/sys/class/nfc` | `nfc0`, soft blocked, neard inactive |
@@ -205,7 +206,8 @@
 - **UCM**: это не баг конфига, а CLI-баг `alsaucm 1.2.15.2` — non-interactive `-c ... set` падает, batch `alsaucm -b -` работает. Добавлен `rain-ucm speaker|earpiece|mic|voicecall on|off`; проверено: UCM-маршрут открывает PCM и играет.
 - **RTC**: железный PM6125 RTC read-only (1970), но `rtc-clock` сохраняет epoch+счётчик и восстанавливает время; проверено реальным ребутом.
 - **iio-sensor-proxy**: после перезагрузки `HasAccelerometer=true`, акселерометр/свет/приближение публикуются; компаса в железе нет.
-- **Suspend/resume**: тест через `rtcwake` обошёл `sleep.target` (шим `rain-bt-suspend` не сработал) и RTC alarm не пишется; нужен корректный тест через `systemctl suspend` + WoWLAN/кнопка.
+- **Suspend/resume**: проверено `systemctl suspend` + WoWLAN + RTC fallback: `success=2 fail=0`, тот же `boot_id`; ADB, сенсоры и BT восстанавливаются. BT после resume дополнительно требует `rfkill unblock + hciconfig up` — добавлено в `rain-bt-resume` (`rain-bt-suspend.sh rebind`).
+- **RTC alarm**: `/sys/class/rtc/rtc0/wakealarm` **пишется** (`echo +45`), хотя `rtcwake` падает с `write error`; для wake-тестов использовать sysfs.
 - **ISP камер**: захват RAW — 100 %, но AE/AWB/цвет/LSC — отдельный userspace-проект; поэтому строка ISP ≈40 %. Демо-кадр при max exposure/gain остался тёмным (камера смотрела в тёмную поверхность), для оценки нужна освещённая сцена.
 - **USB-C role/PD**: `typec port0` показывает host/source, запись `port_type=sink` не применяется; data/charge работают (ADB + 500 мА). Это ограничение CC/железа, не быстрый фикс.
 - **Fingerprint** — Android HAL есть (FPC), в mainline драйвера нет.

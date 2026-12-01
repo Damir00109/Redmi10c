@@ -26,13 +26,20 @@ case "$1" in
     fi
     ;;
   rebind)
+    # The controller comes back rfkill-soft-blocked after resume; clear it
+    # and explicitly power hci0, otherwise bluetoothd sees DOWN/Powered:no.
     if [ -e "$DRV/$DEV" ]; then
       log "rebind: already bound"
+      rfkill unblock bluetooth 2>/dev/null || true
+      hciconfig hci0 up 2>/dev/null || true
+      log "hci0: $(hciconfig hci0 2>/dev/null | sed -n '3p')"
       exit 0
     fi
     if echo "$DEV" > "$DRV/bind"; then
       log "bound $DEV"
       sleep 3
+      rfkill unblock bluetooth 2>/dev/null || true
+      hciconfig hci0 up 2>/dev/null || true
       log "hci0: $(hciconfig hci0 2>/dev/null | sed -n '3p')"
     else
       log "rebind FAILED"

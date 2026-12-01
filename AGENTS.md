@@ -246,3 +246,11 @@
   `rtc-clock` сохраняет `(epoch, RTC counter)` и восстанавливает системное
   время при загрузке (+ таймер каждые 5 мин); проверка —
   `journalctl -b -u rtc-clock-restore`, состояние `/var/lib/rtc-clock/state`.
+- **Suspend-тест (2026-12-01):** `rtcwake` писать alarm не может, но
+  `/sys/class/rtc/rtc0/wakealarm` пишется — ставить `echo +45 > …wakealarm`
+  как безопасный фолбэк. `rtcwake` ещё и обходит `sleep.target`, поэтому
+  `rain-bt-suspend` не срабатывает; для теста — `systemctl suspend` (он
+  дергает `sleep.target`). После resume BT остаётся rfkill-soft-blocked:
+  `rain-bt-suspend.sh rebind` теперь делает `rfkill unblock bluetooth` +
+  `hciconfig hci0 up`. Проверено дважды: `suspend_stats success=2 fail=0`,
+  ADB/BT/сенсоры возвращаются.
