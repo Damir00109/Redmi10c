@@ -1,0 +1,66 @@
+#!/bin/bash
+# rain-audio-test — quick speaker/microphone test for Redmi 10C mainline.
+#
+# Usage:
+#   rain-audio-test tone [sec]       1 kHz tone on the main speaker
+#   rain-audio-test rec  [sec] [file] record from the internal mic
+#   rain-audio-test play <file>       play a WAV on the main speaker
+#   rain-audio-test loop [sec]        record then play back immediately
+#
+# Routes are applied with rain-ucm (speaker -> HiFi/Speaker, mic -> Mic).
+set -euo pipefail
+
+usage() {
+	cat >&2 <<EOF
+usage: rain-audio-test tone [sec]
+       rain-audio-test rec  [sec] [file]
+       rain-audio-test play <file>
+       rain-audio-test loop [sec]
+EOF
+	exit 2
+}
+
+cleanup_speaker() { rain-ucm speaker off >/dev/null 2>&1 || true; }
+cleanup_mic()     { rain-ucm mic off >/dev/null 2>&1 || true; }
+
+cmd="${1:-}"
+case "$cmd" in
+tone)
+	sec="${2:-3}"
+	rain-ucm speaker on
+	trap cleanup_speaker EXIT
+	# speaker-test is in alsa-utils; one sine pass, bounded by timeout.
+	timeout "$sec" speaker-test -D hw:0,0 -c2 -t sine -f 1000 -l 1 >/dev/null 2>&1 || true
+	;;
+rec)
+	sec="${2:-5}"
+	out="${3:-/tmp/rain-mic.wav}"
+	rain-ucm mic on
+	trap cleanup_mic EXIT
+	echo "Recording ${sec}s from internal mic -> $out"
+	arecord -D hw:0,0 -c1 -r48000 -f S16_LE -d "$sec" "$out"
+	ls -lh "$out"
+	;;
+play)
+	file="${2:-}"
+	[ -n "$file" ] || usage
+	rain-ucm speaker on
+	trap cleanup_speaker EXIT
+	aplay -D hw:0,0 "$file"
+	;;
+loop)
+	sec="${2:-5}"
+	out=/tmp/rain-audio-loop.wav
+	rain-ucm mic on
+	echo "Recording ${sec}s — speak now..."
+	arecord -D hw:0,0 -c1 -r48000 -f S16_LE -d "$sec" "$out"
+	rain-ucm mic off
+	rain-ucm speaker on
+	echo "Playing back through the main speaker..."
+	aplay -D hw:0,0 "$out"
+	rain-ucm speaker off
+	;;
+*)
+	usage
+	;;
+esac
