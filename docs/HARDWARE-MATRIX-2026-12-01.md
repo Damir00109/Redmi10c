@@ -72,16 +72,16 @@
 | 49 | **100 %** | IPA | IPA v4.2 | `5800000.ipa` | data path | rmnet_ipa0 + qmapmux0.0; ping 0%, HTTP 200 | — |
 | 50 | **100 %** | SIM-слот 1 | UIM | — | `present` | SIM present, USIM ready, Primary GW slot 1; cold boot/MM restart/hot-swap OK | — |
 | 51 | **100 %** | LTE data | IPA/MPSS | QMI | `present` | qmapmux0.0 10.39.170.178/30, ping 0%, HTTP 200 | — |
-| 52 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
-| 53 | **≈80 %** | USB-C role/PD | WUSB3801 | I2C `0x60` | 1-0060 | typec port0 host/source; port_type=sink не применяется | role-switch/PD |
-| 54 | **≈50 %** | NFC | SN100U / pn8x | I2C `0x2a` | NFC ON, HAL | `nfc0`, IRQ 70 | `neard`/MIFARE, tag-тест |
-| 55 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
-| 56 | **≈40 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | libssc не отдаёт | поддержка в libssc |
-| 57 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
-| 58 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
-| 59 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
-| 60 | **N/S** | Сканер отпечатка | FPC rear | SPI/GPIO | FingerprintProvider, `fpc` | драйвера нет | драйвер |
-| 61 | **N/T** | SIM-слот 2 | UIM | — | `ABSENT` | погашен | слот 2 data не поддерживается |
+| 52 | **100 %** | SIM-слот 2 | UIM | — | `present` | SIM in slot 2, Primary GW slot 2, LTE data; cold boot verified | — |
+| 53 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
+| 54 | **≈80 %** | USB-C role/PD | WUSB3801 | I2C `0x60` | 1-0060 | typec port0 host/source; port_type=sink не применяется | role-switch/PD |
+| 55 | **≈50 %** | NFC | SN100U / pn8x | I2C `0x2a` | NFC ON, HAL | `nfc0`, IRQ 70 | `neard`/MIFARE, tag-тест |
+| 56 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
+| 57 | **≈40 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | libssc не отдаёт | поддержка в libssc |
+| 58 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
+| 59 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
+| 60 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
+| 61 | **N/S** | Сканер отпечатка | FPC rear | SPI/GPIO | FingerprintProvider, `fpc` | драйвера нет | драйвер |
 | 62 | **N/T** | Голос/SMS | MPSS | QMI | `present` | не проверялось | не тестировались; voice audio требует q6voice |
 | 63 | **N/T** | HFP-звонки | WCN3990 | BT | профили HFP | не проверялось | нужна гарнитура |
 | 64 | **N/T** | NFC-метка | SN100U | NFC | reader on | метки не было | нужна метка |
@@ -118,7 +118,7 @@
 | 23 | Wi-Fi | **WCN3990** | `c800000.wifi` | 5220 МГц, 433 Мбит/с, −52 dBm | ath10k, `wlan0` | ping 1.1.1.1 — 0 % потерь | **FULL** |
 | 24 | Bluetooth | **WCN3990** | UART `4a8c000` | BT ON, адрес …36:9F | `hci0 UP RUNNING`, HCI 5.0 | A2DP UUID; auto-recovery timer | **FULL** (wedge auto-recovers) |
 | 25 | Модем | **MPSS.HA.1.1.c1** | QRTR/QMI | SIM present, LTE data | `remoteproc modem running`, MM | qmapmux0.0, ping 0 %, HTTP 200 | **FULL** (control + data; voice/SMS N/T) |
-| 26 | SIM-слоты | 2 шт. | UIM | slot 1 present (Tele2), slot 2 absent | Primary GW slot 1; data OK | slot 1 LTE data works; slot 2 data unsupported | **FULL** (slot 1) / **N/T** (slot 2) |
+| 26 | SIM-слоты | 2 шт. | UIM | slot 2 present (Tele2), slot 1 empty | Primary GW slot 2; data OK | LTE data works in either slot (tested both) | **FULL** |
 | 27 | GNSS | движок в модеме | QMI LOC/PDS | GNSS HAL, provider enabled | `gnss-share`, `gnss-keepalive` | NMEA `$GPGSV` есть, фикса нет | **NORMAL** (нет обзора неба) |
 | 28 | IPA | IPA v4.2 | `5800000.ipa` | data path | `rmnet_ipa0` + `qmapmux0.0` | ping 0 %, HTTP 200 | **FULL** |
 | 29 | NFC | **NXP SN100U / pn8x** | I2C `0x2a` | NFC ON, HAL, `pn8x` | `nfc0`, rfkill, IRQ 70 | драйвер привязан; `neard` нет | **LOW** (нет userspace/tag-теста) |
@@ -187,6 +187,7 @@
 | SIM cold boot | reboot + fastboot boot | qmap up ~72 с, ping 0 %, HTTP 200, MM connected |
 | Modem restart | `systemctl restart ModemManager` | data вернулась сама за ~32 с, ping 0 % |
 | SIM hot-swap | remove + insert | `re-binding` → `USIM bound slot 1`, data за ~18 с, ping 0 % |
+| SIM slot 2 cold boot | reboot с SIM в слоте 2 | Primary GW slot 2, qmap up ~72 с, ping 0 %, HTTP 200 |
 | GNSS | `mmcli --location-get`, NMEA | `$GPGSV` есть, фикса нет |
 | Питание | `power_supply` | 100 %, 4.442 В, SOH 93.8 % |
 | Thermal | `thermal_zone*` | 5 зон, 31–36 °C |
@@ -203,7 +204,7 @@
 
 ## 4. Ограничения и открытые пункты
 
-- **SIM вставлена (slot 1)** — LTE data работает (`qmapmux0.0`, ping 0 %, HTTP 200); cold boot ~72 с, после `systemctl restart ModemManager` ~32 с, физический hot-swap (вынул/вставил) — `uim-provision` делает power-cycle/re-bind, data возвращается за ~18 с. voice/SMS и voice-audio (`q6voice`) не проверялись; slot 2 data не поддерживается.
+- **SIM работает в обоих слотах** — slot 1: cold boot ~72 с, `systemctl restart ModemManager` ~32 с, физический hot-swap — re-bind, data за ~18 с; slot 2: cold boot ~72 с, `Primary GW slot 2`, `qmapmux0.0`, ping 0 %, HTTP 200. Старое «slot 2 data unsupported» опровергнуто 2026-12-01. voice/SMS и voice-audio (`q6voice`) не проверялись.
 - **GPS-фикс** — только `$GPGSV` с SNR, без PRN/позиции; нужен обзор неба.
 - **NFC** — в Linux есть только драйвер `nfc0`; `neard`/MIFARE-стек в свежем rootfs не установлен, метки не было.
 - **Depth-камера** — парковка, кадров нет.

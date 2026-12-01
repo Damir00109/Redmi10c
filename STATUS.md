@@ -42,7 +42,7 @@
 | **GPS: фикс координат** | Движок не захватывает спутники (`$GPGSA` пустой, `$GPGSV` без PRN) — условия приёма или созвездия (`Set GNSS Constellation` в libqmi нет). Решающий тест — GPS в Android на том же месте |
 | Сенсоры: desktop-интеграция | Данные есть (`ssccli`), но `iio-sensor-proxy` не поднят (в Ubuntu нет пакета с libssc); автоповорот без него не работает. Оси акселерометра повёрнуты (фирмварь отдаёт нулевую матрицу) |
 | Магнитометр / компас | В железе Redmi 10C их нет (проверено: данных нет) |
-| **Data в слоте 2 SIM** | Регистрация/голос идут, data модем отвергает (`cm error: no-service`); нужна DSD-подписка, которую ставит только RIL Android. Слот 2 погашен (`uim-provision`) |
+| **Data в слоте 2 SIM** | **Работает (2026-12-01)**: primary-GW на slot 2, `qmapmux0.0`, ping 0 %, HTTP 200; cold boot проверен. Старый `no-service` относился к secondary/power-off варианту |
 | Suspend при включённом BT | **Исправлено (2026-10-18)**: `rain-bt-suspend.service` (Before=sleep.target) отвязывает serdev `serial0-0` перед сном, `rain-bt-resume.service` привязывает обратно. Проверено с включённым BT: сон состоялся (`suspend_stats=2`, 0 «Some devices failed»), `hci0` вернулся `UP RUNNING` |
 | ADB после resume | **Исправлено (2026-10-18)**: `usb-adb-resume.service` перепривязывает гаджет (unbind → restart adbd → bind) — `adb` возвращается онлайн сам |
 | ADSP после resume | **Исправлено (2026-10-18)**: причина оказалась не в питании и не в отсутствии уведомления о сне, а в **fastrpc-сессии**, которую `hexagonrpcd` держит через сон — сервис `frpc_dsp` на DSP падает сразу после пробуждения, remoteproc перезапускает весь ADSP,. `rain-sensor-suspend.service` (Before=sleep.target) гасит `hexagonrpcd` до сна: ADSP переживает resume, шквал исчез (проверено: счётчик крахов не растёт) |
@@ -70,7 +70,7 @@
 | **Ядро** | `q6dsp-lpass-clocks.c`: guard `q6dsp_cc_get()` против NULL-deref на PDR-индикации ADSP (в `kernel.patch`, прошито) |
 | **BT-аудио** | `--disallow-module-loading` в `pulseaudio.service` мешал динамической загрузке `module-bluez5-device`; убран + ликвидирован второй инстанс PA |
 | **GPS** | `rain-loc-tool` (libqmi напрямую) воспроизводит бандл вендорского HAL: UTC-время, SUPL, режим MSB, **XTRA-орбиты**; `gnss-keepalive` держит приёмник. MM этого не может (ждёт индикаций) |
-| **Слот 2 / hotplug** | `uim-hotplug` перепривязывает подписку на ходу; слот 2 погашен как неподдерживаемый |
+| **Слот 2 / hotplug** | `uim-hotplug` + `uim-provision` поддерживают оба слота: primary GW на слот с USIM; проверены cold boot slot 2 и hot-swap slot 1 |
 | **Воспроизводимость** | Каталог `rootfs/` в репо: `build-rootfs.sh`, `pivot-init`, `tools/rain-overlay` (юниты, netplan, скрипты), `tools/rain-loc-tool.c`. Релизный тарбол теперь несёт `sensors/` (hexagonrpcd + musl) |
 | Стоковые данные | Распакован `super.img` (LP-метаданные) → `vendor` (ext4); GNSS-конфиги в `/mnt/128/stock-fw/gnss/` |
 

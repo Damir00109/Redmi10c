@@ -9,7 +9,7 @@ ExecStart=/usr/local/sbin/uim-provision.sh
 # If ModemManager already probed and failed before the bind, re-probe.
 # --no-block is required: a blocking restart deadlocks the service job.
 ExecStartPost=/bin/systemctl --no-block try-restart ModemManager.service
-TimeoutStartSec=120
+TimeoutStartSec=240
 
 [Install]
 WantedBy=multi-user.target

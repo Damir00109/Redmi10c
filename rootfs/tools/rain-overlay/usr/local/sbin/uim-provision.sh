@@ -1,23 +1,12 @@
 #!/bin/sh
 # uim-provision.sh — prepare the SIM for ModemManager.
 #
-# Only the SIM in PHYSICAL SLOT 1 is supported.
-#
-# Why slot 2 is unsupported (measured 2026-10-11, see AGENTS.md):
-#   * registration / voice / SMS work in slot 2, but every data bearer is
-#     refused by the modem with "cm error: no-service";
-#   * the refusal survives every userspace permutation — session bound as
-#     primary or as secondary, slot mapping physical2->logical1 (primary) or
-#     physical2->logical2 (default), fresh modem, healthy ModemManager,
-#     IPv4/IPv4-IPv6, mcfg.tmp present/empty/absent, PDC config active or not;
-#   * Android works in both slots.  Its RIL binds the SIM in slot 2 as a
-#     SECONDARY GW provisioning session and keeps its own data subscription
-#     (activeDataSubId = the SIM's slot) in modem NV.  libqmi/ModemManager
-#     have no way to express either (no DSD bind-subscription operation, no
-#     per-subscription QMI client, and qmicli 1.38 segfaults on
-#     --pdc-load-config), so the modem keeps answering "no-service".
-#
-# Therefore physical slot 2 is powered off at boot and never provisioned.
+# Both physical slots are supported for data (2026-12-01): binding the USIM
+# app to a PRIMARY GW provisioning session on the slot that actually holds
+# the card is enough; ModemManager then creates the bearer.  The old
+# "slot 2 unsupported" result came from provisioning it as secondary and/or
+# powering it off.  Keep both slots powered and bind primary GW to the USIM
+# slot found below.
 QRTR_NODE=${QRTR_NODE:-0}
 QRTR=qrtr://$QRTR_NODE
 log() { echo "[uim-provision] $*" >&2; }
@@ -25,22 +14,21 @@ log() { echo "[uim-provision] $*" >&2; }
 card_status() { qmicli -d "$QRTR" --uim-get-card-status 2>/dev/null; }
 slot_status() { qmicli -d "$QRTR" --uim-get-slot-status 2>/dev/null; }
 
-# --- physical slot 2: unsupported, keep it uninitialised ---
+# --- wait for UIM; power on both slots (the card may be in either) ---
 for i in $(seq 1 60); do
     SLOTS=$(slot_status) && [ -n "$SLOTS" ] && break
     sleep 2
 done
-if [ -n "$SLOTS" ]; then
-    if echo "$SLOTS" | awk '/^  Physical slot 2:/{p=1} p&&/Card status: present/{print; exit}' | grep -q present; then
-        log "SIM in physical slot 2 — unsupported (data needs the modem DSD subscription, set only by Android's RIL)"
-    fi
-    qmicli -d "$QRTR" --uim-sim-power-off=2 >/dev/null 2>&1 \
-        && log "physical slot 2 powered off"
-    # Nothing in any slot -> nothing to provision; exit before the unit's timeout.
-    if ! echo "$SLOTS" | grep -q "Card status: present"; then
-        log "no SIM inserted"
-        exit 0
-    fi
+# The old version powered slot 2 off.  Power both slots so a card in either
+# position is detected; an empty slot just NAKs, which is harmless.
+qmicli -d "$QRTR" --uim-sim-power-on=1 >/dev/null 2>&1 || true
+qmicli -d "$QRTR" --uim-sim-power-on=2 >/dev/null 2>&1 || true
+sleep 2
+SLOTS=$(slot_status)
+# Nothing in either slot -> nothing to provision; exit before the unit's timeout.
+if [ -n "$SLOTS" ] && ! echo "$SLOTS" | grep -q "Card status: present"; then
+    log "no SIM inserted"
+    exit 0
 fi
 
 # --- wait for the USIM app (modem powers the card well after UIM is up) ---
@@ -90,10 +78,6 @@ if [ -n "$PRIM_SLOT" ] || [ "$APP_STATE" != "ready" ]; then
     sleep 2
     qmicli -d "$QRTR" --uim-reset >/dev/null 2>&1 && log "UIM reset"
     sleep 2
-fi
-
-if [ "$SLOT" != "1" ]; then
-    log "SIM reports on logical slot $SLOT (not 1) — run 'mmcli -m 0 --set-primary-sim-slot=1' to restore the default mapping"
 fi
 
 qmicli -d "$QRTR" --uim-change-provisioning-session \

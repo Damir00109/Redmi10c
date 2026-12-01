@@ -108,7 +108,7 @@ DT-модель: `RAIN KHAJE IDP nopmi`.
 | Устройство | Интерфейс | Что это | Mainline |
 |---|---|---|---|
 | SIM slot 1 | модем/UIM | voice/SMS/data | **NORMAL** (data работает после выставления подписки Android'ом) |
-| SIM slot 2 | модем/UIM | регистрация есть | **LOW** (data отклоняется модемом `no-service`; гасится скриптом) |
+| SIM slot 2 | модем/UIM | регистрация + data | **FULL** (2026-12-01: primary GW slot 2, LTE data works) |
 | microSD | `4784000.mmc` | карточка читается/пишется | **FULL** |
 | USB-C порт | DWC3 + CC-контроллеры | данные + зарядка | **NORMAL** (data/charge OK; роль-менеджмент CC частично) |
 | Батарея | SMB1351 + SH366101 | ~5000 мАч | **FULL** |
