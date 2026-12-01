@@ -39,12 +39,16 @@ if [ ! -f "$ROOT/sensors/lib-glibc/libssc.so.2" ]; then
 fi
 
 if [ ! -f "$STAGE/lib/pkgconfig/libssc.pc" ]; then
-	mkdir -p "$STAGE/lib/pkgconfig" "$STAGE/include"
-	cp -a "$CACHE/libssc/src/libssc"/*.h "$STAGE/include/" 2>/dev/null || \
-		cp -a "$CACHE/libssc/build-aarch64"/src/*.h "$STAGE/include/" 2>/dev/null || true
-	mkdir -p "$STAGE/include/libssc"
-	cp -a "$STAGE"/*.h "$STAGE/include/libssc/" 2>/dev/null || true
+	mkdir -p "$STAGE/lib/pkgconfig" "$STAGE/include/libssc"
+	# Public headers live directly in libssc/src/; private ones are generated
+	# into build-aarch64/src/.  Both are needed (libssc.h pulls in the
+	# version header), and libssc.pc exposes the libssc/ include directory.
+	cp -a "$CACHE/libssc/src/"*.h "$STAGE/include/libssc/" 2>/dev/null || true
+	cp -a "$CACHE/libssc/build-aarch64/src/"*.h "$STAGE/include/libssc/" 2>/dev/null || true
 	cp -a "$ROOT"/sensors/lib-glibc/libssc.so* "$STAGE/lib/"
+	# -lssc needs an unversioned symlink (only libssc.so.<major> is installed).
+	LSSO="$(ls "$STAGE"/lib/libssc.so.* 2>/dev/null | head -1 || true)"
+	[ -n "$LSSO" ] && ln -sfn "$(basename "$LSSO")" "$STAGE/lib/libssc.so"
 	cat > "$STAGE/lib/pkgconfig/libssc.pc" <<-EOF
 	prefix=$STAGE
 	includedir=\${prefix}/include
