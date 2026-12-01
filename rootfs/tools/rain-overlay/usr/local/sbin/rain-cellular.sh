@@ -10,6 +10,11 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 LOG=/var/log/rain-cellular.log
 log() { echo "$(date -Is) $*" >> "$LOG"; }
 
+# No SIM -> nothing to do; stay quiet until uim-hotplug sees a card.
+if mmcli -m 0 2>/dev/null | grep -q 'sim-missing'; then
+	exit 0
+fi
+
 # Wait briefly for ModemManager to report the operator; the timer retries.
 op=
 for _ in $(seq 1 20); do

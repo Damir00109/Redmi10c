@@ -22,6 +22,10 @@ done
 id=${path##*/}
 out=$(mmcli -m "$id" 2>/dev/null)
 state=$(echo "$out" | sed -n 's/.*state: *//p' | head -1)
+# SIM absent -> enabling cannot succeed; stay quiet until a card is inserted.
+if echo "$out" | grep -q 'sim-missing'; then
+	exit 0
+fi
 case "$state" in
 	*disabled*|*shutting-down*|*failed*)
 		if mmcli -m "$id" --enable >/dev/null 2>&1; then
