@@ -67,8 +67,8 @@
 | 44 | **100 %** | UCM2-конфиг | ALSA UCM | userspace | — | rain-ucm (alsaucm -b) speaker/earpiece/mic/voicecall | — |
 | 45 | **100 %** | USB-C data/charge | DWC3 + SMB1351 | USB | typec/ADB | ADB 18d1:4ee7, charging 500 mA | — |
 | 46 | **100 %** | Suspend/resume | `s2idle` | — | — | systemctl suspend + WoWLAN + RTC fallback; success=2 fail=0 | — |
-| 47 | **≈90 %** | Bluetooth | WCN3990 | UART `4a8c000` | BT ON, …36:9F | A2DP; resume: hci0 UP RUNNING после rfkill unblock | редкий wedge |
-| 48 | **≈85 %** | ADSP / fastrpc | ADSP | `ab00000.remoteproc` | sensors/audio | modem+adsp running, `/dev/fastrpc-adsp` | resume-квирки |
+| 47 | **100 %** | ADSP / fastrpc | ADSP | `ab00000.remoteproc` | sensors/audio | rain-sensor-suspend/resume; 2 suspends, adsp running, sensors OK | — |
+| 48 | **≈90 %** | Bluetooth | WCN3990 | UART `4a8c000` | BT ON, …36:9F | A2DP; resume: hci0 UP RUNNING после rfkill unblock | редкий wedge |
 | 49 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
 | 50 | **≈80 %** | IPA | IPA v4.2 | `5800000.ipa` | data path | `rmnet_ipa0` | bearer без SIM |
 | 51 | **≈80 %** | USB-C role/PD | WUSB3801 | I2C `0x60` | 1-0060 | typec port0 host/source; port_type=sink не применяется | role-switch/PD |
@@ -152,7 +152,7 @@
 | SDHCI | `4784000.mmc` | карта, запись/чтение | **FULL** |
 | USB3 / PHY | `4e00000.usb` | ADB gadget, UDC | **FULL** |
 | IPA | `5840000.ipa` | rmnet_ipa0 | **NORMAL** |
-| ADSP / fastrpc | `ab00000.remoteproc` | modem/adsp running, `/dev/fastrpc-adsp` | **NORMAL** |
+| ADSP / fastrpc | `ab00000.remoteproc` | modem/adsp running, `/dev/fastrpc-adsp` | **FULL** (2 suspends, sensors OK) |
 | Modem / MPSS | `6080000.remoteproc` | QMI, IMEI, Location | **NORMAL** |
 | LPASS / SoundWire | `a600000`, `a610000`, `a740000` | card0, 2 slave | **FULL** |
 | GENI QUP (I2C/SPI/UART) | `4ac0000` | i2c 0/1, SPI touch, UART BT | **FULL** |
