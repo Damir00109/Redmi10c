@@ -1,0 +1,7 @@
+[Unit]
+Description=Recover hci0 if hci_uart_qca wedged
+After=bluetooth.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rain-bt-recover.sh

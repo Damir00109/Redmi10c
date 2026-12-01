@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic hci0 wedge recovery check
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=45s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

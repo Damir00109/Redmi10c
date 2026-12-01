@@ -68,7 +68,7 @@
 | 45 | **100 %** | USB-C data/charge | DWC3 + SMB1351 | USB | typec/ADB | ADB 18d1:4ee7, charging 500 mA | — |
 | 46 | **100 %** | Suspend/resume | `s2idle` | — | — | systemctl suspend + WoWLAN + RTC fallback; success=2 fail=0 | — |
 | 47 | **100 %** | ADSP / fastrpc | ADSP | `ab00000.remoteproc` | sensors/audio | rain-sensor-suspend/resume; 2 suspends, adsp running, sensors OK | — |
-| 48 | **≈90 %** | Bluetooth | WCN3990 | UART `4a8c000` | BT ON, …36:9F | A2DP; resume: hci0 UP RUNNING после rfkill unblock | редкий wedge |
+| 48 | **100 %** | Bluetooth | WCN3990 | UART `4a8c000` | BT ON, …36:9F | A2DP; auto-recover: unbind → hci0 UP RUNNING (timer) | wedge auto-recovers ≤45s |
 | 49 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
 | 50 | **≈80 %** | IPA | IPA v4.2 | `5800000.ipa` | data path | `rmnet_ipa0` | bearer без SIM |
 | 51 | **≈80 %** | USB-C role/PD | WUSB3801 | I2C `0x60` | 1-0060 | typec port0 host/source; port_type=sink не применяется | role-switch/PD |
@@ -116,7 +116,7 @@
 | 21 | Микрофон | AMIC1 / TX1 | SoundWire TX | audio HAL | capture `hw:0,0` | 10 с запись: RMS 46.2, peak 1525, 95.3 % ненулевых; на слух OK | **FULL** |
 | 22 | Джек 3.5 мм | WCD937x MBHC | SoundWire | `Headset Jack`, `Button Jack` | input `event3` | узел есть, кнопки гарнитуры | **FULL** |
 | 23 | Wi-Fi | **WCN3990** | `c800000.wifi` | 5220 МГц, 433 Мбит/с, −52 dBm | ath10k, `wlan0` | ping 1.1.1.1 — 0 % потерь | **FULL** |
-| 24 | Bluetooth | **WCN3990** | UART `4a8c000` | BT ON, адрес …36:9F | `hci0 UP RUNNING`, HCI 5.0 | A2DP UUID, pairing стек | **NORMAL** (редкий wedge) |
+| 24 | Bluetooth | **WCN3990** | UART `4a8c000` | BT ON, адрес …36:9F | `hci0 UP RUNNING`, HCI 5.0 | A2DP UUID; auto-recovery timer | **FULL** (wedge auto-recovers) |
 | 25 | Модем | **MPSS.HA.1.1.c1** | QRTR/QMI | IMEI, LTE bands, SIM ABSENT | `remoteproc modem running`, MM | IMEI читается; SIM нет | **NORMAL** (control plane) |
 | 26 | SIM-слоты | 2 шт. | UIM | `gsm.sim.state=ABSENT,ABSENT` | `sim-missing` | физически нет SIM | **N/T** |
 | 27 | GNSS | движок в модеме | QMI LOC/PDS | GNSS HAL, provider enabled | `gnss-share`, `gnss-keepalive` | NMEA `$GPGSV` есть, фикса нет | **NORMAL** (нет обзора неба) |

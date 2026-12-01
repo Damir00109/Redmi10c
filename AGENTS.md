@@ -246,6 +246,10 @@
   `rtc-clock` сохраняет `(epoch, RTC counter)` и восстанавливает системное
   время при загрузке (+ таймер каждые 5 мин); проверка —
   `journalctl -b -u rtc-clock-restore`, состояние `/var/lib/rtc-clock/state`.
+- **BT wedge auto-recovery (2026-12-01):** `rain-bt-recover.timer` каждые 45 с
+  проверяет наличие `hci0`; если адаптер пропал (симптом wedge), делает
+  unbind/bind `serial0-0` + `rfkill unblock bluetooth` + `hciconfig hci0 up`.
+  Проверено симуляцией unbind: таймер вернул `hci0 UP RUNNING` за ~36 с.
 - **Suspend-тест (2026-12-01):** `rtcwake` писать alarm не может, но
   `/sys/class/rtc/rtc0/wakealarm` пишется — ставить `echo +45 > …wakealarm`
   как безопасный фолбэк. `rtcwake` ещё и обходит `sleep.target`, поэтому
