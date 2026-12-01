@@ -238,3 +238,11 @@
   если просто убить процесс-шпион, трассируемые потоки остаются в ptrace-stop, и HAL
   намертво виснет (в нашем случае — камера «фатальная ошибка» до перезагрузки).
   Проверка состояния: `cat /proc/<pid>/task/*/stat | awk '{print $3}'` — не должно быть `T`.
+- **`alsaucm -c ... set` в 1.2.15.2 не работает** (2026-12-01): non-interactive
+  форма падает `No such file or directory`, хотя UCM-конфиг валиден. Batch
+  `alsaucm -b -` и интерактивный `-i` работают. Использовать
+  `rain-ucm speaker|earpiece|mic|voicecall on|off` — обёртку над batch-режимом.
+- **RTC PM6125 read-only** (2026-12-01): железное время не пишется (1970).
+  `rtc-clock` сохраняет `(epoch, RTC counter)` и восстанавливает системное
+  время при загрузке (+ таймер каждые 5 мин); проверка —
+  `journalctl -b -u rtc-clock-restore`, состояние `/var/lib/rtc-clock/state`.

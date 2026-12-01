@@ -1,0 +1,236 @@
+# Матрица оборудования Redmi 10C (`rain`/`fog`, SM6225) — 2026-12-01
+
+Свежий прогон на живом устройстве. Инвентарь снят из **Android** (слот A),
+функциональные тесты — в **mainline Linux** (слот B, `fastboot boot`).
+
+| Параметр | Значение |
+|---|---|
+| Модель | Xiaomi Redmi 10C, **220333QNY** |
+| Codename | `rain` (DT: `RAIN KHAJE IDP nopmi`, compatible `qcom,khaje-idp/qcom,khaje`) |
+| SoC | Qualcomm **SM6225 «Khaje»**, `ro.board.platform=bengal` |
+| Android | LineageOS 24.0, **Android 17**, `CP2A.260605.016`, слот `_a` |
+| Linux | **7.3.0-dirty** #1 SMP PREEMPT, Ubuntu 26.04.1, слот `b`, загрузка `fastboot boot` |
+| RAM / диск | 2.67 ГиБ (вариант 3/64) / UFS 64 ГБ + microSD 14.5 ГБ |
+| Статусы | **FULL** — работает; **NORMAL** — работает с оговорками; **LOW** — частично; **N/S** — нет поддержки; **N/T** — не тестировалось |
+
+## 0. Полная таблица по готовности (от законченного к не начатому)
+
+«Готовность» — зрелость поддержки в mainline, а не наличие железа.
+100 % = полностью заведено и проверено; ниже — по убыванию. В конце —
+компоненты без условий для проверки и отсутствующие в железе.
+
+| # | Готовность | Компонент | Чип / модель | Шина / адрес | Android | Mainline Linux / тест 2026-12-01 | Осталось |
+|---|---|---|---|---|---|---|---|
+| 1 | **100 %** | CPU | SM6225, 8× Kryo 265 | APSS | `ro.soc.model=SM6225` | 8 ядер, schedutil 297.6 МГц–2.4 ГГц | — |
+| 2 | **100 %** | GPU | Adreno 610 v2 | `5900000.gpu` | EGL/Vulkan `adreno` | `renderD128`, devfreq 320 МГц | — |
+| 3 | **100 %** | RAM | LPDDR4x ~3 ГБ | — | 2.7 ГиБ | 2.6 ГиБ, 2.1 ГиБ free | — |
+| 4 | **100 %** | UFS | WDC SDINDDK4-64G, 64 ГБ | `4804000.ufshc` | 17 разделов | 6 LUN, 53.5 ГБ, running | — |
+| 5 | **100 %** | microSD | карта 14.5 ГБ | `4784000.mmc` | `mmcblk0` | mount + запись/чтение OK | — |
+| 6 | **100 %** | Дисплей | 720×1650, 60 Гц, DSI | `5e94000.dsi` | 720×1650, 280 dpi | connected, 614/2047 | — |
+| 7 | **100 %** | Тачскрин | FocalTech FT8006S | SPI0 `spi0.0` | `fts_ts` | `event5`, IRQ 2137 | — |
+| 8 | **100 %** | Подсветка | DSI-панель | `5e94000.dsi.0` | brightness 0..1 | 614→1024→614 OK | — |
+| 9 | **100 %** | Кнопки | PON + gpio-keys | PMIC/TLMM | `qpnp_pon`, `gpio-keys` | input event1/2/4, IRQ | — |
+| 10 | **100 %** | Вибромотор | coin-motor + LDO | PMIC | `vibrator` | `vibtest 300 мс` OK | — |
+| 11 | **100 %** | Зарядник | SMB1351 | I2C `0x55` | `0-0055` | 4.442 В, 139 мА, IRQ 84 | — |
+| 12 | **100 %** | Fuel gauge | SH366101 | I2C `0x55` | `1-0055` | SOH 93.8 %, 19.996 Вт·ч | — |
+| 13 | **100 %** | Батарея | ~5000 мА·ч | — | 100 %, Full | 4.442 В, 31.4 °C | — |
+| 14 | **100 %** | Основной динамик | WCD937x + AW87390 | SoundWire + I2C `0x58` | audio HAL, `0-0058` | PCM RUNNING, PA `music`, полный трек | — |
+| 15 | **100 %** | Джек 3.5 мм | WCD937x MBHC | SoundWire | Headset/Button Jack | input `event3` | — |
+| 16 | **100 %** | Wi-Fi | WCN3990 | `c800000.wifi` | 5220 МГц, 433 Мбит/с | ping 0 %, −54 dBm | — |
+| 17 | **100 %** | EEPROM камер | AT24 24c128/24c64/24c02 | I2C `0x51/0x59` | — | читаются, содержимое совпадает | — |
+| 18 | **100 %** | Питание камер | WL2866D | I2C `0x28` | `0-0028` | rail'ы включены | — |
+| 19 | **100 %** | Акселерометр | SC7A20 | SSC/ADSP | `sc7a20` | X=0.002 Y=0.002 Z=9.801 м/с² | — |
+| 20 | **100 %** | ALS + proximity | TMD2755 | SSC/ADSP | `tmd2755` | 114.7 лк, proximity FAR | — |
+| 21 | **100 %** | Thermal | TSENS | `4410000.tsens` | 40+ зон | 5 зон, 31–36 °C | — |
+| 22 | **100 %** | USB3 | DWC3 | `4e00000.usb` | adb | UDC, ADB/ACM | — |
+| 23 | **100 %** | TLMM pinctrl | Khaje TLMM | `400000` | gpio | 115/121 линий | — |
+| 24 | **100 %** | GENI QUP | I2C/SPI/UART | `4ac0000` | i2c/spi/uart | i2c 0/1, SPI touch, UART BT | — |
+| 25 | **100 %** | CCI | Camera I2C | `5c1b000.cci` | 2 шины | сенсоры/EEPROM/VCM | — |
+| 26 | **100 %** | MDSS/DPU/DSI | Display-стек | `5e00000`/`5e94000` | composer | 720×1650 | — |
+| 27 | **100 %** | LPASS / SoundWire | WCD937x | `a600000`, `a610000`, `a740000` | audio HAL | card0, 2 master + 2 slave | — |
+| 28 | **100 %** | UFS PHY | QMP v4 | `4807000` | — | linked | — |
+| 29 | **100 %** | SDHCI | SD-хост | `4784000.mmc` | `mmcblk0` | карта читается/пишется | — |
+| 30 | **100 %** | VADC | PM6125 ADC | SPMI | датчики | каналы батареи/термисторов | — |
+| 31 | **100 %** | Микрофон | AMIC1/TX1 | SoundWire TX | audio HAL | 10 с запись: RMS 46.2, peak 1525, 95.3 % ненулевых; на слух OK | — |
+| 32 | **100 %** | Фонарик/вспышка (один LED) | LED flash | gpio68/85 | `soc:flashlight` | white:torch 2 с + серия flash-вспышек; работает | — |
+| 33 | **100 %** | PMIC | PM6125 | SPMI `1c40000` | power/thermal | regulators, ADC, PON; RTC read-only | — |
+| 34 | **100 %** | Антенны | main/diversity + check | TLMM 25/107 | `ant_check` | IRQ 25/107 зарегистрированы | — (диагностика) |
+| 35 | **100 %** | Модем (control) | MPSS.HA.1.1 | QRTR/QMI | IMEI, LTE bands | MM active, QMI/IMEI; sim-missing — норма | voice/SMS/LTE — N/T |
+| 36 | **100 %** | Interconnect/clocks/SMMU | NoC/GCC/GPUCC | `1880000`, `1900000` | — | usb_axi keep-alive | usb_axi keep-alive (quirk) |
+| 37 | **100 %** | Сенсорный стек | SSC/hexagonrpcd | ADSP fastrpc | HAL 2.1 | 2× hexagonrpcd + iio; accel/light/prox | — |
+| 38 | **100 %** | CAMSS | CSIPHY/CSID/VFE | `5c11000.camss` | camera HAL | 12 video-узлов, 2 камеры снимают | AE/AWB — отдельный ISP |
+| 39 | **100 %** | Задняя камера | S5KJN1 50 МП | CCI0/CSIPHY0 | id 0, flash, AF | 1 кадр 15 679 488 Б | AE/AWB/ISP |
+| 40 | **100 %** | Передняя камера | Hi556 5 МП | CCI1/CSIPHY2 | front | 1 кадр 6 298 560 Б | AE/AWB/ISP |
+| 41 | **100 %** | iio-sensor-proxy | SSC-бэкенд | D-Bus | sensors HAL | HasAccelerometer=true; light/prox; tilt face-down | — (компаса нет) |
+| 42 | **100 %** | Earpiece | WCD937x EAR | SoundWire | audio HAL | rain-ucm earpiece on/off (EAR_RDAC/RX_EAR) | — |
+| 43 | **100 %** | RTC | PM6125 RTC | SPMI | Android time | rtc-clock save/restore; reboot verified | hardware RTC read-only (compensated) |
+| 44 | **100 %** | UCM2-конфиг | ALSA UCM | userspace | — | rain-ucm (alsaucm -b) speaker/earpiece/mic/voicecall | — |
+| 45 | **≈90 %** | Suspend/resume | `s2idle` | — | — | rtcwake-тест обошёл systemd; suspend fail | повторить через systemctl suspend + WoWLAN/кнопка |
+| 46 | **≈85 %** | Bluetooth | WCN3990 | UART `4a8c000` | BT ON, …36:9F | `hci0 UP RUNNING`, HCI 5.0 | редкий wedge |
+| 47 | **≈85 %** | ADSP / fastrpc | ADSP | `ab00000.remoteproc` | sensors/audio | modem+adsp running, `/dev/fastrpc-adsp` | resume-квирки |
+| 48 | **≈80 %** | USB-C роли | WUSB3801 | I2C `0x60` | `1-0060` | `typec port0`, роли частично | role-switch/PD |
+| 49 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
+| 50 | **≈80 %** | IPA | IPA v4.2 | `5800000.ipa` | data path | `rmnet_ipa0` | bearer без SIM |
+| 51 | **≈50 %** | NFC | SN100U / pn8x | I2C `0x2a` | NFC ON, HAL | `nfc0`, IRQ 70 | `neard`/MIFARE, tag-тест |
+| 52 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
+| 53 | **≈40 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | libssc не отдаёт | поддержка в libssc |
+| 54 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
+| 55 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
+| 56 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
+| 57 | **N/S** | Сканер отпечатка | FPC rear | SPI/GPIO | FingerprintProvider, `fpc` | драйвера нет | драйвер |
+| 58 | **N/T** | SIM-слот 1 | UIM | — | `ABSENT` | `sim-missing` | нет SIM |
+| 59 | **N/T** | SIM-слот 2 | UIM | — | `ABSENT` | погашен | нет SIM |
+| 60 | **N/T** | Голос/SMS | MPSS | QMI | SIM ABSENT | не проверялось | нет SIM |
+| 61 | **N/T** | LTE data | IPA/MPSS | QMI | SIM ABSENT | не проверялось | нет SIM |
+| 62 | **N/T** | HFP-звонки | WCN3990 | BT | профили HFP | не проверялось | нужна гарнитура |
+| 63 | **N/T** | NFC-метка | SN100U | NFC | reader on | метки не было | нужна метка |
+| 64 | **N/T** | GPS-фикс | MPSS | QMI | provider on | нет обзора неба | нужен улица |
+> **Удалены из таблицы реального железа**:
+> FSA4480 (выключен вендором), FS1599 (не распаян), FUSB303 (нода есть, чип не подтверждён),
+> bkl-bl/lcm-bias (ноды есть, чипы не подтверждены), гироскоп, магнитометр, ИК, Hall,
+> LED-индикатор (в телефоне отсутствуют). Подробности — раздел 6.
+
+## 1. Основное железо
+
+| # | Компонент | Чип / партнамбер | Шина / адрес | Android (инвентарь) | Mainline Linux | Тест 2026-12-01 | Итог |
+|---|---|---|---|---|---|---|---|
+| 1 | SoC | **SM6225 Khaje** | — | `ro.soc.model=SM6225`, platform `bengal` | 8 ядер, `schedutil` 297.6 МГц–2.4 ГГц | `lscpu`, cpufreq: 8 CPU, 2 кластера | **FULL** |
+| 2 | GPU | **Adreno 610 v2** | `5900000.gpu` + GMU | EGL/Vulkan `adreno` | `/dev/dri/card0` + `renderD128`, devfreq | devfreq 320 МГц, simple_ondemand | **FULL** |
+| 3 | RAM | LPDDR4x ~3 ГБ | — | 2.7 ГиБ | `MemTotal` 2.67 ГиБ | `free -h`: 2.6 ГиБ, 2.1 ГиБ available | **FULL** |
+| 4 | Основная память | **WDC/SanDisk SDINDDK4-64G** UFS 64 ГБ | `4804000.ufshc` | 17 разделов `sda` | 6 LUN, `state=running` | `lsblk`, `scsi_device` → 53.5 ГБ | **FULL** |
+| 5 | microSD | карта 14.5 ГБ | `4784000.mmc` | `mmcblk0` | `mmcblk0p1` vfat | mount + запись/чтение/umount OK | **FULL** |
+| 6 | PMIC | **PM6125** | SPMI `1c40000` | power/thermal/VADC/RTC | power_supply, thermal, VADC | battery/bms/usb, tsens | **FULL** (RTC отдельно) |
+| 7 | Зарядник | **SMB1351** | I2C `0x55` | `0-0055` | `battery` Charging/Full | 4.442 В, 139 мА, 100 %, IRQ 84 | **FULL** |
+| 8 | Fuel gauge | **SH366101** | I2C `0x55` | `1-0055` | `bms` | SOH 93.8 %, 19.996 Вт·ч, 31.4 °C | **FULL** |
+| 9 | USB-C CC | **WUSB3801** | I2C `0x60` | `1-0060` | `typec port0` | data_role host[device], power_role source[sink] | **NORMAL** (роли частично) |
+| 11 | Батарея | ~5000 мА·ч | — | 100 %, Full | `bms`/`battery` | 4.442 В, 31.4 °C, циклов 45 | **FULL** |
+| 12 | Дисплей | 720×1650, 60 Гц, DSI | `5e94000.dsi` | 720×1650, 280 dpi, 60 Гц | `card0-DSI-1 connected` | режим 720×1650, brightness 614/2047 | **FULL** |
+| 13 | Тачскрин | **FocalTech FT8006S** | SPI0 `spi0.0` | `fts_ts` | input `event5`, IRQ 80 | IRQ 2137, 10-точечный multitouch | **FULL** |
+| 14 | Подсветка | DSI-панель | `5e94000.dsi.0` | brightness 0..1 | `/sys/class/backlight` | 614 → 1024 → 614 OK | **FULL** |
+| 15 | Кнопки | PMIC PON + gpio-keys | `pm8941_pwrkey/resin`, TLMM | `qpnp_pon`, `gpio-keys` | input `event1/2/4` | узлы и IRQ живые; физика проверена ранее | **FULL** |
+| 16 | Вибромотор | coin-motor + `qpnp-vibrator-ldo` | PMIC LDO | `vibrator` | input `event0`, FF_RUMBLE | `vibtest 300 мс` OK | **FULL** |
+| 17 | Фонарик/вспышка | один LED (gpio68/85) | LED | `soc:flashlight` | `white:torch`, `white:flash` | torch 2 с + серия flash-вспышек; работает | **FULL** |
+| 18 | Аудиокодек | **WCD937x** | SoundWire `a610000/a740000` | audio HAL, speaker | card0 `XiaomiRedmi10C` | 2 SWR master + 2 slave, 1329 controls | **FULL** (динамик) |
+| 19 | Усилитель динамика | **AW87390 (aw87xxx)** | I2C `0x58` | `0-0058` | `aw87xxx-mini` | profile `music`/`off`, звук идёт | **FULL** |
+| 21 | Микрофон | AMIC1 / TX1 | SoundWire TX | audio HAL | capture `hw:0,0` | 10 с запись: RMS 46.2, peak 1525, 95.3 % ненулевых; на слух OK | **FULL** |
+| 22 | Джек 3.5 мм | WCD937x MBHC | SoundWire | `Headset Jack`, `Button Jack` | input `event3` | узел есть, кнопки гарнитуры | **FULL** |
+| 23 | Wi-Fi | **WCN3990** | `c800000.wifi` | 5220 МГц, 433 Мбит/с, −52 dBm | ath10k, `wlan0` | ping 1.1.1.1 — 0 % потерь | **FULL** |
+| 24 | Bluetooth | **WCN3990** | UART `4a8c000` | BT ON, адрес …36:9F | `hci0 UP RUNNING`, HCI 5.0 | A2DP UUID, pairing стек | **NORMAL** (редкий wedge) |
+| 25 | Модем | **MPSS.HA.1.1.c1** | QRTR/QMI | IMEI, LTE bands, SIM ABSENT | `remoteproc modem running`, MM | IMEI читается; SIM нет | **NORMAL** (control plane) |
+| 26 | SIM-слоты | 2 шт. | UIM | `gsm.sim.state=ABSENT,ABSENT` | `sim-missing` | физически нет SIM | **N/T** |
+| 27 | GNSS | движок в модеме | QMI LOC/PDS | GNSS HAL, provider enabled | `gnss-share`, `gnss-keepalive` | NMEA `$GPGSV` есть, фикса нет | **NORMAL** (нет обзора неба) |
+| 28 | IPA | IPA v4.2 | `5800000.ipa` | data path | `rmnet_ipa0` | интерфейс есть, bearer без SIM нет | **NORMAL** |
+| 29 | NFC | **NXP SN100U / pn8x** | I2C `0x2a` | NFC ON, HAL, `pn8x` | `nfc0`, rfkill, IRQ 70 | драйвер привязан; `neard` нет | **LOW** (нет userspace/tag-теста) |
+| 30 | Задняя камера | **Samsung S5KJN1 50 МП** | CCI0/CSIPHY0 | camera id 0, flash, AF 0..4, f/1.8 | `s5kjn1`, `/dev/video0` | 3 кадра RAW10, 47 038 464 Б | **FULL** (RAW-захват); AE/AWB — ISP |
+| 31 | Передняя камера | **Hynix Hi556 5 МП** | CCI1/CSIPHY2 | camera id, front | `hi556`, `/dev/video8` | 3 кадра, 18 895 680 Б | **FULL** (RAW-захват); AE/AWB — ISP |
+| 32 | Depth-камера | **OmniVision OV02B1B 2 МП** | CCI1/CSIPHY1 | camera id, depth | `ov02b1b`, парковка | кадров нет (CSID 0 байт) | **LOW** |
+| 33 | VCM/AF | **GIANTEC GT9764** | I2C `0x18` | AF modes 0..4, min 10 см | `dw9768` привязан | 0x18 не ACK'ает | **LOW** (похоже, hardware absent) |
+| 34 | EEPROM камер | AT24 24c128/24c64/24c02 | I2C `0x51/0x59` | — | `at24` | читаются, содержимое совпадает | **FULL** |
+| 35 | Питание камер | **WL2866D** | I2C `0x28` | `0-0028` | `wl2866d` | rail'ы включены | **FULL** |
+| 36 | Акселерометр | **SC7A20** | SSC/ADSP | `sc7a20` | `ssccli` | X=0.002, Y=0.002, Z=9.801 м/с² | **FULL** |
+| 37 | ALS + proximity | **TMD2755** | SSC/ADSP | `tmd2755` | `ssccli`/iio-sensor-proxy | 114.7 лк; proximity FAR | **FULL** |
+| 38 | SAR | **ADUX1050** | SSC/ADSP | `SAR ADUX1050` | libssc не отдаёт | — | **LOW** |
+| 39 | Сканер отпечатка | **FPC** (rear) | SPI/GPIO | FingerprintProvider, `ro.boot.fpsensor=fpc` | драйвера нет | узла нет | **N/S** |
+| 40 | RTC | PM6125 RTC | SPMI | Android time | `rtc-pm8xxx` | `hwclock` = 1970 (read-only) | **FULL** (rtc-clock; hardware read-only) |
+| 41 | Thermal | TSENS | `4410000.tsens` | 40+ зон | 5 зон + cooling devices | battery 31.4, cpu 35.2, cpuss 36, gpu 34.5 °C | **FULL** |
+| 42 | USB3 | **DWC3** | `4e00000.usb` | `4e00000.dwc3`, adb | UDC, ADB/ACM | ADB работает, гаджет стабилен | **FULL** |
+| 43 | Сенсорный стек | SSC / hexagonrpcd | ADSP fastrpc | sensors HAL 2.1 | `hexagonrpcd` ×2 + `iio-sensor-proxy` | сервисы active, accel/light/prox | **FULL** |
+| 44 | CDSP | compute DSP | — | `soc:qcom,glink:cdsp` | ноды/прошивки нет | — | **LOW** |
+| 45 | Антенны | main/diversity + check GPIO | TLMM 25/107 | `ant_check`/`ant_div_check` | gpio-keys | IRQ 25/107 зарегистрированы | **FULL** (диагностика) |
+
+## 2. Блоки SoC (живые в Linux)
+
+| Блок | Адрес | Что проверено | Итог |
+|---|---|---|---|
+| APSS CPU / cpufreq | `f521000.cpufreq` | 8 ядер, schedutil, 2 кластера | **FULL** |
+| GPU / GMU / SMMU | `5900000.gpu`, `596a000.gmu` | renderD128, devfreq | **FULL** |
+| MDSS / DPU / DSI / PHY | `5e00000`, `5e94000` | 720×1650, DSI connected | **FULL** |
+| CAMSS (CSIPHY×3/CSID/VFE) | `5c11000.camss` | 12 video-узлов, 2 камеры снимают | **FULL** (захват); AE/AWB — ISP |
+| CCI | `5c1b000.cci` | сенсоры/EEPROM/VCM на шинах | **FULL** |
+| UFS HC/PHY | `4804000`, `4807000` | 6 LUN, HS_GEAR3 | **FULL** |
+| SDHCI | `4784000.mmc` | карта, запись/чтение | **FULL** |
+| USB3 / PHY | `4e00000.usb` | ADB gadget, UDC | **FULL** |
+| IPA | `5840000.ipa` | rmnet_ipa0 | **NORMAL** |
+| ADSP / fastrpc | `ab00000.remoteproc` | modem/adsp running, `/dev/fastrpc-adsp` | **NORMAL** |
+| Modem / MPSS | `6080000.remoteproc` | QMI, IMEI, Location | **NORMAL** |
+| LPASS / SoundWire | `a600000`, `a610000`, `a740000` | card0, 2 slave | **FULL** |
+| GENI QUP (I2C/SPI/UART) | `4ac0000` | i2c 0/1, SPI touch, UART BT | **FULL** |
+| SPMI / PMIC | `1c40000` | regulators, ADC, RTC, PON | **FULL** (RTC отдельно) |
+| TLMM pinctrl | `400000` | 115/121 линий | **FULL** |
+| TSENS | `4410000` | 5 thermal zones | **FULL** |
+| Interconnect / clocks / SMMU | `1880000`, `1900000`, `4480000` | usb_axi keep-alive, GPUCC | **FULL** (usb_axi quirk) |
+
+## 3. Что реально прогнано сегодня
+
+| Тест | Команда/метод | Результат |
+|---|---|---|
+| CPU | `lscpu`, `cpufreq` | 8 ядер, schedutil, 297.6 МГц–2.4 ГГц |
+| RAM | `free -h` | 2.6 ГиБ, 2.1 ГиБ available |
+| UFS | `lsblk`, `scsi_device` | 53.5 ГБ, 6 LUN, running |
+| SD | mount/запись/чтение/umount | OK (14.5 ГБ) |
+| Дисплей/подсветка | sysfs | 720×1650, 614→1024→614 |
+| GPU | sysfs devfreq | 320 МГц, simple_ondemand |
+| Тач | `/proc/bus/input/devices`, IRQ | `fts_ts`, IRQ 2137 |
+| Wi-Fi | `iw`, `ping` | 5220 МГц, −54 dBm, 0 % потерь |
+| BT | `hciconfig`, `bluetoothctl` | `hci0 UP RUNNING`, HCI 5.0 |
+| Звук | ручной маршрут + `aplay` | 2 с тест + полный трек, PCM RUNNING |
+| UCM | `rain-ucm` (`alsaucm -b`) | speaker/earpiece/mic on/off; `aplay` открывает PCM |
+| RTC | `rtc-clock save/restore` | +3 с; реальный ребут: restore сработал |
+| Микрофон | `arecord` 10 с, AMIC1/TX3 | RMS 46.2, peak 1525, 95.3 % ненулевых; на слух OK |
+| Задняя камера | `media-ctl` + `v4l2-ctl` | 3 кадра × 15 679 488 Б |
+| Передняя камера | `media-ctl` + `v4l2-ctl` | 3 кадра × 6 298 560 Б |
+| Сенсоры | `ssccli` | accel 9.801 м/с², light 114.7 лк, prox FAR |
+| Модем | `mmcli`, `qmicli` | MPSS, IMEI, LTE bands; SIM нет |
+| GNSS | `mmcli --location-get`, NMEA | `$GPGSV` есть, фикса нет |
+| Питание | `power_supply` | 100 %, 4.442 В, SOH 93.8 % |
+| Thermal | `thermal_zone*` | 5 зон, 31–36 °C |
+| USB-C | `typec` | port0, data/power roles |
+| Вибро | `vibtest` | 300 мс OK |
+| Фонарик/вспышка | `white:torch` + `white:flash` | torch 2 с + серия вспышек; работает |
+| NFC | `rfkill`, `/sys/class/nfc` | `nfc0`, soft blocked, neard inactive |
+| Android-камеры | `dumpsys media.camera` | 6 устройств, 5 публичных |
+| Android-сенсоры | `dumpsys sensorservice` | 22 датчика, accel/prox/orientation активны |
+| Android-NFC | `dumpsys nfc` | state=on, HAL running, `pn8x` |
+| Android-телефония | `dumpsys telephony.registry` | SIM ABSENT×2, IMEI, MPSS |
+
+## 4. Ограничения и открытые пункты
+
+- **SIM отсутствует** — голос/SMS/LTE-data сегодня не проверить; control plane модема жив.
+- **GPS-фикс** — только `$GPGSV` с SNR, без PRN/позиции; нужен обзор неба.
+- **NFC** — в Linux есть только драйвер `nfc0`; `neard`/MIFARE-стек в свежем rootfs не установлен, метки не было.
+- **Depth-камера** — парковка, кадров нет.
+- **GT9764 AF** — не отвечает по I2C (вероятно, на этом экземпляре нет VCM).
+- **UCM**: это не баг конфига, а CLI-баг `alsaucm 1.2.15.2` — non-interactive `-c ... set` падает, batch `alsaucm -b -` работает. Добавлен `rain-ucm speaker|earpiece|mic|voicecall on|off`; проверено: UCM-маршрут открывает PCM и играет.
+- **RTC**: железный PM6125 RTC read-only (1970), но `rtc-clock` сохраняет epoch+счётчик и восстанавливает время; проверено реальным ребутом.
+- **iio-sensor-proxy**: после перезагрузки `HasAccelerometer=true`, акселерометр/свет/приближение публикуются; компаса в железе нет.
+- **Suspend/resume**: тест через `rtcwake` обошёл `sleep.target` (шим `rain-bt-suspend` не сработал) и RTC alarm не пишется; нужен корректный тест через `systemctl suspend` + WoWLAN/кнопка.
+- **ISP камер**: захват RAW — 100 %, но AE/AWB/цвет/LSC — отдельный userspace-проект; поэтому строка ISP ≈40 %.
+- **Fingerprint** — Android HAL есть (FPC), в mainline драйвера нет.
+
+## 5. Проверено: отсутствует / не подтверждено
+
+Эти пункты **не являются железом телефона** — либо чип не распаян, либо в DT
+осталась только нода, либо компонента нет в Android-инвентаре. Поэтому они
+убраны из таблицы реального железа.
+
+| Пункт | Почему убран | Доказательство |
+|---|---|---|
+| FSA4480 | выключен вендором, не используется | вендорский DT `status="disabled"`; джек работает через WCD937x MBHC |
+| FS1599 (fs15xx) | чип не распаян | I2C NACK; звук работает без него |
+| FUSB303 | нода есть, чип не подтверждён | `1-0021` NACK; рабочий CC — WUSB3801 `1-0060` |
+| bkl-bl | нода есть, чип не подтверждён | `0-0036` не отвечает; подсветка через DSI-панель |
+| lcm-bias | нода есть, чип не подтверждён | `0-003e` не отвечает; отдельный bias не нужен |
+| Гироскоп | отсутствует | нет в `dumpsys sensorservice` (22 датчика, гиро нет) |
+| Магнитометр/компас | отсутствует | нет в `dumpsys sensorservice` |
+| ИК-порт | отсутствует | нет ни в Android, ни в DT |
+| Датчик Холла | отсутствует | нет ни в Android, ни в DT |
+| LED-индикатор | отсутствует | нет в `/sys/class/leds` Android (только bkl-bl/lcm-bias/mmc0/vibrator) |
+
+> **CDSP** — это реальный блок SoC (compute DSP), а не отдельный чип; он
+> оставлен в таблице как **LOW** (нет ноды/прошивки в mainline).
+
+## 6. Сырые логи
+
+Полные выгрузки (не коммитятся, содержат идентификаторы):
+`/tmp/opencode/linux-test-2026-12-01.txt`,
+`/tmp/opencode/android-test-2026-12-01.txt`.

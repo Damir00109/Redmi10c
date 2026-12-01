@@ -1,0 +1,75 @@
+#!/bin/bash
+# rain-ucm — apply ALSA UCM verbs/devices on Redmi 10C (SM6225).
+#
+# alsaucm 1.2.15.2 has a bug: the non-interactive form
+#   alsaucm -c <card> set _verb ... / set _enadev ...
+# fails with "No such file or directory" even though the UCM config is valid.
+# Batch mode (`alsaucm -b -`) works, so this wrapper drives it.
+#
+# Usage:
+#   rain-ucm speaker   on|off
+#   rain-ucm earpiece  on|off
+#   rain-ucm mic       on|off
+#   rain-ucm voicecall on|off
+#   rain-ucm list                 # verbs/devices for the card
+#
+# Card name can be overridden with RAIN_UCM_CARD (default Xiaomi-Redmi10C).
+set -euo pipefail
+
+CARD="${RAIN_UCM_CARD:-Xiaomi-Redmi10C}"
+
+usage() {
+	cat >&2 <<EOF
+usage: rain-ucm <speaker|earpiece|mic|voicecall> <on|off>
+       rain-ucm list
+EOF
+}
+
+case "${1:-}" in
+list)
+	printf 'open %s\nlist _verbs\nquit\n' "$CARD" | alsaucm -b -
+	exit 0
+	;;
+speaker)
+	VERB=HiFi
+	DEVS="Speaker"
+	;;
+earpiece)
+	VERB=Earpiece
+	DEVS="Earpiece"
+	;;
+mic)
+	VERB=Mic
+	DEVS="Mic"
+	;;
+voicecall)
+	VERB=VoiceCall
+	DEVS="Earpiece Mic"
+	;;
+*)
+	usage
+	exit 2
+	;;
+esac
+
+case "${2:-}" in
+on|enable)
+	OP=_enadev
+	;;
+off|disable)
+	OP=_disdev
+	;;
+*)
+	usage
+	exit 2
+	;;
+esac
+
+{
+	printf 'open %s\n' "$CARD"
+	printf 'set _verb %s\n' "$VERB"
+	for d in $DEVS; do
+		printf 'set %s %s\n' "$OP" "$d"
+	done
+	printf 'quit\n'
+} | alsaucm -b -

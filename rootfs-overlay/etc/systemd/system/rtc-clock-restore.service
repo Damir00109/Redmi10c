@@ -1,0 +1,13 @@
+[Unit]
+Description=Restore system clock from PMIC RTC counter
+DefaultDependencies=no
+After=local-fs.target fake-hwclock-load.service
+Before=time-set.target sysinit.target
+Wants=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rtc-clock restore
+
+[Install]
+WantedBy=sysinit.target

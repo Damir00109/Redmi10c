@@ -878,14 +878,23 @@ earpiece-тон и переключение earpiece→speaker — оба чис
   (маршрут RX1/AUX/LO, ULP, громкость 70). PA в UCM не трогается —
   его ведёт ядро.
 
-Использование без скрипта:
+Использование без скрипта — через `rain-ucm` (обёртка над `alsaucm -b -`):
 
 ```
-alsaucm -c hw:0 set _verb HiFi
-alsaucm -c hw:0 set _disdev Speaker
-alsaucm -c hw:0 set _enadev Speaker
+rain-ucm speaker on
 aplay -D hw:0,0 -c2 -r48000 tone.wav
+rain-ucm speaker off
+
+rain-ucm earpiece on / off
+rain-ucm mic on / off
+rain-ucm voicecall on / off
 ```
+
+Важно: в `alsaucm 1.2.15.2` **non-interactive** форма
+`alsaucm -c hw:0 set _verb ... / set _enadev ...` падает с
+`No such file or directory`, хотя конфиг валиден. Batch-режим
+`alsaucm -b -` и интерактивный `-i` работают; поэтому добавлен
+`/usr/local/bin/rain-ucm`.
 
 `_disdev/_enadev` перед повторным запуском нужен потому, что DAPM
 сносит микшерный маршрут при закрытии PCM; UCM-aware плеер делает
