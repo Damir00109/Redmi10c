@@ -52,9 +52,6 @@ for i in $(seq 1 90); do
 done
 echo "$STATUS" | grep -q "Application type:.*usim" || { log "no SIM app detected"; exit 0; }
 
-# Already provisioned (survives modem restarts in most cases) — nothing to do.
-echo "$STATUS" | grep -q "Primary GW:   session doesn't exist" || { log "already provisioned"; exit 0; }
-
 # Find the first USIM app in ANY slot: track the current "Slot [N]" header,
 # then take the AID printed on the line after "Application ID:".
 PAIR=$(echo "$STATUS" | awk '
@@ -67,6 +64,33 @@ PAIR=$(echo "$STATUS" | awk '
     }')
 SLOT=${PAIR%% *}; AID=${PAIR##* }
 [ -n "$SLOT" ] && [ -n "$AID" ] && [ "$SLOT" != "$AID" ] || { log "no SIM app detected"; exit 0; }
+
+# Verify the current Primary GW session, not just its existence: if it points
+# at another slot (e.g. SIM was moved between slots), "already provisioned"
+# would leave data on the empty subscription -> cm error: no-service.
+PRIMARY=$(echo "$STATUS" | awk '/Primary GW:/{print; exit}')
+PRIM_SLOT=$(echo "$PRIMARY" | sed -n "s/.*slot '\\([0-9]*\\)'.*/\\1/p")
+APP_STATE=$(echo "$STATUS" | awk '/Application state:/{print; exit}' \
+    | sed -n "s/.*Application state: '\\([^']*\\)'.*/\\1/p")
+
+if [ "$PRIM_SLOT" = "$SLOT" ] && [ "$APP_STATE" = "ready" ]; then
+    log "already provisioned (slot $SLOT, app ready)"
+    exit 0
+fi
+
+log "primary GW slot '${PRIM_SLOT:-none}' / app '${APP_STATE:-unknown}' != SIM slot $SLOT; re-binding"
+if [ -n "$PRIM_SLOT" ] || [ "$APP_STATE" != "ready" ]; then
+    # A session on another slot (or a stuck app) needs a power-cycle/reset
+    # before change-provisioning, otherwise it fails with 'Internal'.
+    qmicli -d "$QRTR" --uim-sim-power-off="$SLOT" >/dev/null 2>&1 \
+        && log "SIM slot $SLOT powered off"
+    sleep 2
+    qmicli -d "$QRTR" --uim-sim-power-on="$SLOT" >/dev/null 2>&1 \
+        && log "SIM slot $SLOT powered on"
+    sleep 2
+    qmicli -d "$QRTR" --uim-reset >/dev/null 2>&1 && log "UIM reset"
+    sleep 2
+fi
 
 if [ "$SLOT" != "1" ]; then
     log "SIM reports on logical slot $SLOT (not 1) — run 'mmcli -m 0 --set-primary-sim-slot=1' to restore the default mapping"
