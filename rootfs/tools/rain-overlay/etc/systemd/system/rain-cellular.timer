@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic cellular APN/operator check
+
+[Timer]
+OnBootSec=10s
+OnUnitActiveSec=20s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

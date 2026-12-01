@@ -73,19 +73,21 @@
 | 50 | **100 %** | SIM-слот 1 | UIM | — | `present` | SIM present, USIM ready, Primary GW slot 1; cold boot/MM restart/hot-swap OK | — |
 | 51 | **100 %** | LTE data | IPA/MPSS | QMI | `present` | qmapmux0.0 10.39.170.178/30, ping 0%, HTTP 200 | — |
 | 52 | **100 %** | SIM-слот 2 | UIM | — | `present` | SIM in slot 2, Primary GW slot 2, LTE data; cold boot verified | — |
-| 53 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
-| 54 | **≈80 %** | USB-C role/PD | WUSB3801 | I2C `0x60` | 1-0060 | typec port0 host/source; port_type=sink не применяется | role-switch/PD |
-| 55 | **≈50 %** | NFC | SN100U / pn8x | I2C `0x2a` | NFC ON, HAL | `nfc0`, IRQ 70 | `neard`/MIFARE, tag-тест |
-| 56 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
-| 57 | **≈40 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | libssc не отдаёт | поддержка в libssc |
-| 58 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
-| 59 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
-| 60 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
-| 61 | **N/S** | Сканер отпечатка | FPC rear | SPI/GPIO | FingerprintProvider, `fpc` | драйвера нет | драйвер |
-| 62 | **N/T** | Голос/SMS | MPSS | QMI | `present` | не проверялось | не тестировались; voice audio требует q6voice |
-| 63 | **N/T** | HFP-звонки | WCN3990 | BT | профили HFP | не проверялось | нужна гарнитура |
-| 64 | **N/T** | NFC-метка | SN100U | NFC | reader on | метки не было | нужна метка |
-| 65 | **N/T** | GPS-фикс | MPSS | QMI | provider on | нет обзора неба | нужен улица |
+| 53 | **100 %** | APN / все операторы | mobile-broadband-provider-info | `serviceproviders.xml` | MCC/MNC | rain-apn.py: 25020/25001/25002/25099 OK; rain-cellular dynamic profile | — |
+| 54 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
+| 55 | **≈80 %** | USB-C role/PD | WUSB3801 | I2C `0x60` | 1-0060 | typec port0 host/source; port_type=sink не применяется | role-switch/PD |
+| 56 | **≈60 %** | PDC carrier configs | 317 × mcfg_sw | `/lib/firmware` | — | PDC store 25; custom load → BundlingNotSupported | vendor PDC bundle / MCFG |
+| 57 | **≈50 %** | NFC | SN100U / pn8x | I2C `0x2a` | NFC ON, HAL | `nfc0`, IRQ 70 | `neard`/MIFARE, tag-тест |
+| 58 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
+| 59 | **≈40 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | libssc не отдаёт | поддержка в libssc |
+| 60 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
+| 61 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
+| 62 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
+| 63 | **N/S** | Сканер отпечатка | FPC rear | SPI/GPIO | FingerprintProvider, `fpc` | драйвера нет | драйвер |
+| 64 | **N/T** | Голос/SMS | MPSS | QMI | `present` | не проверялось | не тестировались; voice audio требует q6voice |
+| 65 | **N/T** | HFP-звонки | WCN3990 | BT | профили HFP | не проверялось | нужна гарнитура |
+| 66 | **N/T** | NFC-метка | SN100U | NFC | reader on | метки не было | нужна метка |
+| 67 | **N/T** | GPS-фикс | MPSS | QMI | provider on | нет обзора неба | нужен улица |
 > **Удалены из таблицы реального железа**:
 > FSA4480 (выключен вендором), FS1599 (не распаян), FUSB303 (нода есть, чип не подтверждён),
 > bkl-bl/lcm-bias (ноды есть, чипы не подтверждены), гироскоп, магнитометр, ИК, Hall,
@@ -205,6 +207,8 @@
 ## 4. Ограничения и открытые пункты
 
 - **SIM работает в обоих слотах** — slot 1: cold boot ~72 с, `systemctl restart ModemManager` ~32 с, физический hot-swap — re-bind, data за ~18 с; slot 2: cold boot ~72 с, `Primary GW slot 2`, `qmapmux0.0`, ping 0 %, HTTP 200. Старое «slot 2 data unsupported» опровергнуто 2026-12-01. voice/SMS и voice-audio (`q6voice`) не проверялись.
+- **APN / все операторы**: `mobile-broadband-provider-info` + `rain-apn.py` (MCC/MNC → APN) и `rain-cellular.timer` (каждые 20 с обновляет профиль `rain-cellular` и поднимает bearer). Проверены lookup для Tele2/MTS/Мегафон/Билайн; static netplan `90-NM-tele2.yaml` удалён. Cold boot с динамическим профилем ~111 с.
+- **PDC/carrier configs**: полное дерево **317** `mcfg_sw` файлов уже в `/lib/firmware/qcom/sm6225/modem_pr/mcfg`; в PDC-store модема предзагружено 25 конфигов. `qmicli --pdc-load-config` сегфолтится; свой `rain-pdc-tool` отправляет корректный SHA1-ID, но модем отвечает `BundlingNotSupported` — одиночная PDC-загрузка этой прошивкой не поддерживается. Нужен vendor PDC-bundle/MCFG-путь; модем сам выбирает конфиг из своего store.
 - **GPS-фикс** — только `$GPGSV` с SNR, без PRN/позиции; нужен обзор неба.
 - **NFC** — в Linux есть только драйвер `nfc0`; `neard`/MIFARE-стек в свежем rootfs не установлен, метки не было.
 - **Depth-камера** — парковка, кадров нет.

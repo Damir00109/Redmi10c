@@ -1,0 +1,11 @@
+[Unit]
+Description=Set the cellular APN for the current operator
+After=ModemManager.service uim-provision.service
+Wants=ModemManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rain-cellular.sh
+
+[Install]
+WantedBy=multi-user.target
