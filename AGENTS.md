@@ -246,6 +246,11 @@
   `rtc-clock` сохраняет `(epoch, RTC counter)` и восстанавливает системное
   время при загрузке (+ таймер каждые 5 мин); проверка —
   `journalctl -b -u rtc-clock-restore`, состояние `/var/lib/rtc-clock/state`.
+- **SIM hot-swap (2026-12-01):** физический вынул/вставил в слоте 1 —
+  `uim-hotplug` ловит slot status, `uim-provision` видит
+  `Primary GW 'none' / app 'detected' != SIM slot 1`, делает power-off/on +
+  UIM reset + `change-provisioning-session`; data возвращается за ~18 с
+  (`qmapmux0.0`, ping 0 %). Это проверка исправленного slot-verification пути.
 - **Modem auto-enable (2026-12-01):** после `systemctl restart ModemManager` /
   UIM reset модем может остаться в `disabled`/`shutting-down` — `rain-modem-enable.timer`
   каждые 30 с проверяет и делает `mmcli -m <id> --enable`; NetworkManager затем

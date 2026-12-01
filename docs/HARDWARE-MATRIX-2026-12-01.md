@@ -70,7 +70,7 @@
 | 47 | **100 %** | ADSP / fastrpc | ADSP | `ab00000.remoteproc` | sensors/audio | rain-sensor-suspend/resume; 2 suspends, adsp running, sensors OK | — |
 | 48 | **100 %** | Bluetooth | WCN3990 | UART `4a8c000` | BT ON, …36:9F | A2DP; auto-recover: unbind → hci0 UP RUNNING (timer) | wedge auto-recovers ≤45s |
 | 49 | **100 %** | IPA | IPA v4.2 | `5800000.ipa` | data path | rmnet_ipa0 + qmapmux0.0; ping 0%, HTTP 200 | — |
-| 50 | **100 %** | SIM-слот 1 | UIM | — | `present` | SIM present, USIM ready, Primary GW slot 1; data OK | — |
+| 50 | **100 %** | SIM-слот 1 | UIM | — | `present` | SIM present, USIM ready, Primary GW slot 1; cold boot/MM restart/hot-swap OK | — |
 | 51 | **100 %** | LTE data | IPA/MPSS | QMI | `present` | qmapmux0.0 10.39.170.178/30, ping 0%, HTTP 200 | — |
 | 52 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
 | 53 | **≈80 %** | USB-C role/PD | WUSB3801 | I2C `0x60` | 1-0060 | typec port0 host/source; port_type=sink не применяется | role-switch/PD |
@@ -186,6 +186,7 @@
 | LTE data | `qmapmux0.0` + ping/curl | 10.39.170.178/30, ping 0 %, HTTP 200 |
 | SIM cold boot | reboot + fastboot boot | qmap up ~72 с, ping 0 %, HTTP 200, MM connected |
 | Modem restart | `systemctl restart ModemManager` | data вернулась сама за ~32 с, ping 0 % |
+| SIM hot-swap | remove + insert | `re-binding` → `USIM bound slot 1`, data за ~18 с, ping 0 % |
 | GNSS | `mmcli --location-get`, NMEA | `$GPGSV` есть, фикса нет |
 | Питание | `power_supply` | 100 %, 4.442 В, SOH 93.8 % |
 | Thermal | `thermal_zone*` | 5 зон, 31–36 °C |
@@ -202,7 +203,7 @@
 
 ## 4. Ограничения и открытые пункты
 
-- **SIM вставлена (slot 1)** — LTE data работает (`qmapmux0.0`, ping 0 %, HTTP 200); cold boot проверен: qmap поднимается сам за ~72 с, после `systemctl restart ModemManager` data возвращается за ~32 с (`rain-modem-enable.timer`). voice/SMS и voice-audio (`q6voice`) не проверялись; slot 2 data не поддерживается.
+- **SIM вставлена (slot 1)** — LTE data работает (`qmapmux0.0`, ping 0 %, HTTP 200); cold boot ~72 с, после `systemctl restart ModemManager` ~32 с, физический hot-swap (вынул/вставил) — `uim-provision` делает power-cycle/re-bind, data возвращается за ~18 с. voice/SMS и voice-audio (`q6voice`) не проверялись; slot 2 data не поддерживается.
 - **GPS-фикс** — только `$GPGSV` с SNR, без PRN/позиции; нужен обзор неба.
 - **NFC** — в Linux есть только драйвер `nfc0`; `neard`/MIFARE-стек в свежем rootfs не установлен, метки не было.
 - **Depth-камера** — парковка, кадров нет.
