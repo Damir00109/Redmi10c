@@ -246,6 +246,10 @@
   `rtc-clock` сохраняет `(epoch, RTC counter)` и восстанавливает системное
   время при загрузке (+ таймер каждые 5 мин); проверка —
   `journalctl -b -u rtc-clock-restore`, состояние `/var/lib/rtc-clock/state`.
+- **Modem auto-enable (2026-12-01):** после `systemctl restart ModemManager` /
+  UIM reset модем может остаться в `disabled`/`shutting-down` — `rain-modem-enable.timer`
+  каждые 30 с проверяет и делает `mmcli -m <id> --enable`; NetworkManager затем
+  поднимает bearer. Проверено: data вернулась за ~32 с, ping 0 %.
 - **BT wedge auto-recovery (2026-12-01):** `rain-bt-recover.timer` каждые 45 с
   проверяет наличие `hci0`; если адаптер пропал (симптом wedge), делает
   unbind/bind `serial0-0` + `rfkill unblock bluetooth` + `hciconfig hci0 up`.

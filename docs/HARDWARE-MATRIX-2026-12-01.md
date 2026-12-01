@@ -185,6 +185,7 @@
 | SIM / uim-provision | `qmicli --uim-get-card-status`, `uim-provision` | slot 1 present, USIM ready, Primary GW slot 1 |
 | LTE data | `qmapmux0.0` + ping/curl | 10.39.170.178/30, ping 0 %, HTTP 200 |
 | SIM cold boot | reboot + fastboot boot | qmap up ~72 с, ping 0 %, HTTP 200, MM connected |
+| Modem restart | `systemctl restart ModemManager` | data вернулась сама за ~32 с, ping 0 % |
 | GNSS | `mmcli --location-get`, NMEA | `$GPGSV` есть, фикса нет |
 | Питание | `power_supply` | 100 %, 4.442 В, SOH 93.8 % |
 | Thermal | `thermal_zone*` | 5 зон, 31–36 °C |
@@ -201,7 +202,7 @@
 
 ## 4. Ограничения и открытые пункты
 
-- **SIM вставлена (slot 1)** — LTE data работает (`qmapmux0.0`, ping 0 %, HTTP 200); cold boot проверен: qmap поднимается сам за ~72 с. voice/SMS и voice-audio (`q6voice`) не проверялись; slot 2 data не поддерживается.
+- **SIM вставлена (slot 1)** — LTE data работает (`qmapmux0.0`, ping 0 %, HTTP 200); cold boot проверен: qmap поднимается сам за ~72 с, после `systemctl restart ModemManager` data возвращается за ~32 с (`rain-modem-enable.timer`). voice/SMS и voice-audio (`q6voice`) не проверялись; slot 2 data не поддерживается.
 - **GPS-фикс** — только `$GPGSV` с SNR, без PRN/позиции; нужен обзор неба.
 - **NFC** — в Linux есть только драйвер `nfc0`; `neard`/MIFARE-стек в свежем rootfs не установлен, метки не было.
 - **Depth-камера** — парковка, кадров нет.

@@ -1,0 +1,8 @@
+[Unit]
+Description=Enable the Qualcomm modem after ModemManager starts
+After=ModemManager.service uim-provision.service
+Wants=ModemManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rain-modem-enable.sh
