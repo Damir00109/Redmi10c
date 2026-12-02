@@ -142,6 +142,14 @@
   pulseaudio.socket` (в `build-rootfs.sh`), остаётся только system PA
   (`pulse`, `auth-anonymous=1`, `PULSE_SERVER=/var/run/pulse/native`).
   Проверено: звук играет, `module-bluez5` загружен один раз.
+- **SAR ADUX1050 (2026-12-02):** в SSC найден как `data_type=sar`
+  («SAR ADUX1050», vendor analog_devices_inc); libssc его не знал. Добавлен
+  `ssccli --sensor sar` (патч `patches/libssc-sar.patch`): сенсор открывается,
+  в on-change режиме при поднесении руки приходят `msg_id=1025` —
+  `sns_std_sensor_event` с **5 raw float** (ёмкость электродов), значения
+  меняются с сотен до десятков тысяч. Прошивка **не шлёт `sns_sar_event`
+  (769/1031)**, т.е. готового NEAR/FAR нет — классификацию надо делать порогом
+  по raw-данным. В покое событий нет (on-change).
 - **NFC без neard (2026-12-02):** после загрузки `nfc0` **soft-blocked**
   (`rfkill list`), поэтому raw-клиент не мог поднять устройство
   (`DEV_UP -132`, `START_POLL -19`). Добавлен `rain-nfc-unblock.service`

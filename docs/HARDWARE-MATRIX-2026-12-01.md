@@ -84,7 +84,7 @@
 | 57 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
 | 58 | **≈80 %** | PDC carrier configs | 312 в `modem_a` + store 25 | `/image/modem_pr` | — | software-load → `BundlingNotSupported` (любой chunk); platform-load работает, но не тот тип; Tele2 auto-active | проверить SIM другого оператора |
 | 59 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
-| 60 | **≈40 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | libssc не отдаёт | поддержка в libssc |
+| 60 | **≈70 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | `data_type=sar` найден, `ssccli --sensor sar` отдаёт 5 raw-значений (реагируют на руку) | прошивка не шлёт NEAR/FAR, нужен порог/калибровка |
 | 61 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
 | 62 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
 | 63 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
