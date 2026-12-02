@@ -23,7 +23,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 | UFS / microSD | 53 ГиБ, `running`; карта 14 ГиБ |
 | USB gadget | UDC `4e00000.usb`, ADB online |
 | Wi-Fi / BT | −50 dBm; `hci0 UP RUNNING` |
-| Аудио / UCM | card0 `XiaomiRedmi10C`; system PA + sink HiFi; `rain-ucm` |
+| Аудио / UCM | card0 `XiaomiRedmi10C`; system PA: профили HiFi (sink), Mic (source), Earpiece; `rain-ucm` |
 | Thermal / сенсоры | 6 зон, 28 °C; accel/ALS/proximity через SSC; `iio-sensor-proxy` — `HasAccelerometer=true` |
 | GNSS-стек | сокет `gnss-share`; (фикса нет — нужна улица) |
 | NFC | `nfc0` зарегистрирован; (метки нет — чтение не проверить) |

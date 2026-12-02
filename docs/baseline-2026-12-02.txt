@@ -1,8 +1,8 @@
 
 ##### DATE #####
-ср 02 дек 2026 07:28:27 UTC
-Wed Dec  2 07:28:27 UTC 2026
- 07:28:27 up 2 min,  0 users,  load average: 0.79, 0.67, 0.28
+ср 02 дек 2026 07:33:28 UTC
+Wed Dec  2 07:33:28 UTC 2026
+ 07:33:28 up 2 min,  0 users,  load average: 0.69, 0.64, 0.27
 Linux rain-ubuntu 7.3.0-dirty #2 SMP PREEMPT Wed Dec  2 10:05:46 MSK 2026 aarch64 GNU/Linux
 
 ##### CMDLINE #####
@@ -61,17 +61,17 @@ POWER_SUPPLY_HEALTH=Good
 POWER_SUPPLY_PRESENT=1
 POWER_SUPPLY_TECHNOLOGY=Li-ion
 POWER_SUPPLY_CYCLE_COUNT=45
-POWER_SUPPLY_VOLTAGE_NOW=4325000
+POWER_SUPPLY_VOLTAGE_NOW=4328000
 POWER_SUPPLY_VOLTAGE_OCV=4421000
-POWER_SUPPLY_CURRENT_NOW=203000
+POWER_SUPPLY_CURRENT_NOW=194000
 POWER_SUPPLY_CHARGE_FULL_DESIGN=5096000
 POWER_SUPPLY_CHARGE_FULL=4734000
-POWER_SUPPLY_CHARGE_NOW=4067000
+POWER_SUPPLY_CHARGE_NOW=4079000
 POWER_SUPPLY_ENERGY_FULL=19712000
-POWER_SUPPLY_ENERGY_NOW=16940000
-POWER_SUPPLY_CAPACITY=86
-POWER_SUPPLY_TEMP=328
-POWER_SUPPLY_TEMP_AMBIENT=339
+POWER_SUPPLY_ENERGY_NOW=16991000
+POWER_SUPPLY_CAPACITY=87
+POWER_SUPPLY_TEMP=329
+POWER_SUPPLY_TEMP_AMBIENT=340
 POWER_SUPPLY_TYPE=Battery
 POWER_SUPPLY_MODEL_NAME=sh366101
 ---
@@ -96,9 +96,9 @@ rmnet_ipa0       DOWN
 Connected to 50:fe:39:e3:93:13 (on wlan0)
 	SSID: Xiaomi_E4C4
 	freq: 5220.0
-	RX: 611892 bytes (2599 packets)
-	TX: 12748 bytes (82 packets)
-	signal: -51 dBm
+	RX: 602661 bytes (2548 packets)
+	TX: 12686 bytes (81 packets)
+	signal: -50 dBm
 
 ##### STORAGE #####
 NAME        MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS
@@ -125,12 +125,12 @@ sdb           8:16   0    8M  0 disk
 SDINDDK4-64G    
 
 ##### THERMAL #####
-battery: 32800
-bms: 32800
-cpu-thermal: 37200
-cpuss-thermal: 37200
-modem-thermal: 35600
-gpu-thermal: 35600
+battery: 32900
+bms: 32900
+cpu-thermal: 38400
+cpuss-thermal: 38000
+modem-thermal: 36000
+gpu-thermal: 36400
 
 ##### AUDIO #####
  0 [XiaomiRedmi10C ]: qcm6490 - Xiaomi-Redmi10C
@@ -168,13 +168,20 @@ gpio-keys
 fts_ts
 
 ##### DMESG_ERR_WARN_COUNT #####
-8
+56
 ---
-[    0.000000] psci: [Firmware Bug]: failed to set PC mode: -3
-[    0.000000] 	RCU CPU stall warnings suppressed (rcu_cpu_stall_suppress).
-[    0.000000] 	RCU CPU stall warnings timeout set to 20 (rcu_cpu_stall_timeout).
-[    3.219646] Bluetooth: hci0: Frame reassembly failed (-84)
-[    3.848444] qcom-q6afe aprsvc:service:4:4: cmd = 0x100f6 returned error = 0x1
-[    6.846234] [FTS_TS/E]fts_check_bootid:read boot id(0x00 0x00) fail
-[   11.814623] systemd[1]: systemd-journald.service: (This warning is only shown for the first unit using IP firewalling.)
-[   28.172643] Bluetooth: hci0: Frame reassembly failed (-84)
+[   30.798236] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: ASoC error (-22): at snd_soc_pcm_component_prepare() on ab00000.remoteproc:glink-edge:apr:service@7:dais
+[   30.875960] qcom-q6adm aprsvc:service:4:8: cmd = 0x10327 return error = 0x2
+[   30.879506] qcom-q6adm aprsvc:service:4:8: DSP returned error[2]
+[   30.884634] qcom-q6adm aprsvc:service:4:8: Failed to close copp -22
+[   30.887538] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: q6asm_dai_prepare: stream reg failed ret:-22
+[   30.912210] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: ASoC error (-22): at snd_soc_pcm_component_prepare() on ab00000.remoteproc:glink-edge:apr:service@7:dais
+[   30.981338] qcom-q6adm aprsvc:service:4:8: cmd = 0x10327 return error = 0x2
+[   30.983710] qcom-q6adm aprsvc:service:4:8: DSP returned error[2]
+[   30.986267] qcom-q6adm aprsvc:service:4:8: Failed to close copp -22
+[   30.989194] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: q6asm_dai_prepare: stream reg failed ret:-22
+[   31.000870] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: ASoC error (-22): at snd_soc_pcm_component_prepare() on ab00000.remoteproc:glink-edge:apr:service@7:dais
+[   31.062164] qcom-q6asm aprsvc:service:4:7: DSP returned error[1]
+[   31.065596] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: Memory_map_regions failed
+[   31.072016] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: Audio Start: Buffer Allocation failed rc = -22
+[   31.078246] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: ASoC error (-12): at snd_soc_pcm_component_prepare() on ab00000.remoteproc:glink-edge:apr:service@7:dais

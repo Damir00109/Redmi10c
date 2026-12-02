@@ -116,6 +116,10 @@
   **Не дёргать `rain-ucm` вручную, пока PA владеет картой**: смена verb'а под
   работающим PA вешает sink (`paplay` таймаутит) — лечится
   `systemctl restart pulseaudio`. `rain-ucm` — для случая без PA / отладки.
+  Тем же приёмом (device EnableSequence → verb EnableSequence) в `Mic.conf` и
+  `Earpiece.conf` получены PA-профили **Mic** (source) и **Earpiece** (sink):
+  `pactl set-card-profile 0 Mic|HiFi|Earpiece`. Захват через PA проверен
+  (parecord: RMS 52, 90.9 % ненулевых).
 - **Два PulseAudio (2026-12-02):** в свежем rootfs снова был включён
   **user**-инстанс (`/etc/systemd/user/default.target.wants/pulseaudio.service`),
   он второй раз регистрировал BlueZ-профили (`UUID already registered`) и дрался
