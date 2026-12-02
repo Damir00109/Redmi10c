@@ -651,3 +651,79 @@
 [   37.764207] aw87xxx-mini 2-0058: profile 'off' applied
 [   85.276674] aw87xxx-mini 2-0058: profile 'music' applied
 [   91.884817] aw87xxx-mini 2-0058: profile 'off' applied
+[  178.609487] wlan0: deauthenticating from 50:fe:39:e3:93:13 by local choice (Reason: 3=DEAUTH_LEAVING)
+[  179.439059] PM: suspend entry (s2idle)
+[  179.464129] Filesystems sync: 0.024 seconds
+[  179.467028] Freezing user space processes
+[  181.064219] Freezing user space processes completed (elapsed 1.597 seconds)
+[  181.064325] OOM killer disabled.
+[  181.064366] Freezing remaining freezable tasks
+[  181.066612] Freezing remaining freezable tasks completed (elapsed 0.002 seconds)
+[  181.066660] printk: Suspending console(s) (use no_console_suspend to debug)
+[  269.539712] OOM killer enabled.
+[  269.539742] Restarting tasks: Starting
+[  269.544387] Restarting tasks: Done
+[  269.544557] random: crng reseeded on system resumption
+[  269.544589] PM: suspend exit
+[  269.878380] Bluetooth: hci0: setting up wcn399x
+[  270.145830] Bluetooth: hci0: Frame reassembly failed (-84)
+[  270.399432] Bluetooth: hci0: QCA Product ID   :0x0000000f
+[  270.399518] Bluetooth: hci0: QCA SOC Version  :0x40074130
+[  270.399524] Bluetooth: hci0: QCA ROM Version  :0x00000103
+[  270.399530] Bluetooth: hci0: QCA Patch Version:0x00000001
+[  270.416544] Bluetooth: hci0: QCA controller version 0x41300103
+[  270.416608] Bluetooth: hci0: QCA Downloading qca/cmbtfw13.tlv
+[  270.568316] Bluetooth: hci0: QCA Downloading qca/cmnv13t.bin
+[  270.645207] Bluetooth: hci0: QCA setup on UART is completed
+[  270.667783] Bluetooth: MGMT ver 1.23
+[  271.418030] dwc3 4e00000.usb: request 00000000978c63dd was not queued to ep0out
+[  272.160955] read descriptors
+[  272.160968] bcdVersion must be 0x0100, stored in Little Endian order. Userspace driver should be fixed, accepting 0x0001 for compatibility.
+[  272.160971] bcdVersion must be 0x0100, stored in Little Endian order. Userspace driver should be fixed, accepting 0x0001 for compatibility.
+[  272.161004] read strings
+[  273.983748] wlan0: regulatory prevented using AP config, downgraded
+[  274.009565] wlan0: authenticate with 50:fe:39:e3:93:13 (local address=f0:6c:5d:02:36:a2)
+[  274.009612] wlan0: send auth to 50:fe:39:e3:93:13 (try 1/3)
+[  274.012651] wlan0: authenticated
+[  274.016252] wlan0: associate with 50:fe:39:e3:93:13 (try 1/3)
+[  274.025400] wlan0: RX AssocResp from 50:fe:39:e3:93:13 (capab=0x1511 status=0 aid=1)
+[  274.093722] wlan0: associated
+[  339.648571] aw87xxx-mini 2-0058: profile 'music' applied
+[  346.284730] aw87xxx-mini 2-0058: profile 'off' applied
+[  597.147996] wlan0: deauthenticating from 50:fe:39:e3:93:13 by local choice (Reason: 3=DEAUTH_LEAVING)
+[  597.979882] PM: suspend entry (s2idle)
+[  598.010588] Filesystems sync: 0.030 seconds
+[  598.012121] Freezing user space processes
+[  599.062266] Freezing user space processes completed (elapsed 1.050 seconds)
+[  599.062338] OOM killer disabled.
+[  599.062365] Freezing remaining freezable tasks
+[  599.064050] Freezing remaining freezable tasks completed (elapsed 0.001 seconds)
+[  599.064111] printk: Suspending console(s) (use no_console_suspend to debug)
+[  617.249979] OOM killer enabled.
+[  617.250060] Restarting tasks: Starting
+[  617.251799] Restarting tasks: Done
+[  617.251974] random: crng reseeded on system resumption
+[  617.252005] PM: suspend exit
+[  618.989159] Bluetooth: hci0: setting up wcn399x
+[  619.057078] dwc3 4e00000.usb: request 0000000087604935 was not queued to ep0out
+[  619.251479] Bluetooth: hci0: Frame reassembly failed (-84)
+[  619.509075] Bluetooth: hci0: QCA Product ID   :0x0000000f
+[  619.509097] Bluetooth: hci0: QCA SOC Version  :0x40074130
+[  619.509100] Bluetooth: hci0: QCA ROM Version  :0x00000103
+[  619.509103] Bluetooth: hci0: QCA Patch Version:0x00000001
+[  619.526304] Bluetooth: hci0: QCA controller version 0x41300103
+[  619.526322] Bluetooth: hci0: QCA Downloading qca/cmbtfw13.tlv
+[  619.678071] Bluetooth: hci0: QCA Downloading qca/cmnv13t.bin
+[  619.759782] Bluetooth: hci0: QCA setup on UART is completed
+[  619.781036] Bluetooth: MGMT ver 1.23
+[  619.834474] read descriptors
+[  619.834493] bcdVersion must be 0x0100, stored in Little Endian order. Userspace driver should be fixed, accepting 0x0001 for compatibility.
+[  619.834498] bcdVersion must be 0x0100, stored in Little Endian order. Userspace driver should be fixed, accepting 0x0001 for compatibility.
+[  619.834505] read strings
+[  621.632807] wlan0: regulatory prevented using AP config, downgraded
+[  621.658688] wlan0: authenticate with 50:fe:39:e3:93:13 (local address=f0:6c:5d:02:36:a2)
+[  621.658728] wlan0: send auth to 50:fe:39:e3:93:13 (try 1/3)
+[  621.661780] wlan0: authenticated
+[  621.666132] wlan0: associate with 50:fe:39:e3:93:13 (try 1/3)
+[  621.675732] wlan0: RX AssocResp from 50:fe:39:e3:93:13 (capab=0x1511 status=0 aid=1)
+[  621.745004] wlan0: associated

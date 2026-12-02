@@ -30,7 +30,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 | Камеры | 12 video-узлов |
 | RTC | `rtc0` читается (1970 — PMIC read-only, компенсирует `rtc-clock`) |
 | USB-C | `port0`: device/sink (sink-only, DWC3 peripheral); зарядка + ADB |
-| Suspend | `suspend_stats` живые; 0 успешных в этой загрузке |
+| Suspend/resume | 2 успешных, 0 failed; ADB/BT/PA/сенсоры/regdom восстанавливаются |
 
 ## Работает (проверено на устройстве)
 

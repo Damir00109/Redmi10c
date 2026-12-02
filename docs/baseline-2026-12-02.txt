@@ -1,8 +1,8 @@
 
 ##### DATE #####
-ср 02 дек 2026 07:33:28 UTC
-Wed Dec  2 07:33:28 UTC 2026
- 07:33:28 up 2 min,  0 users,  load average: 0.69, 0.64, 0.27
+ср 02 дек 2026 07:43:49 UTC
+Wed Dec  2 07:43:49 UTC 2026
+ 07:43:49 up 12 min,  0 users,  load average: 0.26, 0.42, 0.37
 Linux rain-ubuntu 7.3.0-dirty #2 SMP PREEMPT Wed Dec  2 10:05:46 MSK 2026 aarch64 GNU/Linux
 
 ##### CMDLINE #####
@@ -61,17 +61,17 @@ POWER_SUPPLY_HEALTH=Good
 POWER_SUPPLY_PRESENT=1
 POWER_SUPPLY_TECHNOLOGY=Li-ion
 POWER_SUPPLY_CYCLE_COUNT=45
-POWER_SUPPLY_VOLTAGE_NOW=4328000
+POWER_SUPPLY_VOLTAGE_NOW=4343000
 POWER_SUPPLY_VOLTAGE_OCV=4421000
-POWER_SUPPLY_CURRENT_NOW=194000
+POWER_SUPPLY_CURRENT_NOW=186000
 POWER_SUPPLY_CHARGE_FULL_DESIGN=5096000
 POWER_SUPPLY_CHARGE_FULL=4734000
-POWER_SUPPLY_CHARGE_NOW=4079000
+POWER_SUPPLY_CHARGE_NOW=4120000
 POWER_SUPPLY_ENERGY_FULL=19712000
-POWER_SUPPLY_ENERGY_NOW=16991000
-POWER_SUPPLY_CAPACITY=87
-POWER_SUPPLY_TEMP=329
-POWER_SUPPLY_TEMP_AMBIENT=340
+POWER_SUPPLY_ENERGY_NOW=17169000
+POWER_SUPPLY_CAPACITY=88
+POWER_SUPPLY_TEMP=324
+POWER_SUPPLY_TEMP_AMBIENT=330
 POWER_SUPPLY_TYPE=Battery
 POWER_SUPPLY_MODEL_NAME=sh366101
 ---
@@ -96,9 +96,9 @@ rmnet_ipa0       DOWN
 Connected to 50:fe:39:e3:93:13 (on wlan0)
 	SSID: Xiaomi_E4C4
 	freq: 5220.0
-	RX: 602661 bytes (2548 packets)
-	TX: 12686 bytes (81 packets)
-	signal: -50 dBm
+	RX: 770981 bytes (3286 packets)
+	TX: 7545 bytes (48 packets)
+	signal: -44 dBm
 
 ##### STORAGE #####
 NAME        MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS
@@ -125,12 +125,12 @@ sdb           8:16   0    8M  0 disk
 SDINDDK4-64G    
 
 ##### THERMAL #####
-battery: 32900
-bms: 32900
-cpu-thermal: 38400
-cpuss-thermal: 38000
-modem-thermal: 36000
-gpu-thermal: 36400
+battery: 32400
+bms: 32400
+cpu-thermal: 36000
+cpuss-thermal: 37200
+modem-thermal: 34900
+gpu-thermal: 34900
 
 ##### AUDIO #####
  0 [XiaomiRedmi10C ]: qcm6490 - Xiaomi-Redmi10C
@@ -168,10 +168,8 @@ gpio-keys
 fts_ts
 
 ##### DMESG_ERR_WARN_COUNT #####
-56
+58
 ---
-[   30.798236] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: ASoC error (-22): at snd_soc_pcm_component_prepare() on ab00000.remoteproc:glink-edge:apr:service@7:dais
-[   30.875960] qcom-q6adm aprsvc:service:4:8: cmd = 0x10327 return error = 0x2
 [   30.879506] qcom-q6adm aprsvc:service:4:8: DSP returned error[2]
 [   30.884634] qcom-q6adm aprsvc:service:4:8: Failed to close copp -22
 [   30.887538] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: q6asm_dai_prepare: stream reg failed ret:-22
@@ -185,3 +183,5 @@ fts_ts
 [   31.065596] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: Memory_map_regions failed
 [   31.072016] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: Audio Start: Buffer Allocation failed rc = -22
 [   31.078246] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: ASoC error (-12): at snd_soc_pcm_component_prepare() on ab00000.remoteproc:glink-edge:apr:service@7:dais
+[  270.145830] Bluetooth: hci0: Frame reassembly failed (-84)
+[  619.251479] Bluetooth: hci0: Frame reassembly failed (-84)
