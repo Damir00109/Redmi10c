@@ -29,6 +29,13 @@
 
 SOH для upower/GNOME = `CHARGE_FULL / CHARGE_FULL_DESIGN` = 4780/5096 ≈ **93.8 %**.
 
+**Семантика STATUS (исправлено 2026-12-02):** бит 0 в `bat_flags` — это
+`batt_dsg` (1 = разряд), как в downstream `sh366101_fg.c`. Раньше драйвер
+трактовал его наоборот и отдавал `Discharging` при заряде; теперь:
+`FULL_SOC` → Full, `batt_dsg` → Discharging, `curr_ua > 0` → Charging,
+иначе Not charging. После фикса `battery`/`bms` согласованы и upower не пишет
+`Conflicting charge/discharge state between batteries`.
+
 SBS-регистры обновляются каждые 5 с, gaugeinfo-блоки — каждые 30 с
 (4 блок-чтения по ~10 мс, отдельный интервал, чтобы не грузить шину).
 

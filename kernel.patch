@@ -16927,10 +16927,10 @@ index f3c0d1006..c236a3de9 100644
 +obj-$(CONFIG_FUEL_GAUGE_SH366101)		+= sh366101_fg.o
 diff --git a/drivers/power/supply/sh366101_fg.c b/drivers/power/supply/sh366101_fg.c
 new file mode 100644
-index 000000000..3f9211fde
+index 000000000..1e886933e
 --- /dev/null
 +++ b/drivers/power/supply/sh366101_fg.c
-@@ -0,0 +1,605 @@
+@@ -0,0 +1,613 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Copyright (c) 2026 Damir00109 <internet00109@gmail.com>
@@ -17001,7 +17001,8 @@ index 000000000..3f9211fde
 +/* Defaults, all overridable from DT (see sh366101_probe). */
 +#define TEMPER_OFFSET		2731
 +
-+#define FG_STATUS_CHG_DISCHG	BIT(0)
++/* Downstream names this batt_dsg: set = discharging, clear = not discharging. */
++#define FG_STATUS_DSG		BIT(0)
 +#define FG_STATUS_BATT_PRESENT	BIT(3)
 +#define FG_STATUS_FULL_SOC	BIT(9)
 +#define FG_STATUS_HIGH_TEMP	BIT(15)
@@ -17230,12 +17231,19 @@ index 000000000..3f9211fde
 +	mutex_lock(&fg->lock);
 +	switch (psp) {
 +	case POWER_SUPPLY_PROP_STATUS:
++		/* Mirror the downstream sh366101 logic: BIT(0) means
++		 * discharging; otherwise a positive current means charging.
++		 * The old inverted mapping made UPower see "discharging"
++		 * while SMB1351 reported "charging" (and log a conflict).
++		 */
 +		if (fg->status_flags & FG_STATUS_FULL_SOC)
 +			val->intval = POWER_SUPPLY_STATUS_FULL;
-+		else if (fg->status_flags & FG_STATUS_CHG_DISCHG)
++		else if (fg->status_flags & FG_STATUS_DSG)
++			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
++		else if (fg->curr_ua > 0)
 +			val->intval = POWER_SUPPLY_STATUS_CHARGING;
 +		else
-+			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
++			val->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
 +		break;
 +	case POWER_SUPPLY_PROP_HEALTH:
 +		if (fg->status_flags & FG_STATUS_HIGH_TEMP)

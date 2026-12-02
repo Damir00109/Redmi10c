@@ -101,7 +101,10 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
   `tools/pdc-coverage.py`.
 - **Чистый dmesg**: `regulatory.db` теперь реально в pivot-initramfs
   (`country CN: DFS-FCC`); нераспаянный FS1599 (`fs15xx@34`) отключён — нет
-  `sysfs_warn_dup` и i2c-retry; baseline 2026-12-02 — 614 строк без warn/err.
+  `sysfs_warn_dup` и i2c-retry; baseline 2026-12-02 — 606 строк без warn/err.
+- **Fuel gauge STATUS**: исправлена инверсия бита `batt_dsg` (как в downstream) —
+  `bms` больше не рапортует «discharging» при зарядке, upower не пишет
+  `Conflicting charge/discharge state` и DisplayDevice показывает `charging`.
 - **Скорость загрузки**: убран перезапуск ModemManager из `rain-gps.service`
   (NMEA продолжает идти без него), `rain-cellular.service` убран из
   `multi-user.target` (таймер — единственный триггер), а таймерные скрипты
