@@ -87,6 +87,12 @@
 - **Слот 2 SIM — РАБОТАЕТ (обновлено 2026-12-01)**: старый вывод «slot 2 data unsupported» устарел. Причина прошлых `cm error: no-service` — provisioning слота 2 как secondary и/или power-off слота. Сейчас `uim-provision.sh` включает **оба** слота, находит USIM в любом слоте и биндит **primary-gw-provisioning на фактический слот**. Проверено: SIM в слоте 2 → `Primary GW slot 2`, cold boot, `qmapmux0.0`, ping 0 %, HTTP 200. Историческая справка (2026-10-11): registration/voice/SMS в слоте 2 шли, data с secondary/DSD падал; Android RIL держит activeDataSubId в NV, libqmi DSD этого не умеет — но для primary GW это больше не блокер.
 - **Hot-swap SIM (слот 1) — проверено физически**: `uim-hotplug.service` + `/usr/local/sbin/uim-hotplug.sh` слушают `qmicli --uim-monitor-slot-status` и на каждое изменение статуса слота перезапускают `uim-provision.sh` + `systemctl --no-block try-restart ModemManager`. Вынул/вставил SIM на ходу (слот 1) → в логе `slot status changed` → `USIM bound (slot 1)` → через ~минуту MM `connected`, NM `tele2 activated`, LTE-пинг OK. Без ребута.
 - **Data-подписка модема** — **уточнено 2026-12-01**: при **primary-gw-provisioning на фактический слот** data работает и в слоте 2, без предварительного Android. Старые симптомы `no-service` после переноса SIM относились к secondary-GW/power-off варианту. Android по-прежнему хранит `activeDataSubId` в NV, но для primary GW он не нужен. `mmcli -m 0 --set-primary-sim-slot=N` / `qmicli --uim-switch-slot` остаются для ручного маппинга.
+- **Дубли профиля rain-cellular (2026-12-02):** netplan хранит NM-профили как
+  `/etc/netplan/90-NM-<uuid>.yaml`; накопились 3 профиля `rain-cellular` с разными
+  UUID (ранние запуски создавали заново). `nmcli modify/up` по имени становится
+  неоднозначным. В `rain-cellular.sh` добавлена дедупликация: остаётся активный
+  (или первый), остальные `nmcli connection delete uuid`; проверено искусственным
+  дублем — удалён за 2 с. В образе лишних YAML нет, профиль создаётся таймером.
 - **APN для всех операторов (2026-12-01):** `mobile-broadband-provider-info` +
   `rain-apn.py` (MCC/MNC → APN) + `rain-cellular.timer` (20 с): профиль
   `rain-cellular` создаётся/обновляется и поднимается. Статический

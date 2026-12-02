@@ -10,6 +10,24 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 LOG=/var/log/rain-cellular.log
 log() { echo "$(date -Is) $*" >> "$LOG"; }
 
+# Netplan persists NetworkManager profiles as /etc/netplan/90-NM-<uuid>.yaml;
+# earlier runs could leave several rain-cellular profiles with different UUIDs.
+# Keep one (prefer the active one) so nmcli modify/up are unambiguous.
+mapfile -t _rain_profiles < <(nmcli -t -f NAME,UUID,ACTIVE connection show 2>/dev/null \
+	| awk -F: '$1=="rain-cellular"{print $3":"$2}')
+if [ "${#_rain_profiles[@]}" -gt 1 ]; then
+	keep=
+	for _e in "${_rain_profiles[@]}"; do
+		case "$_e" in yes:*) keep=${_e#*:} ;; esac
+	done
+	[ -n "$keep" ] || keep=${_rain_profiles[0]#*:}
+	for _e in "${_rain_profiles[@]}"; do
+		_u=${_e#*:}
+		[ "$_u" = "$keep" ] || nmcli connection delete uuid "$_u" >/dev/null 2>&1
+	done
+	log "removed duplicate rain-cellular profiles (kept $keep)"
+fi
+
 # Fast path: no SIM / modem not ready -> exit immediately.  A timer run must
 # never block for tens of seconds: systemd keeps the boot transaction open
 # until every queued job (including timer-triggered ones) finishes, and a
