@@ -99,6 +99,9 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 - **UCM2**: `rain-ucm` (обёртка над `alsaucm -b -`), т.к. `alsaucm -c … set` сломан.
 - **Инструменты**: `tools/hw-matrix.sh` (31 проверка), `tools/collect-baseline.sh`,
   `tools/pdc-coverage.py`.
+- **Regdomain**: после resume `iw reg get` откатывался в `00` — добавлен
+  `rain-wifi-regdom.service` (restore на suspend.target) и таймер сохранения
+  страны; проверено `country CN` после resume.
 - **Чистый dmesg**: `regulatory.db` теперь реально в pivot-initramfs
   (`country CN: DFS-FCC`); нераспаянный FS1599 (`fs15xx@34`) отключён — нет
   `sysfs_warn_dup` и i2c-retry; baseline 2026-12-02 — 606 строк без warn/err.

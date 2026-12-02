@@ -1,0 +1,6 @@
+[Unit]
+Description=Remember the current wireless regulatory domain
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rain-wifi-regdom.sh save

@@ -158,6 +158,11 @@
   `rain-gps.timer` перенесён на 90 с после boot. Заодно
   замаскированы `apt-daily*`/`unattended-upgrades` (APT-блокировка ребута и
   мутация rootfs в фоне).
+- **Regdomain после resume (2026-12-02):** `rain-wifi-regdom.service`
+  (`WantedBy=suspend.target`) восстанавливает страну, если `iw reg get` показывает
+  `00`; страна сохраняется таймером `rain-wifi-regdom-save.timer` (60 с после
+  boot, затем каждые 5 мин) в `/var/lib/rain-wifi-regdom`, fallback — CN.
+  Проверено: после resume `country CN`, файл обновился.
 - **Resume + ModemManager (2026-12-02):** после `systemctl suspend` модем
   переживает сон (remoteproc running, QMI `qmicli -d qrtr://0 --dms-get-ids`
   отвечает), но MM может потерять qcom-soc-объект. В `rain-modem-enable.sh`
