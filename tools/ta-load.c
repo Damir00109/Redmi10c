@@ -86,6 +86,12 @@ struct fp_dev_init_t {
 
 static int fp_fd = -1;
 
+static void fp_disable_irq(void)
+{
+	if (fp_fd >= 0)
+		ioctl(fp_fd, SIFP_IOC_DISABLE_IRQ, 0);
+}
+
 static void fp_clr_irq(void)
 {
 	if (fp_fd >= 0)
@@ -1672,6 +1678,7 @@ int main(int argc, char **argv)
 		send_cmd(fd, req.app_id, 0x0a, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x01, 2, 0, 0, 0);
+		fp_irq_enable();
 		fp_clr_irq();
 		printf("ARMED: touch and HOLD the enrolled finger\n");
 		fflush(stdout);
@@ -1862,12 +1869,16 @@ int main(int argc, char **argv)
 		printf("auth_id rsp: 0x%08x 0x%08x\n",
 		       (uint32_t)g_last_rx[0], (uint32_t)g_last_rx[1]);
 
-		/* arm NAV, then block on the real gpio83 edge */
+		/* arm NAV, then block on the real gpio83 edge.
+		 * Disable the IRQ across the reset: the reset edge otherwise
+		 * completes WAIT_IRQ before the finger is anywhere near. */
+		fp_disable_irq();
 		fp_reset(0);
 		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x0a, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x01, 2, 0, 0, 0);
+		fp_irq_enable();
 		fp_clr_irq();
 		printf("ARMED: touch and HOLD the enrolled finger\n");
 		fflush(stdout);
