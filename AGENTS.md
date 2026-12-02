@@ -105,6 +105,10 @@
   только для 25; живая регистрация не-Tele2 SIM не проверялась.**
 - **Захват QMI на Android** (для таких расследований): `setprop persist.vendor.radio.adb_log_on 1` → **ребут** (проп читается при старте радио) → `adb logcat -b radio RILQ:V RILJ:V '*:S'` (qcril-трейс). Проверено: при hot-swap SIM Android шлёт только UIM-активацию подписки (`qcril_qmi_prov_activate_deactivate_app: Activate sub: slot N`, для слота 2 — `session_type 2`), никаких DMS/slot-mapping команд нет. Готовый лог: `/mnt/128/qmi_capture_simslot.log`.
 - **BT-аудио (A2DP) — работает, 2026-10-11**: причина, по которой sink не появлялся — `--disallow-module-loading` в `pulseaudio.service`: `module-bluez5-discover` грузит `module-bluez5-device` **динамически** при подключении ушей, а флаг это блокирует (`Failed to load module for device /org/bluez/hci0/dev_...`). Плюс конфликт двух инстансов PA (системный из overlay и юзерский `user@1000`, который поднимал `rain-bt-start.sh`) — дрались за BlueZ-профили. Исправлено: флаг убран, `pulseaudio.service` enabled, `rain-bt-start.sh` поднимает системный PA. Проверено: `bluez_sink.*.a2dp_sink` RUNNING, кодек SBC, музыка играет (`paplay --device=bluez_sink.<mac>.a2dp_sink file.mp3`, `PULSE_SERVER=unix:/var/run/pulse/native`). 
+- **USB-C порт — sink-only (2026-12-02):** `connector` в DT переведён с `dual`
+  на `power-role=sink` / `data-role=device` (DWC3 `dr_mode=peripheral`, VBUS
+  boost/OTG в железе нет). `typec port0` теперь отдаёт `device/sink/sink`,
+  зарядка (228 мА) и ADB работают. PD нет — `pd-disable`.
 - **Fuel gauge STATUS (2026-12-02):** бит 0 в SBS `bat_flags` — это **batt_dsg**
   (discharging), а не «charging»; в нашем драйвере он читался наоборот, поэтому
   `bms` рапортовал `Discharging` при заряде, UPower ругался

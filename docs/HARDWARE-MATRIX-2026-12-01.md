@@ -80,7 +80,7 @@
 | 53 | **100 %** | APN по MCC/MNC | mobile-broadband-provider-info | `serviceproviders.xml` | MCC/MNC | rain-apn.py: 25020/25001/25002/25099 OK; rain-cellular dynamic profile | — |
 | 54 | **100 %** | NFC (чтение) | SN100U | I2C `0x2a` | NFC ON, HAL | `nfc0`, IRQ 70; MIFARE Classic 1K, полный дамп | запись/эмуляция не тестировались |
 | 55 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
-| 56 | **≈80 %** | USB-C role/PD | WUSB3801 | I2C `0x60` | 1-0060 | typec port0 host/source; port_type=sink не применяется | role-switch/PD |
+| 56 | **≈90 %** | USB-C роли | WUSB3801 | I2C `0x60` | 1-0060 | port0 = device/sink/sink (sink-only, DWC3 peripheral); зарядка 228 мА, ADB | PD аппаратно нет (`pd-disable`) |
 | 57 | **≈60 %** | PDC carrier configs | 25 в store / 312 в дереве | `/lib/firmware` | — | store: SEA/APAC + Tele2; 287 конфигов не загружены; PDC load → BundlingNotSupported | vendor PDC bundle / MCFG |
 | 58 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
 | 59 | **≈40 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | libssc не отдаёт | поддержка в libssc |
@@ -223,7 +223,7 @@
 - **Suspend/resume**: проверено `systemctl suspend` + WoWLAN + RTC fallback: `success=2 fail=0`, тот же `boot_id`; ADB, сенсоры и BT восстанавливаются. BT после resume дополнительно требует `rfkill unblock + hciconfig up` — добавлено в `rain-bt-resume` (`rain-bt-suspend.sh rebind`).
 - **RTC alarm**: `/sys/class/rtc/rtc0/wakealarm` **пишется** (`echo +45`), хотя `rtcwake` падает с `write error`; для wake-тестов использовать sysfs.
 - **ISP камер**: захват RAW — 100 %, но AE/AWB/цвет/LSC — отдельный userspace-проект; поэтому строка ISP ≈40 %. Демо-кадр при max exposure/gain остался тёмным (камера смотрела в тёмную поверхность), для оценки нужна освещённая сцена.
-- **USB-C role/PD**: `typec port0` показывает host/source, запись `port_type=sink` не применяется; data/charge работают (ADB + 500 мА). Проверено и в автопрогоне 2026-12-02. Это ограничение CC/железа, не быстрый фикс.
+- **USB-C роли**: узел `connector` объявлен как sink-only (`power-role=sink`, `data-role=device`), DWC3 — `peripheral`: `typec port0` теперь `device/sink/sink` (было host/source), зарядка и ADB работают. PD нет аппаратно (`pd-disable`).
 - **Fingerprint** — Android HAL есть (FPC), в mainline драйвера нет.
 
 ## 5. Проверено: отсутствует / не подтверждено

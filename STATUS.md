@@ -29,7 +29,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 | NFC | `nfc0` зарегистрирован; (метки нет — чтение не проверить) |
 | Камеры | 12 video-узлов |
 | RTC | `rtc0` читается (1970 — PMIC read-only, компенсирует `rtc-clock`) |
-| USB-C | `port0`: host/source (data/charge работают; role-switch — ограниченно) |
+| USB-C | `port0`: device/sink (sink-only, DWC3 peripheral); зарядка + ADB |
 | Suspend | `suspend_stats` живые; 0 успешных в этой загрузке |
 
 ## Работает (проверено на устройстве)

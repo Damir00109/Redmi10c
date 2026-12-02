@@ -146,7 +146,7 @@ tools/pack-firmware.sh     # (обратное) собрать архив про
 ## Сборка
 
 ```bash
-cd Kernel_Redmi10c
+cd Redmi10c
 ./build.sh
 ```
 
@@ -181,7 +181,7 @@ cd Kernel_Redmi10c
 
 ```bash
 fastboot set_active b
-fastboot boot Kernel_Redmi10c/out/boot-display-console-rescue.img
+fastboot boot out/boot-display-console-rescue.img
 ```
 
 ## Подключение к shell
@@ -203,6 +203,10 @@ fastboot reboot
 
 slot `a` остаётся нетронутым fallback.
 
-## Следующий шаг
+## Текущее состояние
 
-Для полноценной Ubuntu rootfs нужно заменить initramfs на `tools/pivot-init` и добавить `root=PARTLABEL=cust rw rootwait` в cmdline в `build.sh`.
+Ubuntu-rootfs уже собирается (`rootfs/build-rootfs.sh` → `out/linux_rootfs.sparse.img`)
+и грузится через pivot-init (`rootfs/tools/pivot-init` → `PARTLABEL=cust`).
+Актуальный список работающего/ограничений — [`STATUS.md`](STATUS.md),
+полная матрица — [`docs/HARDWARE-MATRIX-2026-12-01.md`](docs/HARDWARE-MATRIX-2026-12-01.md),
+автопроверка железа — `tools/hw-matrix.sh`.
