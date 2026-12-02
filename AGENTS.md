@@ -32,7 +32,7 @@
 - `tools/fetch-firmware.sh` — скачивает проприетарные блобы из релиза `firmware-2026.09.25` (firmware/ + vendor-qcom/ для hexagonrpcd).
 - `tools/build-hexagonrpcd.sh` / `tools/build-libssc.sh` / `tools/build-iio-sensor-proxy.sh` — собирают userspace SSC (`hexagonrpcd` 0.5.0 и `ssccli`/`libssc` 0.4.4) из исходников в `sensors/bin` + `sensors/lib-glibc`; оба бинарника glibc, поэтому musl-рантайм после них удаляется. Требуют `meson`/`ninja`, aarch64-пакеты `libglib2.0-dev`, `libqmi-glib-dev`, `libprotobuf-c-dev` и ядерный UAPI `misc/fastrpc.h`. Третий собирает `iio-sensor-proxy` 3.9 с SSC-бэкендом (заменяет `rain-sensor-bridge.py`). Детали — `docs/SENSORS-SSC.md`.
 - `tools/rebuild-rescue.sh` — быстрая пересборка в уже настроенном дереве (initramfs через `zstd -19`, как build.sh — 2026-10-17).
-- `tools/hw-matrix.sh` — автопрогон железа на живой системе (30 проверок: systemd/CPU/GPU/DSI/ввод/питание/шины/радио/аудио/сенсоры/камеры/RTC/typec). `tools/collect-baseline.sh` — срез для диффа. `tools/pdc-coverage.py` — сопоставление PDC store с деревом `mcfg_sw`.
+- `tools/hw-matrix.sh` — автопрогон железа на живой системе (31 проверка: systemd/CPU/GPU/DSI/ввод/питание/шины/радио/аудио/сенсоры/камеры/RTC/typec). `tools/collect-baseline.sh` — срез для диффа. `tools/pdc-coverage.py` — сопоставление PDC store с деревом `mcfg_sw`.
 - `tools/boot-and-check.sh` — загрузка + проверка.
 - `regen-patch.sh` — перегенерация `kernel.patch` из дерева `out/src/linux`.
 - Загрузка на устройство: `fastboot set_active b && fastboot reboot bootloader`, затем `fastboot boot out/boot-display-console-rescue.img` (слот B, ничего не прошивается; Android цел на слоте A; rootfs — Ubuntu на разделе `cust`). Лимит `fastboot boot` ~57.5 МиБ.

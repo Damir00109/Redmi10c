@@ -89,6 +89,12 @@ sectors=$(cat /sys/class/block/mmcblk0/size 2>/dev/null)
 # --- radios ---------------------------------------------------------------
 if command -v iw >/dev/null 2>&1 && iw dev wlan0 link 2>/dev/null | grep -q "Connected to"; then
 	pass "Wi-Fi" "$(iw dev wlan0 link | sed -n 's/.*signal: *//p')"
+	reg=$(iw reg get 2>/dev/null | sed -n 's/^country \([A-Z0-9]*\).*/\1/p' | head -1)
+	if [ -n "$reg" ] && [ "$reg" != "00" ]; then
+		pass "Wi-Fi regulatory" "country $reg"
+	else
+		fail "Wi-Fi regulatory" "country ${reg:-unknown} (regulatory.db not loaded?)"
+	fi
 else
 	nm=$(nmcli -t -f DEVICE,STATE device 2>/dev/null | awk -F: '$1=="wlan0"{print $2}')
 	[ "$nm" = "connected" ] && pass "Wi-Fi" "nmcli connected" || fail "Wi-Fi" "not connected ($nm)"

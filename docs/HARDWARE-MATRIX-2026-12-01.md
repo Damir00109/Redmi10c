@@ -3,7 +3,7 @@
 Свежий прогон на живом устройстве. Инвентарь снят из **Android** (слот A),
 функциональные тесты — в **mainline Linux** (слот B, `fastboot boot`).
 
-**2026-12-02:** автопрогон `tools/hw-matrix.sh` — **30 OK, 0 FAIL, 1 skip**
+**2026-12-02:** автопрогон `tools/hw-matrix.sh` — **31 OK, 0 FAIL, 1 skip**
 (SIM вынута). Таблица прогона — `docs/hw-matrix-2026-12-02.md`, базлайн —
 `docs/baseline-2026-12-02.txt`; сводка — `STATUS.md`.
 

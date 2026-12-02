@@ -1,0 +1,23 @@
+/var/log/gnss-nmea.log {
+	su root syslog
+	# gnss-share keeps writing NMEA here continuously; copytruncate lets us
+	# rotate without restarting the keepalive service.
+	size 5M
+	rotate 3
+	compress
+	delaycompress
+	missingok
+	notifempty
+	copytruncate
+}
+
+/var/log/rain-*.log {
+	su root syslog
+	size 1M
+	rotate 2
+	compress
+	delaycompress
+	missingok
+	notifempty
+	copytruncate
+}

@@ -9,7 +9,7 @@ Linux: **7.3.0** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на раздел�
 
 ## Свежий прогон (2026-12-02)
 
-`tools/hw-matrix.sh` на живом устройстве: **30 OK, 0 FAIL, 1 skip**
+`tools/hw-matrix.sh` на живом устройстве: **31 OK, 0 FAIL, 1 skip**
 (skip — SIM вынута, LTE не проверить). `systemctl is-system-running` = `running`,
 failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 
@@ -97,7 +97,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 - **Suspend/resume**: BT, ADB, ADSP и сенсоры возвращаются (userspace-шимы).
 - **RTC**: `rtc-clock` сохраняет/восстанавливает время, hardware RTC read-only.
 - **UCM2**: `rain-ucm` (обёртка над `alsaucm -b -`), т.к. `alsaucm -c … set` сломан.
-- **Инструменты**: `tools/hw-matrix.sh` (30 проверок), `tools/collect-baseline.sh`,
+- **Инструменты**: `tools/hw-matrix.sh` (31 проверка), `tools/collect-baseline.sh`,
   `tools/pdc-coverage.py`.
 - **Чистый dmesg**: `regulatory.db` теперь реально в pivot-initramfs
   (`country CN: DFS-FCC`); нераспаянный FS1599 (`fs15xx@34`) отключён — нет
