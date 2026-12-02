@@ -86,6 +86,12 @@ struct fp_dev_init_t {
 
 static int fp_fd = -1;
 
+static void fp_clr_irq(void)
+{
+	if (fp_fd >= 0)
+		ioctl(fp_fd, SIFP_IOC_CLR_IRQ, 0);
+}
+
 static int fp_open(void)
 {
 	struct fp_dev_init_t init;
@@ -1666,6 +1672,7 @@ int main(int argc, char **argv)
 		send_cmd(fd, req.app_id, 0x0a, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x01, 2, 0, 0, 0);
+		fp_clr_irq();
 		printf("ARMED: touch and HOLD the enrolled finger\n");
 		fflush(stdout);
 		fp_irq_enable();
@@ -1861,6 +1868,7 @@ int main(int argc, char **argv)
 		send_cmd(fd, req.app_id, 0x0a, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x01, 2, 0, 0, 0);
+		fp_clr_irq();
 		printf("ARMED: touch and HOLD the enrolled finger\n");
 		fflush(stdout);
 		if (fp_wait_irq()) {
@@ -1964,6 +1972,7 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x0a, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x0c, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x04, 0, 0, 0, 0);
+		fp_clr_irq();
 		printf("AUTH_STARTED; touch the sensor once, then hold\n");
 		if (!wait_irq_any(300000)) {
 			send_cmd(fd, req.app_id, 0x38, 0, 0, 0, 0);
