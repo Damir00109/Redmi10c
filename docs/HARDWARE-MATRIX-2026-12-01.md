@@ -83,12 +83,12 @@
 | 56 | **≈90 %** | USB-C роли | WUSB3801 | I2C `0x60` | 1-0060 | port0 = device/sink/sink (sink-only, DWC3 peripheral); зарядка 228 мА, ADB | PD аппаратно нет (`pd-disable`) |
 | 57 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
 | 58 | **≈80 %** | PDC carrier configs | 312 в `modem_a` + store 25 | `/image/modem_pr` | — | software-load → `BundlingNotSupported` (любой chunk); platform-load работает, но не тот тип; Tele2 auto-active | проверить SIM другого оператора |
-| 59 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
-| 60 | **≈70 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | `data_type=sar` найден, `ssccli --sensor sar` отдаёт 5 raw-значений (реагируют на руку) | прошивка не шлёт NEAR/FAR, нужен порог/калибровка |
+| 59 | **≈70 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | `data_type=sar` найден, `ssccli --sensor sar` отдаёт 5 raw-значений (реагируют на руку) | прошивка не шлёт NEAR/FAR, нужен порог/калибровка |
+| 60 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
 | 61 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
-| 62 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
-| 63 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
-| 64 | **≈40 %** | Сканер отпечатка | Silead | SPI/GPIO | fingerprint HAL | mainline: `sileadta` грузится, init/OTP/keymaster/IRQ gpio83 OK; auth → ESD -1035 | снять ESD/auth |
+| 62 | **≈40 %** | Сканер отпечатка | Silead | SPI/GPIO | fingerprint HAL | mainline: `sileadta` грузится, init/OTP/keymaster/IRQ gpio83 OK; capture требует палец, `AUTH_STEP -1023` (coverage); шаблонов .dat нет | auth/coverage + enroll |
+| 63 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
+| 64 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
 | 65 | **N/T** | Голос/SMS | MPSS | QMI | `present` | не проверялось | не тестировались; voice audio требует q6voice |
 | 66 | **N/T** | HFP-звонки | WCN3990 | BT | профили HFP | не проверялось | нужна гарнитура |
 | 67 | **N/T** | GPS-фикс | MPSS | QMI | provider on | нет обзора неба | нужен улица |
