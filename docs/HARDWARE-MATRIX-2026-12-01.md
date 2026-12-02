@@ -79,8 +79,8 @@
 | 52 | **100 %** | SIM-слот 2 | UIM | — | `present` | SIM in slot 2, Primary GW slot 2, LTE data; cold boot verified | — |
 | 53 | **100 %** | APN по MCC/MNC | mobile-broadband-provider-info | `serviceproviders.xml` | MCC/MNC | rain-apn.py: 25020/25001/25002/25099 OK; rain-cellular dynamic profile | — |
 | 54 | **100 %** | NFC (чтение) | SN100U | I2C `0x2a` | NFC ON, HAL | `nfc0`, IRQ 70; MIFARE Classic 1K, полный дамп | запись/эмуляция не тестировались |
-| 55 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
-| 56 | **≈90 %** | USB-C роли | WUSB3801 | I2C `0x60` | 1-0060 | port0 = device/sink/sink (sink-only, DWC3 peripheral); зарядка 228 мА, ADB | PD аппаратно нет (`pd-disable`) |
+| 55 | **≈90 %** | USB-C роли | WUSB3801 | I2C `0x60` | 1-0060 | port0 = device/sink/sink (sink-only, DWC3 peripheral); зарядка 228 мА, ADB | PD аппаратно нет (`pd-disable`) |
+| 56 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
 | 57 | **≈60 %** | PDC carrier configs | 25 в store / 312 в дереве | `/lib/firmware` | — | store: SEA/APAC + Tele2; 287 конфигов не загружены; PDC load → BundlingNotSupported | vendor PDC bundle / MCFG |
 | 58 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
 | 59 | **≈40 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | libssc не отдаёт | поддержка в libssc |
@@ -90,7 +90,7 @@
 | 63 | **N/S** | Сканер отпечатка | FPC rear | SPI/GPIO | FingerprintProvider, `fpc` | драйвера нет | драйвер |
 | 64 | **N/T** | Голос/SMS | MPSS | QMI | `present` | не проверялось | не тестировались; voice audio требует q6voice |
 | 65 | **N/T** | HFP-звонки | WCN3990 | BT | профили HFP | не проверялось | нужна гарнитура |
-| 66 | **N/T** | NFC-метка | SN100U | NFC | reader on | метки не было | нужна метка |
+| 66 | **N/T** | NFC запись/эмуляция | SN100U | NFC | reader on | чтение проверено; запись/эмуляция не тестировались | метка/эмулятор |
 | 67 | **N/T** | GPS-фикс | MPSS | QMI | provider on | нет обзора неба | нужен улица |
 > **Удалены из таблицы реального железа**:
 > FSA4480 (выключен вендором), FS1599 (не распаян), FUSB303 (нода есть, чип не подтверждён),
