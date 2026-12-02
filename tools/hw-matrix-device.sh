@@ -143,7 +143,7 @@ else
 	st=$(echo "$mm" | sed -n 's/.*state: *//p' | head -1 | sed 's/\x1b\[[0-9;]*m//g')
 	op=$(echo "$mm" | sed -n 's/.*operator name: *//p' | head -1)
 	[ -n "$st" ] && pass "modem" "$st, $op" || fail "modem" "mmcli sees no modem"
-	ip4=$(ip -4 -br addr show 2>/dev/null | awk '$1 ~ /^qmap/ && $3 ~ /\// {print $1" "$3; exit}')
+	ip4=$(ip -4 -br addr show 2>/dev/null | awk '$1 ~ /^qmap/ && $3 ~ /\// {sub(/@.*/, "", $1); print $1" "$3; exit}')
 	if [ -n "$ip4" ]; then
 		if ping -c 1 -W 3 -I "${ip4%% *}" 8.8.8.8 >/dev/null 2>&1; then
 			pass "LTE data" "$ip4, ping OK"

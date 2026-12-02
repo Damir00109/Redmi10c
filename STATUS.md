@@ -9,7 +9,7 @@ Linux: **7.3.0** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на раздел�
 
 ## Свежий прогон (2026-12-02)
 
-`tools/hw-matrix.sh` на живом устройстве: **31 OK, 0 FAIL, 1 skip**
+`tools/hw-matrix.sh` на живом устройстве: **33 OK, 0 FAIL, 0 skip** (SIM Tele2, слот 2)
 (skip — SIM вынута, LTE не проверить). `systemctl is-system-running` = `running`,
 failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 
@@ -30,7 +30,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 | Камеры | 12 video-узлов |
 | RTC | `rtc0` читается (1970 — PMIC read-only, компенсирует `rtc-clock`) |
 | USB-C | `port0`: device/sink (sink-only, DWC3 peripheral); зарядка + ADB |
-| Suspend/resume | 2 успешных, 0 failed; ADB/BT/PA/сенсоры/regdom восстанавливаются |
+| Suspend/resume | 2 успешных, 0 failed (с SIM); ADB/BT/PA/сенсоры/regdom и LTE-data восстанавливаются (~36 с) |
 
 ## Работает (проверено на устройстве)
 
@@ -97,7 +97,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 - **Suspend/resume**: BT, ADB, ADSP и сенсоры возвращаются (userspace-шимы).
 - **RTC**: `rtc-clock` сохраняет/восстанавливает время, hardware RTC read-only.
 - **UCM2**: `rain-ucm` (обёртка над `alsaucm -b -`), т.к. `alsaucm -c … set` сломан.
-- **Инструменты**: `tools/hw-matrix.sh` (31 проверка), `tools/collect-baseline.sh`,
+- **Инструменты**: `tools/hw-matrix.sh` (33 проверки с SIM), `tools/collect-baseline.sh`,
   `tools/pdc-coverage.py`.
 - **Regdomain**: после resume `iw reg get` откатывался в `00` — добавлен
   `rain-wifi-regdom.service` (restore на suspend.target) и таймер сохранения

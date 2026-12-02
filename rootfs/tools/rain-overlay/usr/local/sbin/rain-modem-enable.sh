@@ -16,11 +16,22 @@ log() { echo "$(date -Is) $*" >> "$LOG"; }
 # "Startup finished" even with no SIM.  The timer retries every 30 s anyway.
 path=$(timeout 5 mmcli -L 2>/dev/null | grep -o '/org/freedesktop/ModemManager1/Modem/[0-9]*' | head -1)
 if [ -z "$path" ]; then
-	# After resume ModemManager sometimes drops the qcom-soc modem object even
-	# though QMI over qrtr still works; an explicit scan re-creates it.
+	# After resume ModemManager sometimes loses the qcom-soc modem object even
+	# though QMI over qrtr still works.  A scan alone may not re-create it,
+	# because the qcom-soc physdev lost its ports during the power transition;
+	# restarting MM re-reads the tagged ports (verified with a real SIM).
 	timeout 5 mmcli --scan-modems >/dev/null 2>&1
 	sleep 5
 	path=$(timeout 5 mmcli -L 2>/dev/null | grep -o '/org/freedesktop/ModemManager1/Modem/[0-9]*' | head -1)
+	if [ -z "$path" ]; then
+		log "no modem object; restarting ModemManager"
+		systemctl restart ModemManager >/dev/null 2>&1
+		for _ in 1 2 3 4 5 6 7 8 9 10; do
+			sleep 2
+			path=$(timeout 5 mmcli -L 2>/dev/null | grep -o '/org/freedesktop/ModemManager1/Modem/[0-9]*' | head -1)
+			[ -n "$path" ] && break
+		done
+	fi
 fi
 [ -n "$path" ] || exit 0
 
