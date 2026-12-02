@@ -1,0 +1,158 @@
+# Отпечаток (Silead) на Redmi 10C — разбор и план для mainline
+
+Дата: 2026-12-02. Устройство: `fog`/`rain`, SM6225. Сенсор: **Silead**
+(не FPC, хотя в прошивке лежат TA `fpctzapp` и `goodixfp` для других вариантов).
+
+## Железо и DT (сток)
+
+Узел в вендорском DT (`khaje-idp.dtsi`):
+
+```
+silead_fp {
+    compatible = "sil,silead_fp";
+    qcom,qup-id = <6>;              /* SPI QUP6 */
+    spi-max-frequency = <0x493e00>; /* 4.8 MHz */
+    interrupts = <0x53 0x2008>;     /* gpio83, IRQ_TYPE_EDGE_RISING|? */
+    avdd-gpios  = <&tlmm 100 1>;    /* питание */
+    rst-gpios   = <&tlmm 104 0>;    /* reset */
+    irq-gpios   = <&tlmm 83 8200>;  /* IRQ */
+    avdd-supply = <&pm6125_l9>;
+    vddio-supply= <&pm6125_l9>;
+};
+```
+
+Тайлы TLMM: gpio83 — WEST, gpio100/104 — SOUTH. В mainline эти пины уже сняты
+с `reserved_gpios` (см. `docs/GPIO-PIN-MAP.md`).
+
+## Kernel-драйвер Silead (сток)
+
+`drivers/input/fingerprint/silead/` (`silead_fp.c`, `silead_fp_qcom.c`):
+
+- **не общается с TrustZone** — только питание, reset, SPI, IRQ;
+- создаёт `/dev/silead_fp` (class `silead_fp`) и `input`-устройство для NAV;
+- ioctl: init/deinit, reset, enable/disable/clear IRQ, ACQ/RLS SPI, wait IRQ
+  (используется HAL и PoC);
+- SPI-передачи идут из userspace через ioctl/read/write;
+- IRQ gpio83 будит userspace (палец).
+
+## TrustZone
+
+| Слой | Компонент |
+|---|---|
+| TA (secure world) | **`sileadta`** (`/image/sileadta.mdt` + `.b00…b07` в разделе `modem_a`) |
+| Загрузчик TA | Android `QSEECom` (QSEE OS SCM calls) |
+| HAL | `fingerprint.silead.default.so` → `libsl_fp_impl.so` |
+| Keymaster | TA `keymaster64` (blob для `SET_KEY_DATA`) |
+
+HAL:
+1. открывает `/dev/silead_fp`, включает питание/SPI/reset;
+2. `dlopen(libQSEEComAPI.so)`, `QSEECom_start_app(path, "sileadta", 0x400)`;
+3. `QSEECom_send_cmd` / `send_modified_cmd` с dma-buf (ION) для данных;
+4. регистрирует listener (TA может просить SPI), получает события NAV;
+5. матчинг и шаблоны — **внутри TA**, AP видит результат.
+
+## PoC (silead-snap) — что уже доказано
+
+`/mnt/128/silead-snap.tar.gz` (автор — пользователь): Android-root клиент,
+который грузит `sileadta` и снимает реальный кадр 64×64.
+
+Ключевое из `native-lib.cpp`:
+
+- QSEECom: `start_app(path, name, 0x400)`, `send_cmd(h, req, 64, rsp, 64)`,
+  `send_modified_cmd(h, req, 64, rsp, 64, ion_fd_info)`;
+- normal cmd: `req[0]=cmd`, args `req[16..28]`;
+- modified cmd: `req[0]=cmd`, `req[4]=u64 phys of data buffer`,
+  args `req[12..24]`; kernel подставляет phys по `cmd_buf_offset=4`;
+- data buffer 0x10000 (dma_heap/ION), кадр 4096 B (64×64, 8 бит).
+
+Команды (из PoC):
+
+| cmd | Назначение |
+|---|---|
+| `0x59` | config/reg read/write (init op, 0x1003/0x8004/0x1004/0x1013) |
+| `0x1f` | SET_LOG_MODE |
+| `0x20` | SET_SPI_DEV |
+| `0x0e` | INIT (0x80064, 0x493e00, 0x64000) |
+| `0x1b` | INIT2 |
+| `0x30` | SET_KEY_DATA (keymaster blob) |
+| `0x50` | GET_VERSIONS |
+| `0x39` | GET_OTP |
+| `0x0d` | NAV_SUPPORT |
+| `0x01` | mode switch (1=auth, 2=nav, 3=download) |
+| `0x0a` | NAV_START |
+| `0x03` / `0x0b` | NAV poll (event=8 — палец) |
+| `0x02` / `0x05` | capture / step (auth) |
+| `0x52` | TEST_IMAGE_CAPTURE (в data buffer) |
+| `0x23` | CAPTURE_IMG_RAW |
+| `0x56` | TEST_GET_IMG_INFO |
+| `0x60` | CHECK_BROKEN |
+| `0x06` | AUTH_END |
+| `0x205` | keymaster64: получить blob |
+
+PoC **не делает enroll/verify** — это test-capture; кадры вытаскиваются в
+userspace. Для «правильного» варианта нужны production auth-команды TA
+(вероятно, те же `0x01 mode 1` + `0x02/0x05/0x06` с шаблонами).
+
+## План для mainline
+
+### 1. Kernel: SPI + power (просто)
+
+Порт `silead_fp` под mainline: SPI QUP6, reset gpio104, IRQ gpio83,
+avdd gpio100 + `pm6125_l9`, `/dev/silead_fp` ioctl API. Можно взять
+вендорский драйвер и почистить.
+
+### 2. Kernel: QSEECom userspace interface
+
+В mainline уже есть:
+
+- `qcom_scm_qseecom_app_load(img, len, &app_id)` — загрузить TA;
+- `qcom_scm_qseecom_app_send(app_id, req, req_size, rsp, rsp_size)` — обмен;
+- `qcom_tzmem` — TZ-память, физические адреса.
+
+Нужен небольшой char-dev (misc), который:
+
+- `LOAD`: собирает `sileadta.mdt`+`.b00…b07` в образ по ELF-сегментам,
+  вызывает `app_load`, хранит `app_id`;
+- `SEND`: копирует req/rsp в TZ-память, вызывает `app_send`;
+- `SEND_MOD`: дополнительно принимает dma-buf fd + offset, кладёт его phys
+  в `req[4]` (аналог Android `cmd_buf_offset`);
+- опционально `mmap` TZ-буфера, чтобы клиент не копировал 64 КБ.
+
+Android-слой (`libQSEEComAPI`) не нужен — его заменяет этот ioctl.
+
+### 3. Userspace: порт PoC
+
+`native-lib.cpp` переносится на glibc:
+
+- убрать bionic/`__android_log_print`, `system("kill ...")`;
+- заменить `libQSEEComAPI` на ioctl нового char-dev;
+- оставить команды/последовательности как есть;
+- питание/SPI — через `/dev/silead_fp`.
+
+Сначала цель — **init + NAV + test capture** (доказать, что TA живёт в mainline).
+Затем — production auth (enroll/verify) и шаблоны.
+
+### 4. «Без вытаскивания биометрии»
+
+- шаблоны и матчинг остаются в TA;
+- Linux получает только `match/no-match` (и, при желании, score);
+- сырые кадры не сохранять; буферы — TZ/dma, обнулять после отправки;
+- для логина — свой PAM-модуль/демон (fprintd/libfprint не умеют «TA сам матчит»).
+
+## Что нужно снять с Android
+
+`tools/fp-dump-android.sh` — собирает dmesg, `/proc/interrupts`, sysfs
+`silead_fp`, pinctrl (gpio83/100/104), regulators L9, clocks QUP, SELinux.
+Запуск: Android + Magisk root + adb.
+
+Дополнительно (когда будет палец): `snap.sh` из PoC — лог init/версий/OTP и
+кадр; по логу видно TA-версию и поведение NAV.
+
+## Открытые вопросы
+
+1. Production auth-команды TA (enroll/verify) и формат шаблонов — нужен
+   QSEECom-трейс вендорского HAL (`qsee-trace.log`/`docs/FINGERPRINT.md` из
+   PoC-проекта) или дизасм `libsl_fp_impl.so`.
+2. keymaster64: заработает ли `0x205` blob в mainline (TA `keymaster64` надо
+   тоже загрузить; ключи могут быть завязаны на Android attestation).
+3. Нужен ли QSEECom listener (PoC обходится polling'ом NAV — хороший знак).
