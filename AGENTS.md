@@ -105,6 +105,14 @@
   только для 25; живая регистрация не-Tele2 SIM не проверялась.**
 - **Захват QMI на Android** (для таких расследований): `setprop persist.vendor.radio.adb_log_on 1` → **ребут** (проп читается при старте радио) → `adb logcat -b radio RILQ:V RILJ:V '*:S'` (qcril-трейс). Проверено: при hot-swap SIM Android шлёт только UIM-активацию подписки (`qcril_qmi_prov_activate_deactivate_app: Activate sub: slot N`, для слота 2 — `session_type 2`), никаких DMS/slot-mapping команд нет. Готовый лог: `/mnt/128/qmi_capture_simslot.log`.
 - **BT-аудио (A2DP) — работает, 2026-10-11**: причина, по которой sink не появлялся — `--disallow-module-loading` в `pulseaudio.service`: `module-bluez5-discover` грузит `module-bluez5-device` **динамически** при подключении ушей, а флаг это блокирует (`Failed to load module for device /org/bluez/hci0/dev_...`). Плюс конфликт двух инстансов PA (системный из overlay и юзерский `user@1000`, который поднимал `rain-bt-start.sh`) — дрались за BlueZ-профили. Исправлено: флаг убран, `pulseaudio.service` enabled, `rain-bt-start.sh` поднимает системный PA. Проверено: `bluez_sink.*.a2dp_sink` RUNNING, кодек SBC, музыка играет (`paplay --device=bluez_sink.<mac>.a2dp_sink file.mp3`, `PULSE_SERVER=unix:/var/run/pulse/native`). 
+- **Гигиена dmesg (2026-12-02):** `regulatory.db` не попадал в pivot-initramfs
+  (в `fetch-firmware.sh` цикл оставлял `$lib` = `out/build/initramfs/lib`, и файл
+  копировался только туда) — теперь копируется в оба дерева, `iw reg get` даёт
+  `country CN: DFS-FCC`. Узел `fs15xx@34` (FS1599 не распаян) переведён в
+  `status="disabled"` — ушёл `sysfs_warn_dup` + спам i2c retry.
+  Ребут в fastboot из Ubuntu: `adb reboot bootloader` иногда молча не срабатывает
+  (остаётся Linux); надёжно — `adb shell 'reboot bootloader'` (rc=0, затем
+  fastboot в течение ~10 с).
 - **Загрузка ускорена (2026-12-02):** `rain-gps.service` больше **не перезапускает
   ModemManager**: проверено, что NMEA продолжает идти, если после LOC-вызовов
   просто заново включить location. Старый `try-restart + sleep 45` держал

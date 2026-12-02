@@ -56,12 +56,15 @@ fi
 # initramfs - otherwise the load fails with -ENOENT and the Wi-Fi regulatory
 # domain never applies.  The file is architecture-independent and ships in
 # the host's wireless-regdb package.
-for f in regulatory.db regulatory.db.p7s; do
-	if [ -f "/lib/firmware/$f" ]; then
-		mkdir -p "$lib/firmware"
-		cp -a "/lib/firmware/$f" "$lib/firmware/$f"
-		echo ">> staged /lib/firmware/$f into initramfs firmware"
-	else
-		echo "WARN: /lib/firmware/$f not found (install wireless-regdb on the host)" >&2
-	fi
+for lib in "$R/initramfs/lib" "$R/out/build/initramfs/lib"; do
+	[ -d "$(dirname "$lib")" ] || continue
+	for f in regulatory.db regulatory.db.p7s; do
+		if [ -f "/lib/firmware/$f" ]; then
+			mkdir -p "$lib/firmware"
+			cp -a "/lib/firmware/$f" "$lib/firmware/$f"
+			echo ">> staged /lib/firmware/$f into $(basename "$(dirname "$lib")") firmware"
+		else
+			echo "WARN: /lib/firmware/$f not found (install wireless-regdb on the host)" >&2
+		fi
+	done
 done
