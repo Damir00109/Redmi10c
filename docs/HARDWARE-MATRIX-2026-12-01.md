@@ -88,7 +88,7 @@
 | 61 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
 | 62 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
 | 63 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
-| 64 | **N/S** | Сканер отпечатка | FPC rear | SPI/GPIO | FingerprintProvider, `fpc` | драйвера нет | драйвер |
+| 64 | **≈40 %** | Сканер отпечатка | Silead | SPI/GPIO | fingerprint HAL | mainline: `sileadta` грузится, init/OTP/keymaster/IRQ gpio83 OK; auth → ESD -1035 | снять ESD/auth |
 | 65 | **N/T** | Голос/SMS | MPSS | QMI | `present` | не проверялось | не тестировались; voice audio требует q6voice |
 | 66 | **N/T** | HFP-звонки | WCN3990 | BT | профили HFP | не проверялось | нужна гарнитура |
 | 67 | **N/T** | GPS-фикс | MPSS | QMI | provider on | нет обзора неба | нужен улица |

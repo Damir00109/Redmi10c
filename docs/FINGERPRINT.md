@@ -182,3 +182,29 @@ PoC `libsileadrun.so` на этом Android:
   для шаблонов/шифрования это отдельная задача.
 
 Вывод: **TA грузится и test-capture работает**, keymaster-путь пока нет.
+
+## Mainline: TA загружена и сенсор инициализируется (2026-12-02)
+
+Собраны `drivers/misc/qseecom_fp.c` и `drivers/misc/silead_fp.c`
+(`CONFIG_QSEECOM_FP=y`, `CONFIG_SILEAD_FP=y`), устройства
+`/dev/qseecom-fp` и `/dev/silead_fp`.
+
+Проверено на Linux 7.3 (`tools/ta-load`):
+
+| Шаг | Результат |
+|---|---|
+| `APP_START sileadta` | OK, `app_id=3` (потом 5/8 при перезагрузках) |
+| `silead_fp INIT` | `dev_id=6 speed=4800000 ta=sileadta` |
+| Chip ID (`0x0e`) | `0x6135a080` — как в Android |
+| GET_OTP `0x39` | `0x789870a5 0x00240000 … 0x04` |
+| GET_VERSIONS `0x50` | `0x000f4638 0x000001ff` |
+| keymaster64 `0x205` | **blob получен**: status 0, offset 12, size 152 |
+| WAIT_IRQ gpio83 | `ret=0 seen=1` — **аппаратный IRQ работает** |
+| `0x52` frameprobe | кадр 4096 Б читается (без пальца — мусор) |
+| auth dance | после `0x01(0)`/`0x38` — **ESD latch `-1035`**; avdd power-cycle не снимает |
+
+То есть mainline прошёл дальше PoC: TA, SPI-инициализация, OTP, keymaster и
+IRQ уже работают. Остался ESD-статус на auth-последовательности — следующий
+шаг: сравнить порядок reset/power с `native-lib.cpp` (`once`) и вендорским
+HAL (возможно, нужен `SIFP_IOC_RESET` непосредственно перед arm, другой
+порядок `0x01(0)/0x38`, или удержание reset дольше).
