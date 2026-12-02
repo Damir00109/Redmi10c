@@ -310,6 +310,10 @@ systemctl enable rtc-clock-restore.service rtc-clock-save.timer 2>/dev/null || t
 # hci0 comes up by itself (hci_uart built-in + bluetoothd); PulseAudio is a
 # separate unit now — rain-bt used to be the only thing starting it.
 systemctl enable bluetooth pulseaudio.service rain-serial-console.service 2>/dev/null || true
+# Only the system-wide PulseAudio instance may run: the user instance started
+# by user@1000 registers the BlueZ HFP/HSP profiles a second time
+# ("UUID already registered") and fights the system one for the sink.
+systemctl --global disable pulseaudio.service pulseaudio.socket 2>/dev/null || true
 # pd-mapper is NOT enabled: the in-kernel QCOM_PD_MAPPER answers the
 # ADSP/modem PD lookups (verified 2026-10-18).
 systemctl enable qcom-firmware-stage.service qrtr-ns.service rmtfs.service tqftpserv.service 2>/dev/null || true

@@ -108,498 +108,500 @@
 [    0.000000] arch_timer: cp15 timer running at 19.20MHz (virt).
 [    0.000000] clocksource: arch_sys_counter: mask: 0xffffffffffffff max_cycles: 0x46d987e47, max_idle_ns: 440795202767 ns
 [    0.000000] sched_clock: 56 bits at 19MHz, resolution 52ns, wraps every 4398046511078ns
-[    0.000207] Console: colour dummy device 80x25
-[    0.000217] printk: legacy console [tty0] enabled
-[    0.000953] Calibrating delay loop (skipped), value calculated using timer frequency.. 38.40 BogoMIPS (lpj=76800)
-[    0.000973] pid_max: default: 32768 minimum: 301
-[    0.001244] Mount-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
-[    0.001270] Mountpoint-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
-[    0.001524] VFS: Finished mounting rootfs on nullfs
-[    0.003225] rcu: Hierarchical SRCU implementation.
-[    0.003246] rcu: 	Max phase no-delay instances is 1000.
-[    0.003394] Timer migration: 1 hierarchy levels; 8 children per group; 1 crossnode level
-[    0.004192] EFI services will not be available.
-[    0.004526] smp: Bringing up secondary CPUs ...
-[    0.006515] Detected VIPT I-cache on CPU1
-[    0.006655] GICv3: CPU1: found redistributor 1 region 0:0x000000000f320000
-[    0.006727] CPU1: Booted secondary processor 0x0000000001 [0x51af8014]
-[    0.008660] Detected VIPT I-cache on CPU2
-[    0.008789] GICv3: CPU2: found redistributor 2 region 0:0x000000000f340000
-[    0.008851] CPU2: Booted secondary processor 0x0000000002 [0x51af8014]
-[    0.010700] Detected VIPT I-cache on CPU3
-[    0.010824] GICv3: CPU3: found redistributor 3 region 0:0x000000000f360000
-[    0.010883] CPU3: Booted secondary processor 0x0000000003 [0x51af8014]
-[    0.013571] CPU features: detected: Spectre-v4
-[    0.013599] CPU features: detected: Spectre-BHB
-[    0.013610] CPU features: detected: ARM erratum 858921
-[    0.013636] Detected VIPT I-cache on CPU4
-[    0.013999] GICv3: CPU4: found redistributor 100 region 0:0x000000000f380000
-[    0.014050] arch_timer: Enabling local workaround for ARM erratum 858921
-[    0.014083] arch_timer: CPU4: Trapping CNTVCT access
-[    0.014118] CPU4: Booted secondary processor 0x0000000100 [0x411fd090]
-[    0.016194] Detected VIPT I-cache on CPU5
-[    0.016550] GICv3: CPU5: found redistributor 101 region 0:0x000000000f3a0000
-[    0.016601] arch_timer: Enabling local workaround for ARM erratum 858921
-[    0.016632] arch_timer: CPU5: Trapping CNTVCT access
-[    0.016665] CPU5: Booted secondary processor 0x0000000101 [0x411fd090]
-[    0.018735] Detected VIPT I-cache on CPU6
-[    0.019098] GICv3: CPU6: found redistributor 102 region 0:0x000000000f3c0000
-[    0.019150] arch_timer: Enabling local workaround for ARM erratum 858921
-[    0.019179] arch_timer: CPU6: Trapping CNTVCT access
-[    0.019212] CPU6: Booted secondary processor 0x0000000102 [0x411fd090]
-[    0.021265] Detected VIPT I-cache on CPU7
-[    0.021637] GICv3: CPU7: found redistributor 103 region 0:0x000000000f3e0000
-[    0.021687] arch_timer: Enabling local workaround for ARM erratum 858921
-[    0.021717] arch_timer: CPU7: Trapping CNTVCT access
-[    0.021750] CPU7: Booted secondary processor 0x0000000103 [0x411fd090]
-[    0.021989] smp: Brought up 1 node, 8 CPUs
-[    0.022195] SMP: Total of 8 processors activated.
-[    0.022204] CPU: All CPU(s) started at EL1
-[    0.022215] CPU features: detected: 32-bit EL0 Support
-[    0.022226] CPU features: detected: CRC32 instructions
-[    0.022245] CPU features: detected: PMUv3
-[    0.022425] alternatives: applying system-wide alternatives
-[    0.024150] Memory: 2589440K/3118592K available (14400K kernel code, 8578K rwdata, 7388K rodata, 1600K init, 3453K bss, 489344K reserved, 32768K cma-reserved)
-[    0.024982] devtmpfs: initialized
-[    0.033715] posixtimers hash table entries: 4096 (order: 4, 65536 bytes, linear)
-[    0.033856] futex hash table entries: 2048 (131072 bytes on 1 NUMA nodes, total 128 KiB, linear).
-[    0.034330] 2G module region forced by RANDOMIZE_MODULE_REGION_FULL
-[    0.034357] 0 pages in range for non-PLT usage
-[    0.034361] 515360 pages in range for PLT usage
-[    0.035289] DMI: not present or invalid.
-[    0.037309] NET: Registered PF_NETLINK/PF_ROUTE protocol family
-[    0.038324] DMA: preallocated 512 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
-[    0.039529] thermal_sys: Registered thermal governor 'step_wise'
-[    0.039536] thermal_sys: Registered thermal governor 'power_allocator'
-[    0.039621] cpuidle: using governor menu
-[    0.039789] NET: Registered PF_QIPCRTR protocol family
-[    0.039954] hw-breakpoint: found 6 breakpoint and 4 watchpoint registers.
-[    0.040186] ASID allocator initialised with 32768 entries
-[    0.040574] Serial: AMBA PL011 UART driver
-[    0.042093] CPUidle PSCI: Initialized CPU PM domain topology using OSI mode
-[    0.042405] pstore: Using crash dump compression: deflate
-[    0.042423] printk: legacy console [ramoops-1] enabled
-[    0.043188] pstore: Registered ramoops as persistent store backend
-[    0.043202] ramoops: using 0x100000@0x9ff00000, ecc: 0
-[    0.064015] iommu: Default domain type: Translated
-[    0.064053] iommu: DMA domain TLB invalidation policy: strict mode
-[    0.066024] SCSI subsystem initialized
-[    0.066416] usbcore: registered new interface driver usbfs
-[    0.066525] usbcore: registered new interface driver hub
-[    0.066636] usbcore: registered new device driver usb
-[    0.067242] mc: Linux media interface: v0.10
-[    0.067398] videodev: Linux video capture interface: v2.00
-[    0.067531] pps_core: LinuxPPS API ver. 1 registered
-[    0.067569] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
-[    0.067637] PTP clock support registered
-[    0.067802] EDAC MC: Ver: 3.0.0
-[    0.068602] qcom_scm: convention: smc arm 64
-[    0.073820] qcom_scm firmware:scm: qseecom: found qseecom with version 0x1402000
-[    0.075422] qcom_qseecom qcom_qseecom: setting up client for qcom.tz.uefisecapp
-[    0.077244] FPGA manager framework
-[    0.077500] Advanced Linux Sound Architecture Driver Initialized.
-[    0.078713] Bluetooth: Core ver 2.22
-[    0.078799] NET: Registered PF_BLUETOOTH protocol family
-[    0.078840] Bluetooth: HCI device and connection manager initialized
-[    0.078886] Bluetooth: HCI socket layer initialized
-[    0.078925] Bluetooth: L2CAP socket layer initialized
-[    0.078972] Bluetooth: SCO socket layer initialized
-[    0.079434] nfc: nfc_init: NFC Core ver 0.1
-[    0.079643] NET: Registered PF_NFC protocol family
-[    0.080219] clocksource: Switched to clocksource arch_sys_counter
-[    0.080843] VFS: Disk quotas dquot_6.6.0
-[    0.080918] VFS: Dquot-cache hash table entries: 512 (4096 bytes)
-[    0.092023] l9: mapping for mode 3 not defined
-[    0.094149] NET: Registered PF_INET protocol family
-[    0.094518] IP idents hash table entries: 65536 (order: 7, 524288 bytes, linear)
-[    0.103599] tcp_listen_portaddr_hash hash table entries: 2048 (order: 3, 32768 bytes, linear)
-[    0.103731] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
-[    0.103798] TCP established hash table entries: 32768 (order: 6, 262144 bytes, linear)
-[    0.104390] TCP bind hash table entries: 32768 (order: 8, 1048576 bytes, linear)
-[    0.106444] TCP: Hash tables configured (established 32768 bind 32768)
-[    0.106631] UDP hash table entries: 2048 (order: 5, 131072 bytes, linear)
-[    0.107197] NET: Registered PF_UNIX/PF_LOCAL protocol family
-[    0.109684] Unpacking initramfs...
-[    0.114220] Initialise system trusted keyrings
-[    0.114479] workingset: timestamp_bits=42 (anon: 37) max_order=20 bucket_order=0 (anon: 0)
-[    0.115254] squashfs: version 4.0 (2009/01/31) Phillip Lougher
-[    0.116018] NET: Registered PF_ALG protocol family
-[    0.116107] Key type asymmetric registered
-[    0.116145] Asymmetric key parser 'x509' registered
-[    0.116316] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 242)
-[    0.116370] io scheduler mq-deadline registered
-[    0.116407] io scheduler kyber registered
-[    0.116510] io scheduler bfq registered
-[    2.585915] Freeing initrd memory: 43148K
-[    2.587418] ledtrig-cpu: registered to indicate activity on CPUs
-[    2.587671] simple-framebuffer 5c000000.framebuffer: framebuffer at 0x5c000000, 0x488280 bytes
-[    2.587735] simple-framebuffer 5c000000.framebuffer: format=a8r8g8b8, mode=720x1650x32, linelength=2880
-[    2.597075] Console: switching to colour frame buffer device 90x103
-[    2.606724] simple-framebuffer 5c000000.framebuffer: fb0: simplefb registered!
-[    2.641323] msm_serial: driver initialized
-[    2.643290] 4a8c000.serial: ttyHS0 MMIO:0x0000000004a8c000 (irq = 17, base_baud = 0) is a MSM
-[    2.643696] serial serial0: tty port ttyHS0 registered
-[    2.651446] arm-smmu c600000.iommu: probing hardware configuration...
-[    2.651580] arm-smmu c600000.iommu: SMMUv2 with:
-[    2.651708] arm-smmu c600000.iommu: 	stage 1 translation
-[    2.651824] arm-smmu c600000.iommu: 	non-coherent table walk
-[    2.651929] arm-smmu c600000.iommu: 	(IDR0.CTTW overridden by FW configuration)
-[    2.652051] arm-smmu c600000.iommu: 	stream matching with 50 register groups
-[    2.652196] arm-smmu c600000.iommu: 	48 context banks (0 stage-2 only)
-[    2.653205] arm-smmu c600000.iommu: 	Supported page sizes: 0x61311000
-[    2.653336] arm-smmu c600000.iommu: 	Stage-1: 36-bit VA -> 36-bit IPA
-[    2.653575] arm-smmu c600000.iommu: 	preserved 0 boot mappings
-[    2.656032] platform 5840000.ipa: Adding to iommu group 0
-[    2.656704] platform 5c11000.camss: Adding to iommu group 1
-[    2.657126] platform 4784000.mmc: Adding to iommu group 2
-[    2.657551] platform 4804000.ufshc: Adding to iommu group 3
-[    2.658067] platform 5e00000.display-subsystem: Adding to iommu group 4
-[    2.658697] platform c800000.wifi: Adding to iommu group 5
-[    2.662042] arm-smmu 59a0000.iommu: probing hardware configuration...
-[    2.662177] arm-smmu 59a0000.iommu: SMMUv2 with:
-[    2.662305] arm-smmu 59a0000.iommu: 	stage 1 translation
-[    2.662419] arm-smmu 59a0000.iommu: 	non-coherent table walk
-[    2.662525] arm-smmu 59a0000.iommu: 	(IDR0.CTTW overridden by FW configuration)
-[    2.662647] arm-smmu 59a0000.iommu: 	stream matching with 4 register groups
-[    2.662792] arm-smmu 59a0000.iommu: 	5 context banks (0 stage-2 only)
-[    2.662948] arm-smmu 59a0000.iommu: 	Supported page sizes: 0x61311000
-[    2.663076] arm-smmu 59a0000.iommu: 	Stage-1: 48-bit VA -> 36-bit IPA
-[    2.663324] arm-smmu 59a0000.iommu: 	preserved 0 boot mappings
-[    2.664950] platform 5900000.gpu: Adding to iommu group 6
-[    2.723191] loop: module loaded
-[    2.726508] spmi_pmic_arb 1c40000.spmi: PMIC arbiter version v5 (0x50010000)
-[    2.740724] VFIO - User Level meta-driver version: 0.3
-[    2.756144] input: gpio-vibrator as /devices/platform/vibrator/input/input0
-[    2.759175] rtc-pm8xxx 1c40000.spmi:pmic@0:rtc@6000: registered as rtc0
-[    2.759364] rtc-pm8xxx 1c40000.spmi:pmic@0:rtc@6000: setting system clock to 1970-10-06T22:16:29 UTC (24099389)
-[    2.759708] i2c_dev: i2c /dev entries driver
-[    2.766088] aw87xxx-mini 2-0058: aw87xxx chipid 0x76
-[    2.788292] aw87xxx-mini 2-0058: profile 'off' applied
-[    2.804446] wl2866d 2-0028: chip id 0x64
-[    2.805142] wl2866d 2-0028: outputs enabled
-[    2.825130] hi556 1-0028: supply dovdd not found, using dummy regulator
-[    2.825293] hi556 1-0028: supply avdd not found, using dummy regulator
-[    2.825368] hi556 1-0028: supply dvdd not found, using dummy regulator
-[    2.860032] input: pm8941_pwrkey as /devices/platform/soc/1c40000.spmi/spmi-0/0-00/1c40000.spmi:pmic@0:pon@800/1c40000.spmi:pmic@0:pon@800:pwrkey/input/input1
-[    2.861410] input: pm8941_resin as /devices/platform/soc/1c40000.spmi/spmi-0/0-00/1c40000.spmi:pmic@0:pon@800/1c40000.spmi:pmic@0:pon@800:resin/input/input2
-[    2.920373] smb1351-charger 3-0055: smb1351 init ok (status4=0x05 float=4460mV)
-[    2.921601] smb1351-charger 3-0055: smb1351 IRQ 114
-[    2.921645] smb1351-charger 3-0055: smb1351 probed @0x55
-[    2.977788] sh366101-fg 2-0055: sh366101 probed @0x55 (soc=86%)
-[    2.980877] Bluetooth: HCI UART driver ver 2.3
-[    2.980945] Bluetooth: HCI UART protocol H4 registered
-[    2.981006] Bluetooth: HCI UART protocol LL registered
-[    2.981073] Bluetooth: HCI UART protocol QCA registered
-[    2.981129] Bluetooth: HCI UART protocol Marvell registered
-[    2.982319] Bluetooth: hci0: setting up wcn399x
-[    2.982557] sdhci_msm 4784000.mmc: Got CD GPIO
-[    2.986562] ufshcd-qcom 4804000.ufshc: Found QC Inline Crypto Engine (ICE) v3.1.0
-[    2.986652] ufshcd-qcom 4804000.ufshc: A supported HWKM is not present. Supporting raw keys only.
-[    2.996322] scsi host0: ufshcd
-[    3.017949] mmc0: SDHCI controller on 4784000.mmc [4784000.mmc] using ADMA 64-bit
-[    3.140456] clocksource: arch_mmio_counter: mask: 0xffffffffffffff max_cycles: 0x46d987e47, max_idle_ns: 440795202767 ns
-[    3.140525] efivars: Registered efivars operations
-[    3.140555] arch-timer-mmio f120000.timer: mmio timer running at 19.20MHz (virt)
-[    3.143451] remoteproc remoteproc0: releasing modem
-[    3.144470] remoteproc remoteproc0: releasing adsp
-[    3.149794] hw perfevents: enabled with armv8_pmuv3 PMU driver, 7 (0,8000003f) counters available
-[    3.160498] NET: Registered PF_INET6 protocol family
-[    3.163442] Segment Routing with IPv6
-[    3.165801] In-situ OAM (IOAM) with IPv6
-[    3.168063] NET: Registered PF_PACKET protocol family
-[    3.170530] Bluetooth: RFCOMM TTY layer initialized
-[    3.172726] Bluetooth: RFCOMM socket layer initialized
-[    3.174879] Bluetooth: RFCOMM ver 1.11
-[    3.177028] Bluetooth: BNEP (Ethernet Emulation) ver 1.3
-[    3.179141] Bluetooth: BNEP filters: protocol multicast
-[    3.181271] Bluetooth: BNEP socket layer initialized
-[    3.183398] Key type dns_resolver registered
-[    3.193846] registered taskstats version 1
-[    3.196007] Loading compiled-in X.509 certificates
-[    3.205929] Demotion targets for Node 0: null
-[    3.210907] mmc0: new UHS-I speed SDR104 SDHC card at address 0001
-[    3.213635] mmcblk0: mmc0:0001 SD16G 14.5 GiB
-[    3.255601] Bluetooth: hci0: Frame reassembly failed (-84)
-[    3.271109] remoteproc remoteproc0: modem is available
-[    3.275363] remoteproc remoteproc1: adsp is available
-[    3.279194] remoteproc remoteproc1: powering up adsp
-[    3.282350] remoteproc remoteproc1: Booting fw image qcom/sm6225/adsp.mdt, size 9420
-[    3.503061] Bluetooth: hci0: QCA Product ID   :0x0000000f
-[    3.504924] Bluetooth: hci0: QCA SOC Version  :0x40074130
-[    3.506721] Bluetooth: hci0: QCA ROM Version  :0x00000103
-[    3.508505] Bluetooth: hci0: QCA Patch Version:0x00000001
-[    3.530365] Bluetooth: hci0: QCA controller version 0x41300103
-[    3.532112] Bluetooth: hci0: QCA Downloading qca/cmbtfw13.tlv
-[    3.629046] msm_dpu 5e01000.display-controller: bound 5e94000.dsi (ops dsi_ops)
-[    3.634725] msm_dpu 5e01000.display-controller: bound 5900000.gpu (ops a3xx_ops)
-[    3.637251] Console: switching to colour dummy device 80x25
-[    3.639061] [drm:dpu_kms_hw_init:1168] dpu hardware revision:0x600a0000
-[    3.641419] [drm] Initialized msm 1.13.0 for 5e01000.display-controller on minor 0
-[    3.641673] msm_dpu 5e01000.display-controller: [drm:adreno_request_fw] loaded qcom/a630_sqe.fw from new location
-[    3.649803] remoteproc remoteproc1: remote processor adsp is now up
-[    3.658973] qcom,fastrpc ab00000.remoteproc:glink-edge.fastrpcglink-apps-dsp.-1.-1: no reserved DMA memory for FASTRPC
-[    3.659256] platform ab00000.remoteproc:glink-edge:fastrpc:compute-cb@3: Adding to iommu group 7
-[    3.659995] platform ab00000.remoteproc:glink-edge:fastrpc:compute-cb@4: Adding to iommu group 8
-[    3.660672] platform ab00000.remoteproc:glink-edge:fastrpc:compute-cb@5: Adding to iommu group 9
-[    3.661262] platform ab00000.remoteproc:glink-edge:fastrpc:compute-cb@6: Adding to iommu group 10
-[    3.661797] platform ab00000.remoteproc:glink-edge:fastrpc:compute-cb@7: Adding to iommu group 11
-[    3.675961] PDR: Indication received from msm/adsp/audio_pd, state: 0x1fffffff, trans-id: 1
-[    3.675995] qcom,apr ab00000.remoteproc:glink-edge.apr_audio_svc.-1.-1: Adding APR/GPR dev: aprsvc:service:4:3
-[    3.676104] qcom,apr ab00000.remoteproc:glink-edge.apr_audio_svc.-1.-1: Adding APR/GPR dev: aprsvc:service:4:4
-[    3.679273] qcom,apr ab00000.remoteproc:glink-edge.apr_audio_svc.-1.-1: Adding APR/GPR dev: aprsvc:service:4:7
-[    3.679514] platform ab00000.remoteproc:glink-edge:apr:service@7:dais: Adding to iommu group 12
-[    3.680103] qcom,apr ab00000.remoteproc:glink-edge.apr_audio_svc.-1.-1: Adding APR/GPR dev: aprsvc:service:4:8
-[    3.684223] Bluetooth: hci0: QCA Downloading qca/cmnv13t.bin
-[    3.760530] Bluetooth: hci0: QCA setup on UART is completed
-[    3.962080] Console: switching to colour frame buffer device 90x103
-[    3.996476] msm_dpu 5e01000.display-controller: [drm] fb0: msmdrmfb frame buffer device
-[    4.015094] rx_macro a600000.codec: Driver needs fixing: Unsorted reg_defaults, sorting the copy
-[    4.030509] wcd937x_codec audio-codec-0: bound sdw:2:0:0217:010a:00:4 (ops wcd_sdw_component_ops)
-[    4.030709] wcd937x_codec audio-codec-0: bound sdw:3:0:0217:010a:00:3 (ops wcd_sdw_component_ops)
-[    4.132416] qcom-q6afe aprsvc:service:4:4: cmd = 0x100f6 returned error = 0x1
-[    4.132577] qcom-q6afe aprsvc:service:4:4: Unknown cmd 0x100f6
-[    4.148844] input: Xiaomi-Redmi10C Headset Jack as /devices/platform/sound/sound/card0/input3
-[    4.149693] input: gpio-keys as /devices/platform/gpio-keys/input/input4
-[    4.150177] input: fts_ts as /devices/platform/spi/spi_master/spi0/spi0.0/input/input5
-[    4.185134] cfg80211: Loading compiled-in X.509 certificates for regulatory database
-[    4.186287] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
-[    4.187031] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
-[    4.188272] clk: Not disabling unused clocks
-[    4.188302] PM: genpd: Not disabling unused power domains
-[    4.199610] ALSA device list:
-[    4.199689]   #0: Xiaomi-Redmi10C
-[    4.201630] Freeing unused kernel memory: 1600K
-[    4.202452] Run /init as init process
-[    4.202525]   with arguments:
-[    4.202540]     /init
-[    4.202552]   with environment:
-[    4.202562]     HOME=/
-[    4.202573]     TERM=linux
-[    6.822188] pivot-dbg: scanning block devices...
-[    6.894259] pivot-dbg: sda1 partname=ssd
-[    6.902336] pivot-dbg: sda10 partname=vbmeta_system_a
-[    6.910785] pivot-dbg: sda11 partname=vbmeta_system_b
-[    6.919242] pivot-dbg: sda12 partname=metadata
-[    6.927408] pivot-dbg: sda13 partname=rescue
-[    6.937922] pivot-dbg: sda14 partname=gsort
-[    6.946579] pivot-dbg: sda15 partname=ffu
-[    6.955645] pivot-dbg: sda16 partname=userdata
-[    6.964005] pivot-dbg: sda2 partname=persist
-[    6.972027] pivot-dbg: sda3 partname=misc
-[    6.980034] pivot-dbg: sda4 partname=countrycode
-[    6.988406] pivot-dbg: sda5 partname=keystore
-[    6.996836] pivot-dbg: sda6 partname=frp
-[    7.005312] pivot-dbg: sda7 partname=minidump
-[    7.013902] pivot-dbg: sda8 partname=cust
-[    7.022389] pivot-dbg: sda9 partname=super
-[    7.036963] pivot-dbg: sdb1 partname=xbl_a
-[    7.046503] pivot-dbg: sdb2 partname=xbl_config_a
-[    7.060751] pivot-dbg: sdc1 partname=xbl_b
-[    7.069315] pivot-dbg: sdc2 partname=xbl_config_b
-[    7.083436] pivot-dbg: sdd1 partname=ALIGN_TO_128K_1
-[    7.091937] pivot-dbg: sdd2 partname=cdt
-[    7.101057] pivot-dbg: sdd3 partname=ddr
-[    7.115569] pivot-dbg: sde1 partname=rpm_a
-[    7.125622] [FTS_TS/E]fts_read:data read(addr:90) crc abnormal,status:c3,ret:-5
-[    7.125822] pivot-dbg: sde10 partname=keymaster_a
-[    7.126115] [FTS_TS/E]fts_check_bootid:read boot id(0x00 0x00) fail
-[    7.136009] pivot-dbg: sde11 partname=boot_a
-[    7.145336] pivot-dbg: sde12 partname=cmnlib_a
-[    7.156486] pivot-dbg: sde13 partname=cmnlib64_a
-[    7.165683] pivot-dbg: sde14 partname=devcfg_a
-[    7.177036] pivot-dbg: sde15 partname=qupfw_a
-[    7.185830] pivot-dbg: sde16 partname=vbmeta_a
-[    7.202901] pivot-dbg: sde17 partname=dtbo_a
-[    7.220440] pivot-dbg: sde18 partname=imagefv_a
-[    7.235055] pivot-dbg: sde19 partname=uefisecapp_a
-[    7.249874] pivot-dbg: sde2 partname=tz_a
-[    7.264617] pivot-dbg: sde20 partname=vendor_boot_a
-[    7.278964] pivot-dbg: sde21 partname=featenabler_a
-[    7.293759] pivot-dbg: sde22 partname=multiimgoem_a
-[    7.309843] pivot-dbg: sde23 partname=rpm_b
-[    7.325100] pivot-dbg: sde24 partname=tz_b
-[    7.338933] pivot-dbg: sde25 partname=hyp_b
-[    7.353114] pivot-dbg: sde26 partname=modem_b
-[    7.368344] pivot-dbg: sde27 partname=bluetooth_b
-[    7.384390] pivot-dbg: sde28 partname=mdtpsecapp_b
-[    7.400712] pivot-dbg: sde29 partname=mdtp_b
-[    7.416572] pivot-dbg: sde3 partname=hyp_a
-[    7.432472] pivot-dbg: sde30 partname=abl_b
-[    7.445988] pivot-dbg: sde31 partname=dsp_b
-[    7.460442] pivot-dbg: sde32 partname=keymaster_b
-[    7.476461] pivot-dbg: sde33 partname=boot_b
-[    7.490977] pivot-dbg: sde34 partname=cmnlib_b
-[    7.506849] pivot-dbg: sde35 partname=cmnlib64_b
-[    7.520351] pivot-dbg: sde36 partname=devcfg_b
-[    7.534787] pivot-dbg: sde37 partname=qupfw_b
-[    7.548012] pivot-dbg: sde38 partname=vbmeta_b
-[    7.562351] pivot-dbg: sde39 partname=dtbo_b
-[    7.576369] pivot-dbg: sde4 partname=modem_a
-[    7.593374] pivot-dbg: sde40 partname=featenabler_b
-[    7.609678] pivot-dbg: sde41 partname=imagefv_b
-[    7.623655] pivot-dbg: sde42 partname=uefisecapp_b
-[    7.635879] pivot-dbg: sde43 partname=vendor_boot_b
-[    7.651500] pivot-dbg: sde44 partname=multiimgoem_b
-[    7.667850] pivot-dbg: sde45 partname=devinfo
-[    7.682556] pivot-dbg: sde46 partname=dip
-[    7.695919] pivot-dbg: sde47 partname=apdp
-[    7.709624] pivot-dbg: sde48 partname=spunvm
-[    7.725677] pivot-dbg: sde49 partname=splash
-[    7.739945] pivot-dbg: sde5 partname=bluetooth_a
-[    7.753485] pivot-dbg: sde50 partname=limits
-[    7.768797] pivot-dbg: sde51 partname=toolsfv
-[    7.785091] pivot-dbg: sde52 partname=logfs
-[    7.800938] pivot-dbg: sde53 partname=cateloader
-[    7.819162] pivot-dbg: sde54 partname=rawdump
-[    7.836764] pivot-dbg: sde55 partname=logdump
-[    7.850965] pivot-dbg: sde56 partname=storsec
-[    7.864014] pivot-dbg: sde57 partname=multiimgqti
-[    7.878643] pivot-dbg: sde58 partname=uefivarstore
-[    7.891715] pivot-dbg: sde59 partname=secdata
-[    7.904700] pivot-dbg: sde6 partname=mdtpsecapp_a
-[    7.919051] pivot-dbg: sde60 partname=catefv
-[    7.931340] pivot-dbg: sde61 partname=catecontentfv
-[    7.943274] pivot-dbg: sde7 partname=mdtp_a
-[    7.955124] pivot-dbg: sde8 partname=abl_a
-[    7.968803] pivot-dbg: sde9 partname=dsp_a
-[    7.992466] pivot-dbg: sdf1 partname=ALIGN_TO_128K_2
-[    8.005982] pivot-dbg: sdf2 partname=modemst1
-[    8.021664] pivot-dbg: sdf3 partname=modemst2
-[    8.035404] pivot-dbg: sdf4 partname=fsg
-[    8.047290] pivot-dbg: sdf5 partname=fsc
-[    8.348826] cust=/dev/sda8
-[    9.675777] EXT4-fs (sda8): mounted filesystem ecaf9fe9-1c49-4dc0-92c8-6f5e4f594197 r/w with ordered data mode. Quota mode: none.
-[   10.081006] systemd[1]: System time advanced to built-in epoch: Wed 2026-09-16 14:55:31 UTC
-[   10.163610] systemd[1]: systemd 259.9-0ubuntu0.1 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +IPE +SMACK +SECCOMP +GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +KMOD +LIBCRYPTSETUP +LIBCRYPTSETUP_PLUGINS +LIBFDISK +PCRE2 +PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD +BPF_FRAMEWORK +BTF -XKBCOMMON -UTMP +SYSVINIT +LIBARCHIVE)
-[   10.175421] systemd[1]: Detected architecture arm64.
-[   10.193872] systemd[1]: Hostname set to <rain-ubuntu>.
-[   10.275193] systemd[1]: bpf-restrict-fs: BPF LSM hook not enabled in the kernel, BPF LSM not supported.
-[   11.364646] systemd[1]: /usr/lib/systemd/system/system-xfs_scrub.slice:15: Support for option CPUAccounting= has been removed and it is ignored
-[   11.496149] systemd[1]: /etc/systemd/system/networkd-dispatcher.service.d/10-retry.conf:4: Unknown key 'StartLimitIntervalSec' in section [Service], ignoring.
-[   11.535005] systemd[1]: /etc/systemd/system/NetworkManager-dispatcher.service:11: Unknown key 'StopWhenUnneeded' in section [Service], ignoring.
-[   11.549628] systemd[1]: Queued start job for default target graphical.target.
-[   11.582637] systemd[1]: Created slice system-modprobe.slice - Slice /system/modprobe.
-[   11.593243] systemd[1]: Created slice system-xfs_scrub.slice - xfs_scrub background service slice.
-[   11.605715] systemd[1]: Created slice user.slice - User and Session Slice.
-[   11.612778] systemd[1]: Started systemd-ask-password-wall.path - Forward Password Requests to Wall Directory Watch.
-[   11.623587] systemd[1]: proc-sys-fs-binfmt_misc.automount - Arbitrary Executable File Formats File System Automount Point skipped, unmet condition check ConditionPathExists=/proc/sys/fs/binfmt_misc
-[   11.633518] systemd[1]: Reached target imports.target - Image Downloads.
-[   11.641185] systemd[1]: Reached target integritysetup.target - Local Integrity Protected Volumes.
-[   11.652139] systemd[1]: Reached target remote-fs.target - Remote File Systems.
-[   11.659637] systemd[1]: Reached target slices.target - Slice Units.
-[   11.667819] systemd[1]: Reached target swap.target - Swaps.
-[   11.675818] systemd[1]: Reached target veritysetup.target - Local Verity Protected Volumes.
-[   11.689407] systemd[1]: Listening on syslog.socket - Syslog Socket.
-[   11.703183] systemd[1]: Listening on systemd-ask-password.socket - Query the User Interactively for a Password.
-[   11.718825] systemd[1]: Listening on systemd-creds.socket - Credential Encryption/Decryption.
-[   11.735227] systemd[1]: Listening on systemd-factory-reset.socket - Factory Reset Management.
-[   11.749602] systemd[1]: Listening on systemd-journald-dev-log.socket - Journal Socket (/dev/log).
-[   11.764760] systemd[1]: Listening on systemd-journald.socket - Journal Sockets.
-[   11.779236] systemd[1]: Listening on systemd-mute-console.socket - Console Output Muting Service Socket.
-[   11.793779] systemd[1]: systemd-pcrextend.socket - TPM PCR Measurements skipped, unmet condition check ConditionSecurity=measured-uki
-[   11.804183] systemd[1]: systemd-pcrlock.socket - Make TPM PCR Policy skipped, unmet condition check ConditionSecurity=measured-uki
-[   11.814793] systemd[1]: Listening on systemd-resolved-monitor.socket - Resolve Monitor Varlink Socket.
-[   11.831016] systemd[1]: Listening on systemd-resolved-varlink.socket - Resolve Service Varlink Socket.
-[   11.848018] systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
-[   11.865099] systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
-[   11.877033] systemd[1]: Listening on systemd-udevd-varlink.socket - udev Varlink Socket.
-[   11.896213] systemd[1]: dev-hugepages.mount - Huge Pages File System skipped, unmet condition check ConditionPathExists=/sys/kernel/mm/hugepages
-[   11.919331] systemd[1]: Mounting dev-mqueue.mount - POSIX Message Queue File System...
-[   11.942108] systemd[1]: Mounting sys-kernel-debug.mount - Kernel Debug File System...
-[   11.960547] systemd[1]: sys-kernel-tracing.mount - Kernel Trace File System skipped, unmet condition check ConditionPathExists=/sys/kernel/tracing
-[   11.976962] systemd[1]: systemd-journald.service: unit configures an IP firewall, but the local system does not support BPF/cgroup firewalling.
-[   11.991715] systemd[1]: systemd-journald.service: (This warning is only shown for the first unit using IP firewalling.)
-[   12.025120] systemd[1]: Starting systemd-journald.service - Journal Service...
-[   12.057174] systemd[1]: Starting fake-hwclock-load.service - Restore the current clock...
-[   12.095554] systemd[1]: Starting keyboard-setup.service - Set the console keyboard layout...
-[   12.151186] systemd[1]: Starting kmod-static-nodes.service - Create List of Static Device Nodes...
-[   12.179749] systemd[1]: modprobe@configfs.service - Load Kernel Module configfs skipped, unmet condition check ConditionKernelModuleLoaded=!configfs
-[   12.199458] systemd[1]: modprobe@drm.service - Load Kernel Module drm skipped, unmet condition check ConditionKernelModuleLoaded=!drm
-[   12.216108] systemd[1]: modprobe@efi_pstore.service - Load Kernel Module efi_pstore skipped, unmet condition check ConditionKernelModuleLoaded=!efi_pstore
-[   12.261136] systemd[1]: Starting modprobe@fuse.service - Load Kernel Module fuse...
-[   12.286457] systemd[1]: systemd-hibernate-clear.service - Clear Stale Hibernate Storage Info skipped, unmet condition check ConditionPathExists=/sys/firmware/efi/efivars/HibernateLocation-8cf2644b-4b0b-428f-9387-6d876050dc67
-[   12.327893] systemd-journald[767]: Collecting audit messages is disabled.
-[   12.338580] systemd[1]: Starting systemd-modules-load.service - Load Kernel Modules...
-[   12.358895] systemd[1]: systemd-pcrmachine.service - TPM PCR Machine ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
-[   12.375951] systemd[1]: systemd-tpm2-setup-early.service - Early TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
-[   12.393296] systemd[1]: systemd-pcrnvdone.service - TPM PCR NvPCR Initialization Separator skipped, unmet condition check ConditionPathExists=/etc/initrd-release
-[   12.411069] systemd[1]: systemd-pcrproduct.service - TPM NvPCR Product ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
-[   12.452407] systemd[1]: Starting systemd-udev-load-credentials.service - Load udev Rules from Credentials...
-[   12.478323] fuse: init (API version 7.46)
-[   12.505821] systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
-[   12.559117] systemd[1]: Mounted dev-mqueue.mount - POSIX Message Queue File System.
-[   12.585973] systemd[1]: Mounted sys-kernel-debug.mount - Kernel Debug File System.
-[   12.606984] systemd[1]: fake-hwclock-load.service: Deactivated successfully.
-[   12.617577] systemd[1]: Finished fake-hwclock-load.service - Restore the current clock.
-[   12.653737] systemd[1]: Finished kmod-static-nodes.service - Create List of Static Device Nodes.
-[   12.679439] systemd[1]: modprobe@fuse.service: Deactivated successfully.
-[   12.688491] systemd[1]: Finished modprobe@fuse.service - Load Kernel Module fuse.
-[   12.706256] systemd[1]: Finished systemd-modules-load.service - Load Kernel Modules.
-[   12.724637] systemd[1]: Finished systemd-udev-load-credentials.service - Load udev Rules from Credentials.
-[   12.777091] systemd[1]: Mounting sys-fs-fuse-connections.mount - FUSE Control File System...
-[   12.799136] systemd[1]: systemd-fsck-root.service - File System Check on Root Device skipped, unmet condition check ConditionPathIsReadWrite=!/
-[   12.826164] systemd[1]: Starting systemd-remount-fs.service - Remount Root and Kernel File Systems...
-[   12.882167] systemd[1]: Starting systemd-sysctl.service - Apply Kernel Variables...
-[   12.908394] systemd[1]: Starting systemd-tmpfiles-setup-dev-early.service - Create Static Device Nodes in /dev gracefully...
-[   12.973750] systemd[1]: Finished keyboard-setup.service - Set the console keyboard layout.
-[   12.992978] EXT4-fs (sda8): re-mounted ecaf9fe9-1c49-4dc0-92c8-6f5e4f594197.
-[   13.014025] systemd[1]: Mounted sys-fs-fuse-connections.mount - FUSE Control File System.
-[   13.039717] systemd[1]: Finished systemd-remount-fs.service - Remount Root and Kernel File Systems.
-[   13.068310] systemd[1]: systemd-hwdb-update.service - Rebuild Hardware Database skipped, unmet condition check ConditionNeedsUpdate=/etc
-[   13.086310] systemd[1]: systemd-pstore.service - Platform Persistent Storage Archival skipped, unmet condition check ConditionDirectoryNotEmpty=/sys/fs/pstore
-[   13.114424] systemd[1]: Starting systemd-random-seed.service - Load/Save OS Random Seed...
-[   13.138571] systemd[1]: systemd-tpm2-setup.service - TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
-[   13.154814] systemd[1]: Started systemd-journald.service - Journal Service.
-[   13.447709] systemd-journald[767]: Received client request to flush runtime journal.
-[   13.466502] systemd-journald[767]: /var/log/journal/3f7e1662586247c8907d4b8bc93c2ca7/system.journal: Realtime clock jumped backwards relative to last journal entry, rotating.
-[   13.466580] systemd-journald[767]: Rotating system journal.
-[   16.712302] remoteproc remoteproc0: powering up modem
-[   16.713815] remoteproc remoteproc0: Booting fw image qcom/sm6225/modem.mdt, size 9100
-[   18.115803] remoteproc remoteproc0: remote processor modem is now up
-[   20.471695] ath10k_snoc c800000.wifi: qmi chip_id 0x4130 chip_family 0x4007 board_id 0xff soc_id 0x40690000
-[   20.471757] ath10k_snoc c800000.wifi: qmi fw_version 0x324a83fe fw_build_timestamp 2022-02-21 20:19 fw_build_id QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-01022-QCAHLSWMTPLZ-1
-[   23.393546] ath10k_snoc c800000.wifi: wcn3990 hw1.0 target 0x00000008 chip_id 0x00000000 sub 0000:0000
-[   23.393573] ath10k_snoc c800000.wifi: kconfig debug 0 debugfs 0 tracing 0 dfs 0 testmode 0
-[   23.393582] ath10k_snoc c800000.wifi: firmware ver  api 5 features wowlan,mgmt-tx-by-reference,non-bmi crc32 b3d4b790
-[   23.429219] ath10k_snoc c800000.wifi: htt-ver 3.96 wmi-op 4 htt-op 3 cal file max-sta 32 raw 0 hwcrypto 1
-[   23.483412] at24 0-0051: supply vcc not found, using dummy regulator
-[   23.488874] at24 0-0051: 16384 byte 24c128 EEPROM, read-only
-[   23.489152] at24 1-0051: supply vcc not found, using dummy regulator
-[   23.490453] at24 1-0051: 8192 byte 24c64 EEPROM, read-only
-[   23.490696] at24 1-0059: supply vcc not found, using dummy regulator
-[   23.491933] at24 1-0059: 256 byte 24c02 EEPROM, read-only
-[   23.581316] ipa 5840000.ipa: IPA driver initialized
-[   23.588332] ipa 5840000.ipa: IPA driver setup completed successfully
-[   23.593610] ipa 5840000.ipa: unexpected init_completed response
-[   23.594000] ath: EEPROM regdomain: 0x809c
-[   23.594013] ath: EEPROM indicates we should expect a country code
-[   23.594018] ath: doing EEPROM country->regdmn map search
-[   23.594021] ath: country maps to regdmn code: 0x52
-[   23.594026] ath: Country alpha2 being used: CN
-[   23.594030] ath: Regpair used: 0x52
-[   28.304369] systemd-journald[767]: Time jumped backwards, rotating.
-[   29.050773] Bluetooth: MGMT ver 1.23
-[   29.086166] Bluetooth: hci0: setting up wcn399x
-[   29.348519] Bluetooth: hci0: Frame reassembly failed (-84)
-[   29.512945] EXT4-fs (sda2): mounted filesystem e97138a0-dd24-44e1-b865-933793068460 ro with ordered data mode. Quota mode: none.
-[   29.612408] Bluetooth: hci0: QCA Product ID   :0x0000000f
-[   29.612439] Bluetooth: hci0: QCA SOC Version  :0x40074130
-[   29.612445] Bluetooth: hci0: QCA ROM Version  :0x00000103
-[   29.612449] Bluetooth: hci0: QCA Patch Version:0x00000001
-[   29.631256] Bluetooth: hci0: QCA controller version 0x41300103
-[   29.631287] Bluetooth: hci0: QCA Downloading qca/cmbtfw13.tlv
-[   29.792281] Bluetooth: hci0: QCA Downloading qca/cmnv13t.bin
-[   29.840003]  MultiMedia1: ASoC: no backend DAIs enabled for MultiMedia1, possibly missing ALSA mixer-based routing or UCM profile
-[   29.871739] Bluetooth: hci0: QCA setup on UART is completed
-[   29.894167] file system registered
-[   41.523204] read descriptors
-[   41.523304] bcdVersion must be 0x0100, stored in Little Endian order. Userspace driver should be fixed, accepting 0x0001 for compatibility.
-[   41.523315] bcdVersion must be 0x0100, stored in Little Endian order. Userspace driver should be fixed, accepting 0x0001 for compatibility.
-[   41.523336] read strings
-[   44.752452] wlan0: regulatory prevented using AP config, downgraded
-[   44.782064] wlan0: authenticate with 50:fe:39:e3:93:13 (local address=f0:6c:5d:02:36:a2)
-[   44.782111] wlan0: send auth to 50:fe:39:e3:93:13 (try 1/3)
-[   44.784979] wlan0: authenticated
-[   44.792325] wlan0: associate with 50:fe:39:e3:93:13 (try 1/3)
-[   44.801503] wlan0: RX AssocResp from 50:fe:39:e3:93:13 (capab=0x1511 status=0 aid=1)
-[   44.869327] wlan0: associated
+[    0.000205] Console: colour dummy device 80x25
+[    0.000215] printk: legacy console [tty0] enabled
+[    0.000949] Calibrating delay loop (skipped), value calculated using timer frequency.. 38.40 BogoMIPS (lpj=76800)
+[    0.000969] pid_max: default: 32768 minimum: 301
+[    0.001237] Mount-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.001262] Mountpoint-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.001523] VFS: Finished mounting rootfs on nullfs
+[    0.003241] rcu: Hierarchical SRCU implementation.
+[    0.003264] rcu: 	Max phase no-delay instances is 1000.
+[    0.003409] Timer migration: 1 hierarchy levels; 8 children per group; 1 crossnode level
+[    0.004226] EFI services will not be available.
+[    0.004560] smp: Bringing up secondary CPUs ...
+[    0.006546] Detected VIPT I-cache on CPU1
+[    0.006685] GICv3: CPU1: found redistributor 1 region 0:0x000000000f320000
+[    0.006757] CPU1: Booted secondary processor 0x0000000001 [0x51af8014]
+[    0.008685] Detected VIPT I-cache on CPU2
+[    0.008811] GICv3: CPU2: found redistributor 2 region 0:0x000000000f340000
+[    0.008871] CPU2: Booted secondary processor 0x0000000002 [0x51af8014]
+[    0.010715] Detected VIPT I-cache on CPU3
+[    0.010839] GICv3: CPU3: found redistributor 3 region 0:0x000000000f360000
+[    0.010897] CPU3: Booted secondary processor 0x0000000003 [0x51af8014]
+[    0.013596] CPU features: detected: Spectre-v4
+[    0.013624] CPU features: detected: Spectre-BHB
+[    0.013635] CPU features: detected: ARM erratum 858921
+[    0.013661] Detected VIPT I-cache on CPU4
+[    0.014023] GICv3: CPU4: found redistributor 100 region 0:0x000000000f380000
+[    0.014075] arch_timer: Enabling local workaround for ARM erratum 858921
+[    0.014108] arch_timer: CPU4: Trapping CNTVCT access
+[    0.014142] CPU4: Booted secondary processor 0x0000000100 [0x411fd090]
+[    0.016237] Detected VIPT I-cache on CPU5
+[    0.016591] GICv3: CPU5: found redistributor 101 region 0:0x000000000f3a0000
+[    0.016643] arch_timer: Enabling local workaround for ARM erratum 858921
+[    0.016672] arch_timer: CPU5: Trapping CNTVCT access
+[    0.016705] CPU5: Booted secondary processor 0x0000000101 [0x411fd090]
+[    0.018781] Detected VIPT I-cache on CPU6
+[    0.019145] GICv3: CPU6: found redistributor 102 region 0:0x000000000f3c0000
+[    0.019197] arch_timer: Enabling local workaround for ARM erratum 858921
+[    0.019228] arch_timer: CPU6: Trapping CNTVCT access
+[    0.019261] CPU6: Booted secondary processor 0x0000000102 [0x411fd090]
+[    0.021319] Detected VIPT I-cache on CPU7
+[    0.021690] GICv3: CPU7: found redistributor 103 region 0:0x000000000f3e0000
+[    0.021742] arch_timer: Enabling local workaround for ARM erratum 858921
+[    0.021770] arch_timer: CPU7: Trapping CNTVCT access
+[    0.021803] CPU7: Booted secondary processor 0x0000000103 [0x411fd090]
+[    0.022043] smp: Brought up 1 node, 8 CPUs
+[    0.022250] SMP: Total of 8 processors activated.
+[    0.022259] CPU: All CPU(s) started at EL1
+[    0.022270] CPU features: detected: 32-bit EL0 Support
+[    0.022281] CPU features: detected: CRC32 instructions
+[    0.022299] CPU features: detected: PMUv3
+[    0.022480] alternatives: applying system-wide alternatives
+[    0.024191] Memory: 2589440K/3118592K available (14400K kernel code, 8578K rwdata, 7388K rodata, 1600K init, 3453K bss, 489344K reserved, 32768K cma-reserved)
+[    0.025061] devtmpfs: initialized
+[    0.033796] posixtimers hash table entries: 4096 (order: 4, 65536 bytes, linear)
+[    0.033937] futex hash table entries: 2048 (131072 bytes on 1 NUMA nodes, total 128 KiB, linear).
+[    0.034421] 2G module region forced by RANDOMIZE_MODULE_REGION_FULL
+[    0.034449] 0 pages in range for non-PLT usage
+[    0.034452] 515360 pages in range for PLT usage
+[    0.035378] DMI: not present or invalid.
+[    0.037452] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.038460] DMA: preallocated 512 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
+[    0.039658] thermal_sys: Registered thermal governor 'step_wise'
+[    0.039666] thermal_sys: Registered thermal governor 'power_allocator'
+[    0.039749] cpuidle: using governor menu
+[    0.039917] NET: Registered PF_QIPCRTR protocol family
+[    0.040083] hw-breakpoint: found 6 breakpoint and 4 watchpoint registers.
+[    0.040318] ASID allocator initialised with 32768 entries
+[    0.040697] Serial: AMBA PL011 UART driver
+[    0.042205] CPUidle PSCI: Initialized CPU PM domain topology using OSI mode
+[    0.042522] pstore: Using crash dump compression: deflate
+[    0.042538] printk: legacy console [ramoops-1] enabled
+[    0.043305] pstore: Registered ramoops as persistent store backend
+[    0.043320] ramoops: using 0x100000@0x9ff00000, ecc: 0
+[    0.064076] iommu: Default domain type: Translated
+[    0.064117] iommu: DMA domain TLB invalidation policy: strict mode
+[    0.065860] SCSI subsystem initialized
+[    0.066288] usbcore: registered new interface driver usbfs
+[    0.066405] usbcore: registered new interface driver hub
+[    0.066517] usbcore: registered new device driver usb
+[    0.067144] mc: Linux media interface: v0.10
+[    0.067249] videodev: Linux video capture interface: v2.00
+[    0.067376] pps_core: LinuxPPS API ver. 1 registered
+[    0.067414] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    0.067482] PTP clock support registered
+[    0.067644] EDAC MC: Ver: 3.0.0
+[    0.068354] qcom_scm: convention: smc arm 64
+[    0.073591] qcom_scm firmware:scm: qseecom: found qseecom with version 0x1402000
+[    0.075156] qcom_qseecom qcom_qseecom: setting up client for qcom.tz.uefisecapp
+[    0.076986] FPGA manager framework
+[    0.077208] Advanced Linux Sound Architecture Driver Initialized.
+[    0.078424] Bluetooth: Core ver 2.22
+[    0.078515] NET: Registered PF_BLUETOOTH protocol family
+[    0.078556] Bluetooth: HCI device and connection manager initialized
+[    0.078600] Bluetooth: HCI socket layer initialized
+[    0.078638] Bluetooth: L2CAP socket layer initialized
+[    0.078684] Bluetooth: SCO socket layer initialized
+[    0.079129] nfc: nfc_init: NFC Core ver 0.1
+[    0.079322] NET: Registered PF_NFC protocol family
+[    0.080007] clocksource: Switched to clocksource arch_sys_counter
+[    0.080588] VFS: Disk quotas dquot_6.6.0
+[    0.080663] VFS: Dquot-cache hash table entries: 512 (4096 bytes)
+[    0.092208] l9: mapping for mode 3 not defined
+[    0.094278] NET: Registered PF_INET protocol family
+[    0.094671] IP idents hash table entries: 65536 (order: 7, 524288 bytes, linear)
+[    0.103760] tcp_listen_portaddr_hash hash table entries: 2048 (order: 3, 32768 bytes, linear)
+[    0.103895] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.103961] TCP established hash table entries: 32768 (order: 6, 262144 bytes, linear)
+[    0.104544] TCP bind hash table entries: 32768 (order: 8, 1048576 bytes, linear)
+[    0.106601] TCP: Hash tables configured (established 32768 bind 32768)
+[    0.106799] UDP hash table entries: 2048 (order: 5, 131072 bytes, linear)
+[    0.107382] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.109906] Unpacking initramfs...
+[    0.118205] Initialise system trusted keyrings
+[    0.118515] workingset: timestamp_bits=42 (anon: 37) max_order=20 bucket_order=0 (anon: 0)
+[    0.119275] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[    0.120032] NET: Registered PF_ALG protocol family
+[    0.120119] Key type asymmetric registered
+[    0.120157] Asymmetric key parser 'x509' registered
+[    0.120278] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 242)
+[    0.120329] io scheduler mq-deadline registered
+[    0.120366] io scheduler kyber registered
+[    0.120471] io scheduler bfq registered
+[    2.587229] Freeing initrd memory: 43148K
+[    2.588792] ledtrig-cpu: registered to indicate activity on CPUs
+[    2.589042] simple-framebuffer 5c000000.framebuffer: framebuffer at 0x5c000000, 0x488280 bytes
+[    2.589108] simple-framebuffer 5c000000.framebuffer: format=a8r8g8b8, mode=720x1650x32, linelength=2880
+[    2.598399] Console: switching to colour frame buffer device 90x103
+[    2.608071] simple-framebuffer 5c000000.framebuffer: fb0: simplefb registered!
+[    2.642602] msm_serial: driver initialized
+[    2.644646] 4a8c000.serial: ttyHS0 MMIO:0x0000000004a8c000 (irq = 17, base_baud = 0) is a MSM
+[    2.645073] serial serial0: tty port ttyHS0 registered
+[    2.652779] arm-smmu c600000.iommu: probing hardware configuration...
+[    2.652961] arm-smmu c600000.iommu: SMMUv2 with:
+[    2.653087] arm-smmu c600000.iommu: 	stage 1 translation
+[    2.653202] arm-smmu c600000.iommu: 	non-coherent table walk
+[    2.653308] arm-smmu c600000.iommu: 	(IDR0.CTTW overridden by FW configuration)
+[    2.653430] arm-smmu c600000.iommu: 	stream matching with 50 register groups
+[    2.653575] arm-smmu c600000.iommu: 	48 context banks (0 stage-2 only)
+[    2.654502] arm-smmu c600000.iommu: 	Supported page sizes: 0x61311000
+[    2.654632] arm-smmu c600000.iommu: 	Stage-1: 36-bit VA -> 36-bit IPA
+[    2.654867] arm-smmu c600000.iommu: 	preserved 0 boot mappings
+[    2.657367] platform 5840000.ipa: Adding to iommu group 0
+[    2.657991] platform 5c11000.camss: Adding to iommu group 1
+[    2.658425] platform 4784000.mmc: Adding to iommu group 2
+[    2.658822] platform 4804000.ufshc: Adding to iommu group 3
+[    2.659329] platform 5e00000.display-subsystem: Adding to iommu group 4
+[    2.659940] platform c800000.wifi: Adding to iommu group 5
+[    2.663299] arm-smmu 59a0000.iommu: probing hardware configuration...
+[    2.663435] arm-smmu 59a0000.iommu: SMMUv2 with:
+[    2.663562] arm-smmu 59a0000.iommu: 	stage 1 translation
+[    2.663675] arm-smmu 59a0000.iommu: 	non-coherent table walk
+[    2.663780] arm-smmu 59a0000.iommu: 	(IDR0.CTTW overridden by FW configuration)
+[    2.663903] arm-smmu 59a0000.iommu: 	stream matching with 4 register groups
+[    2.664088] arm-smmu 59a0000.iommu: 	5 context banks (0 stage-2 only)
+[    2.664249] arm-smmu 59a0000.iommu: 	Supported page sizes: 0x61311000
+[    2.664378] arm-smmu 59a0000.iommu: 	Stage-1: 48-bit VA -> 36-bit IPA
+[    2.664626] arm-smmu 59a0000.iommu: 	preserved 0 boot mappings
+[    2.666206] platform 5900000.gpu: Adding to iommu group 6
+[    2.723067] loop: module loaded
+[    2.726509] spmi_pmic_arb 1c40000.spmi: PMIC arbiter version v5 (0x50010000)
+[    2.741032] VFIO - User Level meta-driver version: 0.3
+[    2.757036] input: gpio-vibrator as /devices/platform/vibrator/input/input0
+[    2.760081] rtc-pm8xxx 1c40000.spmi:pmic@0:rtc@6000: registered as rtc0
+[    2.760272] rtc-pm8xxx 1c40000.spmi:pmic@0:rtc@6000: setting system clock to 1970-10-06T22:21:35 UTC (24099695)
+[    2.760614] i2c_dev: i2c /dev entries driver
+[    2.766995] aw87xxx-mini 2-0058: aw87xxx chipid 0x76
+[    2.788056] aw87xxx-mini 2-0058: profile 'off' applied
+[    2.804239] wl2866d 2-0028: chip id 0x64
+[    2.804940] wl2866d 2-0028: outputs enabled
+[    2.827110] hi556 1-0028: supply dovdd not found, using dummy regulator
+[    2.827458] hi556 1-0028: supply avdd not found, using dummy regulator
+[    2.827661] hi556 1-0028: supply dvdd not found, using dummy regulator
+[    2.866699] input: pm8941_pwrkey as /devices/platform/soc/1c40000.spmi/spmi-0/0-00/1c40000.spmi:pmic@0:pon@800/1c40000.spmi:pmic@0:pon@800:pwrkey/input/input1
+[    2.869406] input: pm8941_resin as /devices/platform/soc/1c40000.spmi/spmi-0/0-00/1c40000.spmi:pmic@0:pon@800/1c40000.spmi:pmic@0:pon@800:resin/input/input2
+[    2.928241] smb1351-charger 3-0055: smb1351 init ok (status4=0x05 float=4460mV)
+[    2.930708] smb1351-charger 3-0055: smb1351 IRQ 114
+[    2.931047] smb1351-charger 3-0055: smb1351 probed @0x55
+[    2.938788] sh366101-fg 2-0055: sh366101 probed @0x55 (soc=86%)
+[    2.945613] Bluetooth: HCI UART driver ver 2.3
+[    2.945724] Bluetooth: HCI UART protocol H4 registered
+[    2.945919] Bluetooth: HCI UART protocol LL registered
+[    2.946081] Bluetooth: HCI UART protocol QCA registered
+[    2.946217] Bluetooth: HCI UART protocol Marvell registered
+[    2.948188] Bluetooth: hci0: setting up wcn399x
+[    2.949493] sdhci_msm 4784000.mmc: Got CD GPIO
+[    2.953382] ufshcd-qcom 4804000.ufshc: Found QC Inline Crypto Engine (ICE) v3.1.0
+[    2.953537] ufshcd-qcom 4804000.ufshc: A supported HWKM is not present. Supporting raw keys only.
+[    2.965810] scsi host0: ufshcd
+[    2.986162] mmc0: SDHCI controller on 4784000.mmc [4784000.mmc] using ADMA 64-bit
+[    3.109800] efivars: Registered efivars operations
+[    3.110056] clocksource: arch_mmio_counter: mask: 0xffffffffffffff max_cycles: 0x46d987e47, max_idle_ns: 440795202767 ns
+[    3.110253] arch-timer-mmio f120000.timer: mmio timer running at 19.20MHz (virt)
+[    3.117414] remoteproc remoteproc0: releasing modem
+[    3.118467] remoteproc remoteproc0: releasing adsp
+[    3.123817] hw perfevents: enabled with armv8_pmuv3 PMU driver, 7 (0,8000003f) counters available
+[    3.134081] NET: Registered PF_INET6 protocol family
+[    3.136960] Segment Routing with IPv6
+[    3.139162] In-situ OAM (IOAM) with IPv6
+[    3.141437] NET: Registered PF_PACKET protocol family
+[    3.143850] Bluetooth: RFCOMM TTY layer initialized
+[    3.146030] Bluetooth: RFCOMM socket layer initialized
+[    3.148188] Bluetooth: RFCOMM ver 1.11
+[    3.150303] Bluetooth: BNEP (Ethernet Emulation) ver 1.3
+[    3.152424] Bluetooth: BNEP filters: protocol multicast
+[    3.154533] Bluetooth: BNEP socket layer initialized
+[    3.156698] Key type dns_resolver registered
+[    3.167192] registered taskstats version 1
+[    3.169351] Loading compiled-in X.509 certificates
+[    3.178766] Demotion targets for Node 0: null
+[    3.181053] mmc0: new UHS-I speed SDR104 SDHC card at address 0001
+[    3.189770] mmcblk0: mmc0:0001 SD16G 14.5 GiB
+[    3.223339] Bluetooth: hci0: Frame reassembly failed (-84)
+[    3.251557] remoteproc remoteproc0: modem is available
+[    3.253775] remoteproc remoteproc1: adsp is available
+[    3.254755] remoteproc remoteproc1: powering up adsp
+[    3.255493] remoteproc remoteproc1: Booting fw image qcom/sm6225/adsp.mdt, size 9420
+[    3.258614] msm_dpu 5e01000.display-controller: bound 5e94000.dsi (ops dsi_ops)
+[    3.261061] msm_dpu 5e01000.display-controller: bound 5900000.gpu (ops a3xx_ops)
+[    3.262057] Console: switching to colour dummy device 80x25
+[    3.263044] [drm:dpu_kms_hw_init:1168] dpu hardware revision:0x600a0000
+[    3.264394] [drm] Initialized msm 1.13.0 for 5e01000.display-controller on minor 0
+[    3.264509] msm_dpu 5e01000.display-controller: [drm:adreno_request_fw] loaded qcom/a630_sqe.fw from new location
+[    3.463164] Bluetooth: hci0: QCA Product ID   :0x0000000f
+[    3.463172] Bluetooth: hci0: QCA SOC Version  :0x40074130
+[    3.463174] Bluetooth: hci0: QCA ROM Version  :0x00000103
+[    3.463176] Bluetooth: hci0: QCA Patch Version:0x00000001
+[    3.475076] remoteproc remoteproc1: remote processor adsp is now up
+[    3.478189] Bluetooth: hci0: QCA controller version 0x41300103
+[    3.478192] Bluetooth: hci0: QCA Downloading qca/cmbtfw13.tlv
+[    3.485045] qcom,fastrpc ab00000.remoteproc:glink-edge.fastrpcglink-apps-dsp.-1.-1: no reserved DMA memory for FASTRPC
+[    3.486602] platform ab00000.remoteproc:glink-edge:fastrpc:compute-cb@3: Adding to iommu group 7
+[    3.489944] platform ab00000.remoteproc:glink-edge:fastrpc:compute-cb@4: Adding to iommu group 8
+[    3.492961] platform ab00000.remoteproc:glink-edge:fastrpc:compute-cb@5: Adding to iommu group 9
+[    3.495512] platform ab00000.remoteproc:glink-edge:fastrpc:compute-cb@6: Adding to iommu group 10
+[    3.498126] platform ab00000.remoteproc:glink-edge:fastrpc:compute-cb@7: Adding to iommu group 11
+[    3.503732] qcom,apr ab00000.remoteproc:glink-edge.apr_audio_svc.-1.-1: Adding APR/GPR dev: aprsvc:service:4:3
+[    3.503787] qcom,apr ab00000.remoteproc:glink-edge.apr_audio_svc.-1.-1: Adding APR/GPR dev: aprsvc:service:4:4
+[    3.505712] qcom,apr ab00000.remoteproc:glink-edge.apr_audio_svc.-1.-1: Adding APR/GPR dev: aprsvc:service:4:7
+[    3.505864] platform ab00000.remoteproc:glink-edge:apr:service@7:dais: Adding to iommu group 12
+[    3.506208] qcom,apr ab00000.remoteproc:glink-edge.apr_audio_svc.-1.-1: Adding APR/GPR dev: aprsvc:service:4:8
+[    3.606163] Console: switching to colour frame buffer device 90x103
+[    3.640051] Bluetooth: hci0: QCA Downloading qca/cmnv13t.bin
+[    3.689833] msm_dpu 5e01000.display-controller: [drm] fb0: msmdrmfb frame buffer device
+[    3.713950] rx_macro a600000.codec: Driver needs fixing: Unsorted reg_defaults, sorting the copy
+[    3.718947] Bluetooth: hci0: QCA setup on UART is completed
+[    3.731355] wcd937x_codec audio-codec-0: bound sdw:2:0:0217:010a:00:4 (ops wcd_sdw_component_ops)
+[    3.731782] wcd937x_codec audio-codec-0: bound sdw:3:0:0217:010a:00:3 (ops wcd_sdw_component_ops)
+[    3.834856] qcom-q6afe aprsvc:service:4:4: cmd = 0x100f6 returned error = 0x1
+[    3.834917] qcom-q6afe aprsvc:service:4:4: Unknown cmd 0x100f6
+[    3.847124] input: Xiaomi-Redmi10C Headset Jack as /devices/platform/sound/sound/card0/input3
+[    3.848134] input: gpio-keys as /devices/platform/gpio-keys/input/input4
+[    3.848940] input: fts_ts as /devices/platform/spi/spi_master/spi0/spi0.0/input/input5
+[    3.889055] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    3.890667] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    3.891436] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[    3.891525] clk: Not disabling unused clocks
+[    3.891551] PM: genpd: Not disabling unused power domains
+[    3.906246] ALSA device list:
+[    3.906288]   #0: Xiaomi-Redmi10C
+[    3.907975] Freeing unused kernel memory: 1600K
+[    3.908787] Run /init as init process
+[    3.908835]   with arguments:
+[    3.908843]     /init
+[    3.908848]   with environment:
+[    3.908853]     HOME=/
+[    3.908857]     TERM=linux
+[    6.526900] pivot-dbg: scanning block devices...
+[    6.600304] pivot-dbg: sda1 partname=ssd
+[    6.609016] pivot-dbg: sda10 partname=vbmeta_system_a
+[    6.617595] pivot-dbg: sda11 partname=vbmeta_system_b
+[    6.626669] pivot-dbg: sda12 partname=metadata
+[    6.634887] pivot-dbg: sda13 partname=rescue
+[    6.643494] pivot-dbg: sda14 partname=gsort
+[    6.652161] pivot-dbg: sda15 partname=ffu
+[    6.660582] pivot-dbg: sda16 partname=userdata
+[    6.669063] pivot-dbg: sda2 partname=persist
+[    6.678944] pivot-dbg: sda3 partname=misc
+[    6.687239] pivot-dbg: sda4 partname=countrycode
+[    6.695425] pivot-dbg: sda5 partname=keystore
+[    6.703320] pivot-dbg: sda6 partname=frp
+[    6.711347] pivot-dbg: sda7 partname=minidump
+[    6.720223] pivot-dbg: sda8 partname=cust
+[    6.728365] pivot-dbg: sda9 partname=super
+[    6.747473] pivot-dbg: sdb1 partname=xbl_a
+[    6.760579] pivot-dbg: sdb2 partname=xbl_config_a
+[    6.778808] pivot-dbg: sdc1 partname=xbl_b
+[    6.791488] pivot-dbg: sdc2 partname=xbl_config_b
+[    6.809922] pivot-dbg: sdd1 partname=ALIGN_TO_128K_1
+[    6.823079] pivot-dbg: sdd2 partname=cdt
+[    6.836398] pivot-dbg: sdd3 partname=ddr
+[    6.842556] [FTS_TS/E]fts_read:data read(addr:90) crc abnormal,status:c3,ret:-5
+[    6.848755] [FTS_TS/E]fts_check_bootid:read boot id(0x00 0x00) fail
+[    6.863660] pivot-dbg: sde1 partname=rpm_a
+[    6.878809] pivot-dbg: sde10 partname=keymaster_a
+[    6.892728] pivot-dbg: sde11 partname=boot_a
+[    6.906677] pivot-dbg: sde12 partname=cmnlib_a
+[    6.922492] pivot-dbg: sde13 partname=cmnlib64_a
+[    6.936874] pivot-dbg: sde14 partname=devcfg_a
+[    6.950621] pivot-dbg: sde15 partname=qupfw_a
+[    6.963817] pivot-dbg: sde16 partname=vbmeta_a
+[    6.977900] pivot-dbg: sde17 partname=dtbo_a
+[    6.991811] pivot-dbg: sde18 partname=imagefv_a
+[    7.007061] pivot-dbg: sde19 partname=uefisecapp_a
+[    7.022086] pivot-dbg: sde2 partname=tz_a
+[    7.036963] pivot-dbg: sde20 partname=vendor_boot_a
+[    7.051283] pivot-dbg: sde21 partname=featenabler_a
+[    7.066426] pivot-dbg: sde22 partname=multiimgoem_a
+[    7.082144] pivot-dbg: sde23 partname=rpm_b
+[    7.095349] pivot-dbg: sde24 partname=tz_b
+[    7.111211] pivot-dbg: sde25 partname=hyp_b
+[    7.128514] pivot-dbg: sde26 partname=modem_b
+[    7.145346] pivot-dbg: sde27 partname=bluetooth_b
+[    7.160723] pivot-dbg: sde28 partname=mdtpsecapp_b
+[    7.177478] pivot-dbg: sde29 partname=mdtp_b
+[    7.191208] pivot-dbg: sde3 partname=hyp_a
+[    7.209515] pivot-dbg: sde30 partname=abl_b
+[    7.222686] pivot-dbg: sde31 partname=dsp_b
+[    7.236643] pivot-dbg: sde32 partname=keymaster_b
+[    7.250859] pivot-dbg: sde33 partname=boot_b
+[    7.267581] pivot-dbg: sde34 partname=cmnlib_b
+[    7.281148] pivot-dbg: sde35 partname=cmnlib64_b
+[    7.294621] pivot-dbg: sde36 partname=devcfg_b
+[    7.309552] pivot-dbg: sde37 partname=qupfw_b
+[    7.323738] pivot-dbg: sde38 partname=vbmeta_b
+[    7.338710] pivot-dbg: sde39 partname=dtbo_b
+[    7.352164] pivot-dbg: sde4 partname=modem_a
+[    7.367303] pivot-dbg: sde40 partname=featenabler_b
+[    7.379329] pivot-dbg: sde41 partname=imagefv_b
+[    7.392694] pivot-dbg: sde42 partname=uefisecapp_b
+[    7.406159] pivot-dbg: sde43 partname=vendor_boot_b
+[    7.420327] pivot-dbg: sde44 partname=multiimgoem_b
+[    7.435798] pivot-dbg: sde45 partname=devinfo
+[    7.449015] pivot-dbg: sde46 partname=dip
+[    7.462731] pivot-dbg: sde47 partname=apdp
+[    7.475567] pivot-dbg: sde48 partname=spunvm
+[    7.490769] pivot-dbg: sde49 partname=splash
+[    7.503905] pivot-dbg: sde5 partname=bluetooth_a
+[    7.519835] pivot-dbg: sde50 partname=limits
+[    7.536199] pivot-dbg: sde51 partname=toolsfv
+[    7.550914] pivot-dbg: sde52 partname=logfs
+[    7.569300] pivot-dbg: sde53 partname=cateloader
+[    7.585153] pivot-dbg: sde54 partname=rawdump
+[    7.598078] pivot-dbg: sde55 partname=logdump
+[    7.610810] pivot-dbg: sde56 partname=storsec
+[    7.627023] pivot-dbg: sde57 partname=multiimgqti
+[    7.639527] pivot-dbg: sde58 partname=uefivarstore
+[    7.651804] pivot-dbg: sde59 partname=secdata
+[    7.665723] pivot-dbg: sde6 partname=mdtpsecapp_a
+[    7.682037] pivot-dbg: sde60 partname=catefv
+[    7.694902] pivot-dbg: sde61 partname=catecontentfv
+[    7.707443] pivot-dbg: sde7 partname=mdtp_a
+[    7.720350] pivot-dbg: sde8 partname=abl_a
+[    7.735210] pivot-dbg: sde9 partname=dsp_a
+[    7.754930] pivot-dbg: sdf1 partname=ALIGN_TO_128K_2
+[    7.768050] pivot-dbg: sdf2 partname=modemst1
+[    7.780488] pivot-dbg: sdf3 partname=modemst2
+[    7.792186] pivot-dbg: sdf4 partname=fsg
+[    7.805958] pivot-dbg: sdf5 partname=fsc
+[    8.075746] cust=/dev/sda8
+[    9.339535] EXT4-fs (sda8): mounted filesystem ecaf9fe9-1c49-4dc0-92c8-6f5e4f594197 r/w with ordered data mode. Quota mode: none.
+[    9.688104] systemd[1]: System time advanced to built-in epoch: Wed 2026-09-16 14:55:31 UTC
+[    9.763448] systemd[1]: systemd 259.9-0ubuntu0.1 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +IPE +SMACK +SECCOMP +GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +KMOD +LIBCRYPTSETUP +LIBCRYPTSETUP_PLUGINS +LIBFDISK +PCRE2 +PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD +BPF_FRAMEWORK +BTF -XKBCOMMON -UTMP +SYSVINIT +LIBARCHIVE)
+[    9.774844] systemd[1]: Detected architecture arm64.
+[    9.792736] systemd[1]: Hostname set to <rain-ubuntu>.
+[    9.871438] systemd[1]: bpf-restrict-fs: BPF LSM hook not enabled in the kernel, BPF LSM not supported.
+[   10.971403] systemd[1]: /usr/lib/systemd/system/system-xfs_scrub.slice:15: Support for option CPUAccounting= has been removed and it is ignored
+[   11.102130] systemd[1]: /etc/systemd/system/networkd-dispatcher.service.d/10-retry.conf:4: Unknown key 'StartLimitIntervalSec' in section [Service], ignoring.
+[   11.140864] systemd[1]: /etc/systemd/system/NetworkManager-dispatcher.service:11: Unknown key 'StopWhenUnneeded' in section [Service], ignoring.
+[   11.155528] systemd[1]: Queued start job for default target graphical.target.
+[   11.184312] systemd[1]: Created slice system-modprobe.slice - Slice /system/modprobe.
+[   11.193849] systemd[1]: Created slice system-xfs_scrub.slice - xfs_scrub background service slice.
+[   11.205526] systemd[1]: Created slice user.slice - User and Session Slice.
+[   11.213308] systemd[1]: Started systemd-ask-password-wall.path - Forward Password Requests to Wall Directory Watch.
+[   11.223466] systemd[1]: proc-sys-fs-binfmt_misc.automount - Arbitrary Executable File Formats File System Automount Point skipped, unmet condition check ConditionPathExists=/proc/sys/fs/binfmt_misc
+[   11.234352] systemd[1]: Reached target imports.target - Image Downloads.
+[   11.241332] systemd[1]: Reached target integritysetup.target - Local Integrity Protected Volumes.
+[   11.252646] systemd[1]: Reached target remote-fs.target - Remote File Systems.
+[   11.260596] systemd[1]: Reached target slices.target - Slice Units.
+[   11.268649] systemd[1]: Reached target swap.target - Swaps.
+[   11.276705] systemd[1]: Reached target veritysetup.target - Local Verity Protected Volumes.
+[   11.289830] systemd[1]: Listening on syslog.socket - Syslog Socket.
+[   11.302763] systemd[1]: Listening on systemd-ask-password.socket - Query the User Interactively for a Password.
+[   11.319167] systemd[1]: Listening on systemd-creds.socket - Credential Encryption/Decryption.
+[   11.336347] systemd[1]: Listening on systemd-factory-reset.socket - Factory Reset Management.
+[   11.351608] systemd[1]: Listening on systemd-journald-dev-log.socket - Journal Socket (/dev/log).
+[   11.367153] systemd[1]: Listening on systemd-journald.socket - Journal Sockets.
+[   11.381001] systemd[1]: Listening on systemd-mute-console.socket - Console Output Muting Service Socket.
+[   11.395625] systemd[1]: systemd-pcrextend.socket - TPM PCR Measurements skipped, unmet condition check ConditionSecurity=measured-uki
+[   11.405244] systemd[1]: systemd-pcrlock.socket - Make TPM PCR Policy skipped, unmet condition check ConditionSecurity=measured-uki
+[   11.416815] systemd[1]: Listening on systemd-resolved-monitor.socket - Resolve Monitor Varlink Socket.
+[   11.433054] systemd[1]: Listening on systemd-resolved-varlink.socket - Resolve Service Varlink Socket.
+[   11.450093] systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
+[   11.467275] systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
+[   11.479098] systemd[1]: Listening on systemd-udevd-varlink.socket - udev Varlink Socket.
+[   11.498358] systemd[1]: dev-hugepages.mount - Huge Pages File System skipped, unmet condition check ConditionPathExists=/sys/kernel/mm/hugepages
+[   11.520788] systemd[1]: Mounting dev-mqueue.mount - POSIX Message Queue File System...
+[   11.544233] systemd[1]: Mounting sys-kernel-debug.mount - Kernel Debug File System...
+[   11.561147] systemd[1]: sys-kernel-tracing.mount - Kernel Trace File System skipped, unmet condition check ConditionPathExists=/sys/kernel/tracing
+[   11.578202] systemd[1]: systemd-journald.service: unit configures an IP firewall, but the local system does not support BPF/cgroup firewalling.
+[   11.592990] systemd[1]: systemd-journald.service: (This warning is only shown for the first unit using IP firewalling.)
+[   11.626724] systemd[1]: Starting systemd-journald.service - Journal Service...
+[   11.655746] systemd[1]: Starting fake-hwclock-load.service - Restore the current clock...
+[   11.694833] systemd[1]: Starting keyboard-setup.service - Set the console keyboard layout...
+[   11.743437] systemd[1]: Starting kmod-static-nodes.service - Create List of Static Device Nodes...
+[   11.770344] systemd[1]: modprobe@configfs.service - Load Kernel Module configfs skipped, unmet condition check ConditionKernelModuleLoaded=!configfs
+[   11.788656] systemd[1]: modprobe@drm.service - Load Kernel Module drm skipped, unmet condition check ConditionKernelModuleLoaded=!drm
+[   11.806649] systemd[1]: modprobe@efi_pstore.service - Load Kernel Module efi_pstore skipped, unmet condition check ConditionKernelModuleLoaded=!efi_pstore
+[   11.837524] systemd[1]: Starting modprobe@fuse.service - Load Kernel Module fuse...
+[   11.860407] systemd[1]: systemd-hibernate-clear.service - Clear Stale Hibernate Storage Info skipped, unmet condition check ConditionPathExists=/sys/firmware/efi/efivars/HibernateLocation-8cf2644b-4b0b-428f-9387-6d876050dc67
+[   11.918091] systemd[1]: Starting systemd-modules-load.service - Load Kernel Modules...
+[   11.929676] systemd-journald[769]: Collecting audit messages is disabled.
+[   11.946735] systemd[1]: systemd-pcrmachine.service - TPM PCR Machine ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
+[   11.965677] systemd[1]: systemd-tpm2-setup-early.service - Early TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
+[   11.982514] systemd[1]: systemd-pcrnvdone.service - TPM PCR NvPCR Initialization Separator skipped, unmet condition check ConditionPathExists=/etc/initrd-release
+[   11.997939] systemd[1]: systemd-pcrproduct.service - TPM NvPCR Product ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
+[   12.028271] systemd[1]: Starting systemd-udev-load-credentials.service - Load udev Rules from Credentials...
+[   12.071822] systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
+[   12.106598] fuse: init (API version 7.46)
+[   12.151249] systemd[1]: Mounted dev-mqueue.mount - POSIX Message Queue File System.
+[   12.169258] systemd[1]: Mounted sys-kernel-debug.mount - Kernel Debug File System.
+[   12.189029] systemd[1]: fake-hwclock-load.service: Deactivated successfully.
+[   12.199657] systemd[1]: Finished fake-hwclock-load.service - Restore the current clock.
+[   12.235897] systemd[1]: Finished kmod-static-nodes.service - Create List of Static Device Nodes.
+[   12.261664] systemd[1]: modprobe@fuse.service: Deactivated successfully.
+[   12.270738] systemd[1]: Finished modprobe@fuse.service - Load Kernel Module fuse.
+[   12.289333] systemd[1]: Finished systemd-modules-load.service - Load Kernel Modules.
+[   12.307842] systemd[1]: Finished systemd-udev-load-credentials.service - Load udev Rules from Credentials.
+[   12.361141] systemd[1]: Mounting sys-fs-fuse-connections.mount - FUSE Control File System...
+[   12.383450] systemd[1]: systemd-fsck-root.service - File System Check on Root Device skipped, unmet condition check ConditionPathIsReadWrite=!/
+[   12.410237] systemd[1]: Starting systemd-remount-fs.service - Remount Root and Kernel File Systems...
+[   12.442039] systemd[1]: Starting systemd-sysctl.service - Apply Kernel Variables...
+[   12.465780] systemd[1]: Starting systemd-tmpfiles-setup-dev-early.service - Create Static Device Nodes in /dev gracefully...
+[   12.544557] systemd[1]: Mounted sys-fs-fuse-connections.mount - FUSE Control File System.
+[   12.593333] systemd[1]: Finished systemd-sysctl.service - Apply Kernel Variables.
+[   12.647471] systemd[1]: Finished keyboard-setup.service - Set the console keyboard layout.
+[   12.650353] EXT4-fs (sda8): re-mounted ecaf9fe9-1c49-4dc0-92c8-6f5e4f594197.
+[   12.668065] systemd[1]: Finished systemd-remount-fs.service - Remount Root and Kernel File Systems.
+[   12.678707] systemd[1]: systemd-hwdb-update.service - Rebuild Hardware Database skipped, unmet condition check ConditionNeedsUpdate=/etc
+[   12.679280] systemd[1]: systemd-pstore.service - Platform Persistent Storage Archival skipped, unmet condition check ConditionDirectoryNotEmpty=/sys/fs/pstore
+[   12.692782] systemd[1]: Starting systemd-random-seed.service - Load/Save OS Random Seed...
+[   12.700822] systemd[1]: systemd-tpm2-setup.service - TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
+[   12.702949] systemd[1]: Started systemd-journald.service - Journal Service.
+[   12.943474] systemd-journald[769]: Received client request to flush runtime journal.
+[   12.961252] systemd-journald[769]: /var/log/journal/3f7e1662586247c8907d4b8bc93c2ca7/system.journal: Realtime clock jumped backwards relative to last journal entry, rotating.
+[   12.961324] systemd-journald[769]: Rotating system journal.
+[   16.223123] remoteproc remoteproc0: powering up modem
+[   16.225031] remoteproc remoteproc0: Booting fw image qcom/sm6225/modem.mdt, size 9100
+[   17.626234] remoteproc remoteproc0: remote processor modem is now up
+[   18.975335] ath10k_snoc c800000.wifi: qmi chip_id 0x4130 chip_family 0x4007 board_id 0xff soc_id 0x40690000
+[   18.975397] ath10k_snoc c800000.wifi: qmi fw_version 0x324a83fe fw_build_timestamp 2022-02-21 20:19 fw_build_id QC_IMAGE_VERSION_STRING=WLAN.HL.3.2.4-01022-QCAHLSWMTPLZ-1
+[   21.936953] ath10k_snoc c800000.wifi: wcn3990 hw1.0 target 0x00000008 chip_id 0x00000000 sub 0000:0000
+[   21.936986] ath10k_snoc c800000.wifi: kconfig debug 0 debugfs 0 tracing 0 dfs 0 testmode 0
+[   21.936996] ath10k_snoc c800000.wifi: firmware ver  api 5 features wowlan,mgmt-tx-by-reference,non-bmi crc32 b3d4b790
+[   21.973580] ath10k_snoc c800000.wifi: htt-ver 3.96 wmi-op 4 htt-op 3 cal file max-sta 32 raw 0 hwcrypto 1
+[   22.202465] ath: EEPROM regdomain: 0x809c
+[   22.202487] ath: EEPROM indicates we should expect a country code
+[   22.202492] ath: doing EEPROM country->regdmn map search
+[   22.202495] ath: country maps to regdmn code: 0x52
+[   22.202500] ath: Country alpha2 being used: CN
+[   22.202504] ath: Regpair used: 0x52
+[   22.922343] at24 0-0051: supply vcc not found, using dummy regulator
+[   23.059780] at24 0-0051: 16384 byte 24c128 EEPROM, read-only
+[   23.078838] at24 1-0051: supply vcc not found, using dummy regulator
+[   23.175388] at24 1-0051: 8192 byte 24c64 EEPROM, read-only
+[   23.175546] at24 1-0059: supply vcc not found, using dummy regulator
+[   23.176613] at24 1-0059: 256 byte 24c02 EEPROM, read-only
+[   23.239556] ipa 5840000.ipa: IPA driver initialized
+[   23.241847] ipa 5840000.ipa: IPA driver setup completed successfully
+[   23.246413] ipa 5840000.ipa: unexpected init_completed response
+[   27.548451] systemd-journald[769]: Time jumped backwards, rotating.
+[   28.370464] Bluetooth: MGMT ver 1.23
+[   28.553695] Bluetooth: hci0: setting up wcn399x
+[   28.816524] Bluetooth: hci0: Frame reassembly failed (-84)
+[   28.922241]  MultiMedia1: ASoC: no backend DAIs enabled for MultiMedia1, possibly missing ALSA mixer-based routing or UCM profile
+[   29.072959] Bluetooth: hci0: QCA Product ID   :0x0000000f
+[   29.073012] Bluetooth: hci0: QCA SOC Version  :0x40074130
+[   29.073017] Bluetooth: hci0: QCA ROM Version  :0x00000103
+[   29.073022] Bluetooth: hci0: QCA Patch Version:0x00000001
+[   29.096452] Bluetooth: hci0: QCA controller version 0x41300103
+[   29.096479] Bluetooth: hci0: QCA Downloading qca/cmbtfw13.tlv
+[   29.252109] Bluetooth: hci0: QCA Downloading qca/cmnv13t.bin
+[   29.252893] file system registered
+[   29.285027] EXT4-fs (sda2): mounted filesystem e97138a0-dd24-44e1-b865-933793068460 ro with ordered data mode. Quota mode: none.
+[   29.336178] Bluetooth: hci0: QCA setup on UART is completed
+[   40.045041] read descriptors
+[   40.045131] bcdVersion must be 0x0100, stored in Little Endian order. Userspace driver should be fixed, accepting 0x0001 for compatibility.
+[   40.045143] bcdVersion must be 0x0100, stored in Little Endian order. Userspace driver should be fixed, accepting 0x0001 for compatibility.
+[   40.045159] read strings
+[   43.056149] wlan0: regulatory prevented using AP config, downgraded
+[   43.086071] wlan0: authenticate with 50:fe:39:e3:93:13 (local address=f0:6c:5d:02:36:a2)
+[   43.086109] wlan0: send auth to 50:fe:39:e3:93:13 (try 1/3)
+[   43.089109] wlan0: authenticated
+[   43.096086] wlan0: associate with 50:fe:39:e3:93:13 (try 1/3)
+[   43.105167] wlan0: RX AssocResp from 50:fe:39:e3:93:13 (capab=0x1511 status=0 aid=1)
+[   43.174157] wlan0: associated
+[  111.489692] aw87xxx-mini 2-0058: profile 'music' applied
+[  113.641755] aw87xxx-mini 2-0058: profile 'off' applied
