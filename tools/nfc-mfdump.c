@@ -406,6 +406,56 @@ static int dump_with_key(int wait_sec, const uint8_t key[6])
 	return sectors_ok;
 }
 
+/* write one 16-byte block with key A (block 0-63, MIFARE Classic 1K). */
+static int write_block(int wait_sec, int blk, const uint8_t data[16],
+		       const uint8_t key[6])
+{
+	int s, tidx, r;
+	uint8_t tx[32], rx[512];
+
+	if (blk < 0 || blk > 63) { fprintf(stderr, "block out of range\n"); return -1; }
+	if (open_target(wait_sec, &s, &tidx)) return -1;
+
+	int sec = blk / 4;
+	tx[0] = 0x40; tx[1] = sec; tx[2] = 0x10;
+	memcpy(tx + 3, key, 6);
+	r = nfc_xact(s, tx, 9, rx, sizeof(rx));
+	printf("auth r=%d rx=", r); hexline(rx, r > 0 ? (r > 24 ? 24 : r) : 0); printf("\n");
+	if (r < 2 || rx[0] != 0x00 || rx[1] != 0x40) {
+		printf("auth sector %d FAIL (r=%d)\n", sec, r);
+		close(s);
+		return -1;
+	}
+	tx[0] = 0x10; tx[1] = 0xA0; tx[2] = blk;
+	memcpy(tx + 3, data, 16);
+	r = nfc_xact(s, tx, 19, rx, sizeof(rx));
+	if (r < 2 || rx[0] != 0x00 || rx[1] != 0x10) {
+		printf("write blk %d FAIL (r=%d) rx=", blk, r);
+		hexline(rx, r > 0 ? (r > 24 ? 24 : r) : 0);
+		printf("\n");
+		close(s);
+		return -1;
+	}
+	printf("write blk %d OK: ", blk);
+	hexline(data, 16);
+	printf("\n");
+
+	tx[0] = 0x10; tx[1] = 0x30; tx[2] = blk;
+	r = nfc_xact(s, tx, 3, rx, sizeof(rx));
+	if (r >= 18 && rx[0] == 0x00 && rx[1] == 0x10) {
+		printf("readback blk %d: ", blk);
+		hexline(rx + 2, 16);
+		printf("\n");
+		if (memcmp(rx + 2, data, 16)) {
+			printf("READBACK MISMATCH\n");
+			close(s);
+			return -1;
+		}
+	}
+	close(s);
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	setvbuf(stdout, NULL, _IONBF, 0);
@@ -444,9 +494,26 @@ int main(int argc, char **argv)
 	/* argv: [dump [key12hex] | wait_seconds] */
 	int wait_sec = 30;
 	int dump_mode = 0;
+	int write_mode = 0;
+	int wblock = 0;
+	uint8_t wdata[16];
 	uint8_t key[6] = { 0 };
 	int have_key = 0;
-	if (argc > 1 && !strcmp(argv[1], "dump")) {
+	if (argc > 3 && !strcmp(argv[1], "write")) {
+		write_mode = 1;
+		wblock = atoi(argv[2]);
+		if (hex2bin(argv[3], wdata, 16) != 16) {
+			fprintf(stderr, "write needs 32 hex chars\n");
+			return 2;
+		}
+		if (argc > 4) {
+			if (strlen(argv[4]) != 12 || hex2bin(argv[4], key, 6) != 6) {
+				fprintf(stderr, "key must be 12 hex chars\n");
+				return 1;
+			}
+			have_key = 1;
+		}
+	} else if (argc > 1 && !strcmp(argv[1], "dump")) {
 		dump_mode = 1;
 		wait_sec = argc > 2 ? atoi(argv[2]) : 30;
 		if (argc > 3) {
@@ -458,6 +525,12 @@ int main(int argc, char **argv)
 		}
 	} else if (argc > 1) {
 		wait_sec = atoi(argv[1]);
+	}
+
+	if (write_mode) {
+		uint8_t k[6] = { 0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5 };
+		if (have_key) memcpy(k, key, 6);
+		return write_block(wait_sec, wblock, wdata, k) ? 1 : 0;
 	}
 
 	if (!dump_mode) {

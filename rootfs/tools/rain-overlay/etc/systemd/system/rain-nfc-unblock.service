@@ -1,0 +1,10 @@
+[Unit]
+Description=Unblock the NFC radio (no neard installed)
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/rfkill unblock nfc
+
+[Install]
+WantedBy=multi-user.target

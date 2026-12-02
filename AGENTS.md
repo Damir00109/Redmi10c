@@ -142,6 +142,18 @@
   pulseaudio.socket` (в `build-rootfs.sh`), остаётся только system PA
   (`pulse`, `auth-anonymous=1`, `PULSE_SERVER=/var/run/pulse/native`).
   Проверено: звук играет, `module-bluez5` загружен один раз.
+- **NFC без neard (2026-12-02):** после загрузки `nfc0` **soft-blocked**
+  (`rfkill list`), поэтому raw-клиент не мог поднять устройство
+  (`DEV_UP -132`, `START_POLL -19`). Добавлен `rain-nfc-unblock.service`
+  (`rfkill unblock nfc`, enabled) — чтение работает сразу. Проверено:
+  `nfc-mfdump dump` читает MIFARE Classic 1K (UID 1dba061b010003, 16 секторов,
+  сектора 0–1 с данными, остальные нули).
+- **NFC запись — не идёт (2026-12-02):** MIFARE `A0` через raw AF_NFC получает
+  ответ 146 байт `00 40 ...` (NAK/отчёт), блок не меняется; auth читается
+  нормально. Похоже, запись у SN100U идёт через вендорский HAL-путь
+  (`NxpMfcReader::Write`/`AuthForWrite`, NCI ext cmd), а не через тот же
+  raw-wrapper, что чтение. Нужен отдельный разбор; карта после попытки не
+  изменилась.
 - **USB-C порт — sink-only (2026-12-02):** `connector` в DT переведён с `dual`
   на `power-role=sink` / `data-role=device` (DWC3 `dr_mode=peripheral`, VBUS
   boost/OTG в железе нет). `typec port0` теперь отдаёт `device/sink/sink`,
