@@ -11,6 +11,13 @@ log() { echo "$(date -Is) $*" >> "$LOG"; }
 
 [ "$(systemctl is-active ModemManager)" = "active" ] || { log "ModemManager inactive; skip"; exit 0; }
 
+# Without a card the modem legitimately stays failed and ModemManager may not
+# export a modem object at all; restarting it every 30 s would just loop.
+if ! timeout 5 qmicli -d qrtr://0 --uim-get-slot-status 2>/dev/null \
+	| grep -q "Card status: present"; then
+	exit 0
+fi
+
 # Never block the timer job for long: systemd keeps the boot transaction open
 # until timer-triggered jobs finish, and a 60 s wait here used to stretch
 # "Startup finished" even with no SIM.  The timer retries every 30 s anyway.

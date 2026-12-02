@@ -9,15 +9,34 @@ QRTR_NODE=${QRTR_NODE:-0}
 QRTR=qrtr://$QRTR_NODE
 log() { echo "[uim-hotplug] $*" >&2; }
 
+LAST=/run/uim-hotplug.last
 while :; do
     # Streams until the modem restarts (or qmicli dies) — then we reconnect.
     qmicli -d "$QRTR" --uim-monitor-slot-status 2>/dev/null | while read -r line; do
         case "$line" in
             *"Received slot status indication"*)
-                log "slot status changed"
+                # The modem can emit the same indication every few seconds when
+                # the tray is empty.  Only act when the actual state changes,
+                # otherwise we would restart ModemManager in a loop.
+                sig=$(qmicli -d "$QRTR" --uim-get-slot-status 2>/dev/null \
+                    | grep -E "Physical slot|Card status" \
+                    | sed 's/[[:space:]]\{1,\}/ /g' | tr '\n' ';')
+                [ -n "$sig" ] || sig=unknown
+                if [ "$sig" = "$(cat "$LAST" 2>/dev/null)" ]; then
+                    continue
+                fi
+                echo "$sig" > "$LAST"
+                log "slot state: $sig"
                 sleep 3
                 /usr/local/sbin/uim-provision.sh
-                systemctl --no-block try-restart ModemManager.service
+                case "$sig" in
+                    *"Card status: present"*)
+                        systemctl --no-block try-restart ModemManager.service
+                        ;;
+                    *)
+                        log "no card present; keeping ModemManager"
+                        ;;
+                esac
                 ;;
         esac
     done
