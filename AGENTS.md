@@ -105,6 +105,17 @@
   только для 25; живая регистрация не-Tele2 SIM не проверялась.**
 - **Захват QMI на Android** (для таких расследований): `setprop persist.vendor.radio.adb_log_on 1` → **ребут** (проп читается при старте радио) → `adb logcat -b radio RILQ:V RILJ:V '*:S'` (qcril-трейс). Проверено: при hot-swap SIM Android шлёт только UIM-активацию подписки (`qcril_qmi_prov_activate_deactivate_app: Activate sub: slot N`, для слота 2 — `session_type 2`), никаких DMS/slot-mapping команд нет. Готовый лог: `/mnt/128/qmi_capture_simslot.log`.
 - **BT-аудио (A2DP) — работает, 2026-10-11**: причина, по которой sink не появлялся — `--disallow-module-loading` в `pulseaudio.service`: `module-bluez5-discover` грузит `module-bluez5-device` **динамически** при подключении ушей, а флаг это блокирует (`Failed to load module for device /org/bluez/hci0/dev_...`). Плюс конфликт двух инстансов PA (системный из overlay и юзерский `user@1000`, который поднимал `rain-bt-start.sh`) — дрались за BlueZ-профили. Исправлено: флаг убран, `pulseaudio.service` enabled, `rain-bt-start.sh` поднимает системный PA. Проверено: `bluez_sink.*.a2dp_sink` RUNNING, кодек SBC, музыка играет (`paplay --device=bluez_sink.<mac>.a2dp_sink file.mp3`, `PULSE_SERVER=unix:/var/run/pulse/native`). 
+- **PulseAudio + UCM (2026-12-02):** PA не поднимала карту (`Failed to find a
+  working profile`) — `module-alsa-card` пробует открыть PCM до `_enadev`, а на
+  этой карте `hw:0,0` открывается только после Speaker-route. Лечение: команды
+  `SectionDevice."Speaker".EnableSequence` продублированы в
+  `SectionVerb.EnableSequence` файла `HiFi.conf` (verb set делает PCM
+  открываемым). Проверено: появился `alsa_card.platform-sound` и sink
+  `alsa_output.platform-sound.HiFi__Speaker__sink`, `paplay` играет. Для earpiece
+  UCM-верб по-прежнему переключает маршрут.
+  **Не дёргать `rain-ucm` вручную, пока PA владеет картой**: смена verb'а под
+  работающим PA вешает sink (`paplay` таймаутит) — лечится
+  `systemctl restart pulseaudio`. `rain-ucm` — для случая без PA / отладки.
 - **Два PulseAudio (2026-12-02):** в свежем rootfs снова был включён
   **user**-инстанс (`/etc/systemd/user/default.target.wants/pulseaudio.service`),
   он второй раз регистрировал BlueZ-профили (`UUID already registered`) и дрался
