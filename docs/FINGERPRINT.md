@@ -244,3 +244,19 @@ stale completion), палец в момент `0x02` уже не на сенсо
 - Для verify нужны шаблоны `.dat` (`fff0cad64`, `f7f0961aa`) и `silead.tpl`;
   в текущем `/lib/firmware/fp` их нет (authsnap ищет `/tmp/...`). Без них
   `AUTH_STEP` всегда mistouch.
+
+### Android-артефакты (2026-12-02, вытащено из /data)
+
+- `/data/vendor_de/0/fpdata/silead.tpl` — 980 Б: 16-байтный заголовок
+  (`3f f0 e0 0a 72 1f bd f4 …`) и **нули** — база шаблонов пустая.
+- `/data/vendor_de/0/fpdata/silead.bak` — 980 Б, то же самое.
+- `/data/vendor/silead/config/6135a080-6135a080-00000000.cfg` — 19 993 Б,
+  калибровочный конфиг сенсора (тот же размер, что `silead.cfg` из
+  `docs/fingerprint/stock/`).
+- Файлов `fff0cad64.dat` / `f7f0961aa.dat` в `/data` **нет** — старые
+  шаблоны утеряны/удалены после загрузки в TA.
+
+Следствие: **verify сейчас невозможен** — в TA нет базы шаблонов. Чтобы
+проверить auth, нужно либо заенроллить палец на Android и перехватить `.dat`
+до удаления (QSEECom-шим уже есть в ветке `origin/nfc`), либо реализовать
+`ENROLL_START/STEP/END` в mainline-клиенте.
