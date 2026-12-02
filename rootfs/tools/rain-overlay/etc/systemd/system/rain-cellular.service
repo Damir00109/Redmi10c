@@ -7,5 +7,6 @@ Wants=ModemManager.service
 Type=oneshot
 ExecStart=/usr/local/sbin/rain-cellular.sh
 
-[Install]
-WantedBy=multi-user.target
+# No [Install]: the timer (OnBootSec=10s, then every 20s) is the only trigger.
+# As a WantedBy=multi-user unit it held the boot transaction for up to 20 s
+# while ModemManager was not yet reporting the operator (no SIM / early boot).
