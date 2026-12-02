@@ -1,6 +1,6 @@
 [Unit]
 Description=Enable ModemManager Location (GNSS over QMI LOC/PDS)
-After=ModemManager.service multi-user.target
+After=ModemManager.service
 Wants=ModemManager.service
 
 [Service]
@@ -8,7 +8,7 @@ Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/local/sbin/rain-gps-start.sh
 
-# Запускается таймером rain-gps.timer, но жёстко ПОСЛЕ multi-user.target:
-# скрипт ждёт модем и делает несколько QMI LOC-вызовов (до ~40 с) — без этой
-# строки systemd завершал multi-user только вместе с rain-gps (проверено).
+# Запускается таймером rain-gps.timer через 90 с после boot — загрузка к этому
+# моменту уже завершена. Раньше сервис стартовал на 45 с и (из-за QMI LOC
+# вызовов на ~40 с) затягивал завершение boot-транзакции.
 [Install]

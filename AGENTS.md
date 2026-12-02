@@ -117,9 +117,12 @@
   ModemManager**: проверено, что NMEA продолжает идти, если после LOC-вызовов
   просто заново включить location. Старый `try-restart + sleep 45` держал
   `multi-user.target` (MM в загрузочной транзакции) и сбрасывал bearer —
-  userspace до graphical 2:18 → 31 с, общий boot 2:29 → 1:18; после снятия
+  userspace до graphical 2:18 → 34 с, общий boot 2:29 → 0:51; после снятия
   `rain-cellular.service` с `multi-user.target` (таймер и так стартует через
-  10 с) цель достигается за **~41 с** (kernel 10 + userspace 31, без SIM). Заодно
+  10 с) и добавлены `timeout` в `mmcli`-вызовы таймерных скриптов (сервис,
+  зависший на 20–60 с, держит boot-транзакцию открытой — systemd ждёт
+  timer-jobs): итог **~51 с** (kernel 10 + userspace 41), graphical через 34 с.
+  `rain-gps.timer` перенесён на 90 с после boot. Заодно
   замаскированы `apt-daily*`/`unattended-upgrades` (APT-блокировка ребута и
   мутация rootfs в фоне).
 - **Suspend/resume (2026-10-11)**: поддерживается только `s2idle` (`/sys/power/mem_sleep` = `[s2idle]`, deep нет). **С включённым Bluetooth suspend работает через шим** (2026-10-18): `rain-bt-suspend.service` (Before=sleep.target) отвязывает serdev перед сном, `rain-bt-resume.service` привязывает обратно; без шима было:: `hci_uart_qca serial0-0: PM: dpm_run_callback(): qca_suspend returns -110` → `PM: Some devices failed to suspend` → ядро отменяет сон. С **выключенным BT сон уходит и просыпается штатно** (проверено, пробуждение кнопкой Power). Нюанс (исправлено 2026-10-18): USB-гаджет (adb) после resume не возвращался — `adb` оставался `offline` до перезагрузки. Причина: контроллер DWC3/PHY переинициализируется, FunctionFS-эндпоинты пропадают, а `adbd` их сам не переоткрывает. Фикс — `usb-adb-resume.service` (действие `resume` в `usb-adb-gadget.sh`: unbind → restart adbd → bind), проверено кнопкой Power. Ещё два нюанса resume: (1) ADSP падал и перезапускался remoteproc'ом — **root-caused 2026-10-18: виновата удерживаемая fastrpc-сессия** (`hexagonrpcd`), а не питание и не отсутствие `subsys_notif`; лечится `rain-sensor-suspend.service` (гасит hexagonrpcd до сна) — после этого ADSP переживает resume и шквал ошибок исчезает; прежняя гипотеза про `subsys_notif`/LPI-рельсы не подтвердилась (у rpmpd-индексов LPI на этой платформе вообще неверные RPM-ресурсы, см. комментарий в `sm6225.dtsi`); (2) опрос зарядника/гейджа лез в i2c во время сна (`Transfer while suspended`) — переведён на `system_freezable_wq`. (3) Сенсоры после resume мертвы: краш `sensor_process` на DSP рвёт fastrpc (`Broken pipe`), оба `hexagonrpcd` деактивируются — лечится `rain-sensor-resume.service` (перезапуск rootpd/sensorspd после пробуждения). Все resume-хуки висят на `suspend.target`.

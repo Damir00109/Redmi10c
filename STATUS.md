@@ -36,7 +36,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 
 | Группа | Что именно |
 |---|---|
-| Загрузка | Linux 7.3 со слота `b`, `fastboot boot`; Android на слоте `a` не тронут; boot ~41 с до graphical.target (kernel 10 с + userspace 31 с, без SIM) |
+| Загрузка | Linux 7.3 со слота `b`, `fastboot boot`; Android на слоте `a` не тронут; boot ~51 с (kernel 10 с + userspace 41 с), graphical.target через ~34 с, без SIM |
 | Экран | DSI 720×1650@60, panel `xinli-ft8006s`, MDSS/DPU/DSI, подсветка |
 | Ввод | тачскрин FT8006S (SPI, multitouch), Power/Volume (gpio-keys + PON), вибратор |
 | Хранилище | UFS 64 ГиБ (rootfs на `sda8`), microSD (rw, hot-plug CD gpio88) |
@@ -104,8 +104,9 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
   `sysfs_warn_dup` и i2c-retry; baseline 2026-12-02 — 614 строк без warn/err.
 - **Скорость загрузки**: убран перезапуск ModemManager из `rain-gps.service`
   (NMEA продолжает идти без него), `rain-cellular.service` убран из
-  `multi-user.target` (таймер — единственный триггер) — boot 2:29 → **~41 с**
-  до graphical.target; замаскированы
+  `multi-user.target` (таймер — единственный триггер), а таймерные скрипты
+  больше не блокируются на `mmcli` (timeout) — boot 2:29 → **~51 с**, цель
+  graphical — через 34 с; замаскированы
   `apt-daily*`/`unattended-upgrades`.
 - Полная история прошлого статуса: [`docs/STATUS-ARCHIVE-2026-10-20.md`](docs/STATUS-ARCHIVE-2026-10-20.md).
 

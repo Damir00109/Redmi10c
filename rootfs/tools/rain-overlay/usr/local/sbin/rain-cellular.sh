@@ -10,18 +10,14 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 LOG=/var/log/rain-cellular.log
 log() { echo "$(date -Is) $*" >> "$LOG"; }
 
-# No SIM -> nothing to do; stay quiet until uim-hotplug sees a card.
-if mmcli -m 0 2>/dev/null | grep -q 'sim-missing'; then
-	exit 0
-fi
-
-# Wait briefly for ModemManager to report the operator; the timer retries.
-op=
-for _ in $(seq 1 20); do
-	op=$(mmcli -m 0 2>/dev/null | sed -n 's/.*operator id: *//p' | head -1)
-	[ -n "$op" ] && break
-	sleep 1
-done
+# Fast path: no SIM / modem not ready -> exit immediately.  A timer run must
+# never block for tens of seconds: systemd keeps the boot transaction open
+# until every queued job (including timer-triggered ones) finishes, and a
+# 20 s wait here used to stretch "Startup finished" for no reason.
+# The timer retries every 20 s, so no waiting loop is needed.
+mm=$(timeout 5 mmcli -m 0 2>/dev/null)
+echo "$mm" | grep -q 'sim-missing' && exit 0
+op=$(echo "$mm" | sed -n 's/.*operator id: *//p' | head -1)
 [ -n "$op" ] || exit 0
 
 apn=$(/usr/local/lib/rain-apn.py "$op" 2>/dev/null)

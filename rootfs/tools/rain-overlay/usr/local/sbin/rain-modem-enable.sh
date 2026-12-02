@@ -11,16 +11,19 @@ log() { echo "$(date -Is) $*" >> "$LOG"; }
 
 [ "$(systemctl is-active ModemManager)" = "active" ] || { log "ModemManager inactive; skip"; exit 0; }
 
+# Never block the timer job for long: systemd keeps the boot transaction open
+# until timer-triggered jobs finish, and a 60 s wait here used to stretch
+# "Startup finished" even with no SIM.  The timer retries every 30 s anyway.
 path=
-for _ in $(seq 1 30); do
-	path=$(mmcli -L 2>/dev/null | grep -o '/org/freedesktop/ModemManager1/Modem/[0-9]*' | head -1)
+for _ in 1 2 3; do
+	path=$(timeout 5 mmcli -L 2>/dev/null | grep -o '/org/freedesktop/ModemManager1/Modem/[0-9]*' | head -1)
 	[ -n "$path" ] && break
 	sleep 2
 done
-[ -n "$path" ] || { log "no modem in ModemManager"; exit 0; }
+[ -n "$path" ] || exit 0
 
 id=${path##*/}
-out=$(mmcli -m "$id" 2>/dev/null)
+out=$(timeout 5 mmcli -m "$id" 2>/dev/null)
 state=$(echo "$out" | sed -n 's/.*state: *//p' | head -1)
 # SIM absent -> enabling cannot succeed; stay quiet until a card is inserted.
 if echo "$out" | grep -q 'sim-missing'; then
@@ -28,7 +31,7 @@ if echo "$out" | grep -q 'sim-missing'; then
 fi
 case "$state" in
 	*disabled*|*shutting-down*|*failed*)
-		if mmcli -m "$id" --enable >/dev/null 2>&1; then
+		if timeout 10 mmcli -m "$id" --enable >/dev/null 2>&1; then
 			log "enabled modem $id (was ${state:-unknown})"
 		else
 			log "failed to enable modem $id (state ${state:-unknown})"

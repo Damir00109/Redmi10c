@@ -1,8 +1,8 @@
 
 ##### DATE #####
-ср 02 дек 2026 06:49:33 UTC
-Wed Dec  2 06:49:33 UTC 2026
- 06:49:33 up 3 min,  0 users,  load average: 0.30, 0.39, 0.18
+ср 02 дек 2026 07:03:10 UTC
+Wed Dec  2 07:03:10 UTC 2026
+ 07:03:10 up 3 min,  0 users,  load average: 0.26, 0.31, 0.14
 Linux rain-ubuntu 7.3.0-dirty #1 SMP PREEMPT Tue Dec  1 15:57:32 MSK 2026 aarch64 GNU/Linux
 
 ##### CMDLINE #####
@@ -61,17 +61,17 @@ POWER_SUPPLY_HEALTH=Good
 POWER_SUPPLY_PRESENT=1
 POWER_SUPPLY_TECHNOLOGY=Li-ion
 POWER_SUPPLY_CYCLE_COUNT=45
-POWER_SUPPLY_VOLTAGE_NOW=4303000
+POWER_SUPPLY_VOLTAGE_NOW=4309000
 POWER_SUPPLY_VOLTAGE_OCV=4421000
-POWER_SUPPLY_CURRENT_NOW=204000
+POWER_SUPPLY_CURRENT_NOW=203000
 POWER_SUPPLY_CHARGE_FULL_DESIGN=5096000
 POWER_SUPPLY_CHARGE_FULL=4734000
-POWER_SUPPLY_CHARGE_NOW=3975000
+POWER_SUPPLY_CHARGE_NOW=4003000
 POWER_SUPPLY_ENERGY_FULL=19712000
-POWER_SUPPLY_ENERGY_NOW=16550000
-POWER_SUPPLY_CAPACITY=84
-POWER_SUPPLY_TEMP=323
-POWER_SUPPLY_TEMP_AMBIENT=333
+POWER_SUPPLY_ENERGY_NOW=16664000
+POWER_SUPPLY_CAPACITY=85
+POWER_SUPPLY_TEMP=327
+POWER_SUPPLY_TEMP_AMBIENT=337
 POWER_SUPPLY_TYPE=Battery
 POWER_SUPPLY_MODEL_NAME=sh366101
 ---
@@ -96,8 +96,8 @@ rmnet_ipa0       DOWN
 Connected to 50:fe:39:e3:93:13 (on wlan0)
 	SSID: Xiaomi_E4C4
 	freq: 5220.0
-	RX: 915156 bytes (3861 packets)
-	TX: 12525 bytes (76 packets)
+	RX: 718436 bytes (3035 packets)
+	TX: 11089 bytes (68 packets)
 	signal: -49 dBm
 
 ##### STORAGE #####
@@ -125,12 +125,12 @@ sdb           8:16   0    8M  0 disk
 SDINDDK4-64G    
 
 ##### THERMAL #####
-battery: 32300
-bms: 32300
-cpu-thermal: 36400
-cpuss-thermal: 38000
-modem-thermal: 35200
-gpu-thermal: 35200
+battery: 32700
+bms: 32700
+cpu-thermal: 38400
+cpuss-thermal: 39100
+modem-thermal: 36000
+gpu-thermal: 36000
 
 ##### AUDIO #####
  0 [XiaomiRedmi10C ]: qcm6490 - Xiaomi-Redmi10C
@@ -173,8 +173,8 @@ fts_ts
 [    0.000000] psci: [Firmware Bug]: failed to set PC mode: -3
 [    0.000000] 	RCU CPU stall warnings suppressed (rcu_cpu_stall_suppress).
 [    0.000000] 	RCU CPU stall warnings timeout set to 20 (rcu_cpu_stall_timeout).
-[    3.215318] Bluetooth: hci0: Frame reassembly failed (-84)
-[    4.016137] qcom-q6afe aprsvc:service:4:4: cmd = 0x100f6 returned error = 0x1
-[    7.002240] [FTS_TS/E]fts_check_bootid:read boot id(0x00 0x00) fail
-[   11.990051] systemd[1]: systemd-journald.service: (This warning is only shown for the first unit using IP firewalling.)
-[   28.004318] Bluetooth: hci0: Frame reassembly failed (-84)
+[    3.203254] Bluetooth: hci0: Frame reassembly failed (-84)
+[    4.061861] qcom-q6afe aprsvc:service:4:4: cmd = 0x100f6 returned error = 0x1
+[    7.050206] [FTS_TS/E]fts_check_bootid:read boot id(0x00 0x00) fail
+[   11.974257] systemd[1]: systemd-journald.service: (This warning is only shown for the first unit using IP firewalling.)
+[   29.652099] Bluetooth: hci0: Frame reassembly failed (-84)
