@@ -148,12 +148,15 @@
   (`rfkill unblock nfc`, enabled) — чтение работает сразу. Проверено:
   `nfc-mfdump dump` читает MIFARE Classic 1K (UID 1dba061b010003, 16 секторов,
   сектора 0–1 с данными, остальные нули).
-- **NFC запись — не идёт (2026-12-02):** MIFARE `A0` через raw AF_NFC получает
-  ответ 146 байт `00 40 ...` (NAK/отчёт), блок не меняется; auth читается
-  нормально. Похоже, запись у SN100U идёт через вендорский HAL-путь
-  (`NxpMfcReader::Write`/`AuthForWrite`, NCI ext cmd), а не через тот же
-  raw-wrapper, что чтение. Нужен отдельный разбор; карта после попытки не
-  изменилась.
+- **NFC запись — работает (2026-12-02):** как в стоковом HAL, запись состоит
+  из двух шагов: (1) NCI ext command `00 00 03 10 A0 <block>` (NxpMfcReader::
+  AuthForWrite), (2) data frame `10 <16 байт>` через AF_NFC. В Linux нет
+  userspace-пути для NCI-команд, поэтому в `nxp-nci/core.c` добавлен debugfs
+  `/sys/kernel/debug/nxp_nci_auth_write` (пишешь один байт = block), а в i2c.c —
+  однократный drop ответа, чтобы NCI core не принял его за CORE_RESET. Ответ на
+  запись — 218-байтный `00 40 ...` (это успех, не ошибка). Проверено:
+  `nfc-mfdump write 8 ...` пишет и читает обратно; все 47 data-блоков
+  занулены (формат), block 0 и trailer'ы с ключами не тронуты.
 - **USB-C порт — sink-only (2026-12-02):** `connector` в DT переведён с `dual`
   на `power-role=sink` / `data-role=device` (DWC3 `dr_mode=peripheral`, VBUS
   boost/OTG в железе нет). `typec port0` теперь отдаёт `device/sink/sink`,

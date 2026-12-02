@@ -21,6 +21,23 @@ Android-маппинг из vendor-конфигов: FIRM=31, VEN=56, IRQ=70, CL
 - `tools/nfc-mfread.c` / `/tmp/nfc-raw.c` (static aarch64): netlink
   `START_POLL`/`GET_TARGET` + AF_NFC raw socket.
 
+## MIFARE запись (2026-12-02)
+
+Запись повторяет стоковый HAL (`NxpMfcReader::Write`): сначала NCI ext command
+`00 00 03 10 A0 <block>` (AuthForWrite), затем data-кадр `10 <16 байт>` через
+AF_NFC. Так как в Linux нет userspace-доступа к NCI-командам, драйвер
+`nxp-nci` получил debugfs-хук:
+
+```sh
+echo -ne "\x08" > /sys/kernel/debug/nxp_nci_auth_write   # block 8
+```
+
+Драйвер отправляет ext-команду и одноразово отбрасывает её ответ, чтобы NCI
+core не интерпретировал его как CORE_RESET. Ответ на сам write — 218-байтный
+`00 40 ...`, это успех. Проверено: `tools/nfc-mfdump write <blk> <32hex>`
+пишет блок и сверяет readback; все 47 data-блоков карты занулены (block 0 и
+trailer'ы с ключами не тронуты).
+
 ## Что НЕ работает
 
 - `DATA_EXCHANGE` по MIFARE: auth/read → `errno=110 (ETIMEDOUT)`.

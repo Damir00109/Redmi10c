@@ -14694,10 +14694,18 @@ index e57588c19..f7f43aece 100644
  	}
  
 diff --git a/drivers/nfc/nxp-nci/core.c b/drivers/nfc/nxp-nci/core.c
-index 448e5a4e7..452e7dda4 100644
+index 448e5a4e7..09840abc6 100644
 --- a/drivers/nfc/nxp-nci/core.c
 +++ b/drivers/nfc/nxp-nci/core.c
-@@ -123,11 +123,187 @@ static const struct nci_driver_ops nxp_nci_core_ops[] = {
+@@ -12,6 +12,7 @@
+ 
+ #include <linux/delay.h>
+ #include <linux/module.h>
++#include <linux/debugfs.h>
+ #include <linux/nfc.h>
+ 
+ #include <net/nfc/nci_core.h>
+@@ -123,15 +124,230 @@ static const struct nci_driver_ops nxp_nci_core_ops[] = {
  	},
  };
  
@@ -14885,7 +14893,61 @@ index 448e5a4e7..452e7dda4 100644
  	.core_ops = nxp_nci_core_ops,
  	.n_core_ops = ARRAY_SIZE(nxp_nci_core_ops),
  };
-@@ -191,10 +367,15 @@ void nxp_nci_remove(struct nci_dev *ndev)
+ 
++/*
++ * Debug hook for the SN100U MIFARE write sequence.  Stock Android sends
++ * "NCI 00 00 03 10 A0 <block>" as an extended command before the 0x10 data
++ * frame (NxpMfcReader::AuthForWrite).  Linux has no user-accessible NCI
++ * command path, so expose it through debugfs: write one byte (block number).
++ */
++static struct dentry *nxp_nci_dbgfs;
++bool nxp_nci_drop_next_rsp;
++
++static ssize_t nxp_nci_auth_write(struct file *file,
++				  const char __user *ubuf,
++				  size_t count, loff_t *ppos)
++{
++	struct nxp_nci_info *info = file->private_data;
++	struct nci_dev *ndev = info->ndev;
++	struct sk_buff *skb;
++	u8 blk;
++	u8 hdr[5] = { 0x00, 0x00, 0x03, 0x10, 0xA0 };
++
++	if (count != 1 || copy_from_user(&blk, ubuf, 1))
++		return -EINVAL;
++	skb = nci_skb_alloc(ndev, 6, GFP_KERNEL);
++	if (!skb)
++		return -ENOMEM;
++	skb_put_data(skb, hdr, sizeof(hdr));
++	skb_put_u8(skb, blk);
++	nxp_nci_drop_next_rsp = true;
++	ndev->ops->send(ndev, skb);
++	msleep(50);
++	/* If no response arrived, do not eat the next unrelated frame. */
++	nxp_nci_drop_next_rsp = false;
++	return count;
++}
++
++static const struct file_operations nxp_nci_auth_write_fops = {
++	.open  = simple_open,
++	.write = nxp_nci_auth_write,
++};
++
+ int nxp_nci_probe(void *phy_id, struct device *pdev,
+ 		  const struct nxp_nci_phy_ops *phy_ops,
+ 		  unsigned int max_payload,
+@@ -174,6 +390,10 @@ int nxp_nci_probe(void *phy_id, struct device *pdev,
+ 	}
+ 
+ 	*ndev = info->ndev;
++	if (!nxp_nci_dbgfs)
++		nxp_nci_dbgfs = debugfs_create_file("nxp_nci_auth_write", 0200,
++						    NULL, info,
++						    &nxp_nci_auth_write_fops);
+ 	return r;
+ }
+ EXPORT_SYMBOL(nxp_nci_probe);
+@@ -191,10 +411,17 @@ void nxp_nci_remove(struct nci_dev *ndev)
  	if (info->phy_ops->set_mode)
  		info->phy_ops->set_mode(info->phy_id, NXP_NCI_MODE_COLD);
  
@@ -14896,6 +14958,8 @@ index 448e5a4e7..452e7dda4 100644
 +	 * nxp_nci_close() which takes info->info_lock again, so the lock
 +	 * must not be held across it (it is not recursive).
 +	 */
++	debugfs_remove(nxp_nci_dbgfs);
++	nxp_nci_dbgfs = NULL;
  	nci_unregister_device(ndev);
  	nci_free_device(ndev);
 -
@@ -14904,7 +14968,7 @@ index 448e5a4e7..452e7dda4 100644
  EXPORT_SYMBOL(nxp_nci_remove);
  
 diff --git a/drivers/nfc/nxp-nci/i2c.c b/drivers/nfc/nxp-nci/i2c.c
-index 92ce096e9..9cb5e461a 100644
+index 92ce096e9..19add8b39 100644
 --- a/drivers/nfc/nxp-nci/i2c.c
 +++ b/drivers/nfc/nxp-nci/i2c.c
 @@ -67,6 +67,9 @@ static int nxp_nci_i2c_write(void *phy_id, struct sk_buff *skb)
@@ -14967,7 +15031,7 @@ index 92ce096e9..9cb5e461a 100644
  	}
  
  	if (r == -EREMOTEIO) {
-@@ -244,6 +263,9 @@ static irqreturn_t nxp_nci_i2c_irq_thread_fn(int irq, void *phy_id)
+@@ -244,8 +263,16 @@ static irqreturn_t nxp_nci_i2c_irq_thread_fn(int irq, void *phy_id)
  		goto exit_irq_handled;
  	}
  
@@ -14976,8 +15040,15 @@ index 92ce096e9..9cb5e461a 100644
 +
  	switch (info->mode) {
  	case NXP_NCI_MODE_NCI:
++		if (nxp_nci_drop_next_rsp) {
++			nxp_nci_drop_next_rsp = false;
++			kfree_skb(skb);
++			break;
++		}
  		nci_recv_frame(phy->ndev, skb);
-@@ -346,8 +368,13 @@ static void nxp_nci_i2c_remove(struct i2c_client *client)
+ 		break;
+ 	case NXP_NCI_MODE_FW:
+@@ -346,8 +373,13 @@ static void nxp_nci_i2c_remove(struct i2c_client *client)
  {
  	struct nxp_nci_i2c_phy *phy = i2c_get_clientdata(client);
  
@@ -14992,6 +15063,19 @@ index 92ce096e9..9cb5e461a 100644
  }
  
  static const struct i2c_device_id nxp_nci_i2c_id_table[] = {
+diff --git a/drivers/nfc/nxp-nci/nxp-nci.h b/drivers/nfc/nxp-nci/nxp-nci.h
+index ae3fb2735..d1213649d 100644
+--- a/drivers/nfc/nxp-nci/nxp-nci.h
++++ b/drivers/nfc/nxp-nci/nxp-nci.h
+@@ -17,6 +17,8 @@
+ 
+ #include <net/nfc/nci_core.h>
+ 
++extern bool nxp_nci_drop_next_rsp;
++
+ #define NXP_NCI_FW_HDR_LEN	2
+ #define NXP_NCI_FW_CRC_LEN	2
+ 
 diff --git a/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c b/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
 index d4aca22c1..6598527c2 100644
 --- a/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c

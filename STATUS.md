@@ -134,7 +134,7 @@ tools/pdc-coverage.py --list /tmp/pdc.txt
 
 | Документ | Содержание |
 |---|---|
-| `docs/HARDWARE-MATRIX-2026-12-01.md` | полная матрица 67 компонентов, 54 на 100 % |
+| `docs/HARDWARE-MATRIX-2026-12-01.md` | полная матрица 67 компонентов, 55 на 100 % |
 | `docs/PDC-CARRIER-CONFIGS.md` | что реально в PDC store и почему остальное не грузится |
 | `docs/CELLULAR-DATA-BRINGUP.md` | история вывода LTE data (IPA/QMAP/UIM) |
 | `docs/NFC.md` | SN100U, proprietary iface, MIFARE |

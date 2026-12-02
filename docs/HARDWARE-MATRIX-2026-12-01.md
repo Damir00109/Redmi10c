@@ -79,18 +79,18 @@
 | 52 | **100 %** | SIM-слот 2 | UIM | — | `present` | SIM in slot 2, Primary GW slot 2, LTE data; cold boot verified | — |
 | 53 | **100 %** | APN по MCC/MNC | mobile-broadband-provider-info | `serviceproviders.xml` | MCC/MNC | rain-apn.py: 25020/25001/25002/25099 OK; rain-cellular dynamic profile | — |
 | 54 | **100 %** | NFC (чтение) | SN100U | I2C `0x2a` | NFC ON, HAL | `nfc0`, IRQ 70; MIFARE Classic 1K, полный дамп | запись/эмуляция не тестировались |
-| 55 | **≈90 %** | USB-C роли | WUSB3801 | I2C `0x60` | 1-0060 | port0 = device/sink/sink (sink-only, DWC3 peripheral); зарядка 228 мА, ADB | PD аппаратно нет (`pd-disable`) |
-| 56 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
-| 57 | **≈80 %** | PDC carrier configs | 312 в `modem_a` + store 25 | `/image/modem_pr` | — | software-load → `BundlingNotSupported` (любой chunk); platform-load работает, но не тот тип; Tele2 auto-active | проверить SIM другого оператора |
-| 58 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
-| 59 | **≈40 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | libssc не отдаёт | поддержка в libssc |
-| 60 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
-| 61 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
-| 62 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
-| 63 | **N/S** | Сканер отпечатка | FPC rear | SPI/GPIO | FingerprintProvider, `fpc` | драйвера нет | драйвер |
-| 64 | **N/T** | Голос/SMS | MPSS | QMI | `present` | не проверялось | не тестировались; voice audio требует q6voice |
-| 65 | **N/T** | HFP-звонки | WCN3990 | BT | профили HFP | не проверялось | нужна гарнитура |
-| 66 | **N/T** | NFC запись/эмуляция | SN100U | NFC | reader on | чтение проверено; запись/эмуляция не тестировались | метка/эмулятор |
+| 55 | **100 %** | NFC запись | SN100U | NFC | reader on | блоки пишутся/стираются (debugfs auth-for-write), формат нулями проверен | эмуляция не тестировалась |
+| 56 | **≈90 %** | USB-C роли | WUSB3801 | I2C `0x60` | 1-0060 | port0 = device/sink/sink (sink-only, DWC3 peripheral); зарядка 228 мА, ADB | PD аппаратно нет (`pd-disable`) |
+| 57 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
+| 58 | **≈80 %** | PDC carrier configs | 312 в `modem_a` + store 25 | `/image/modem_pr` | — | software-load → `BundlingNotSupported` (любой chunk); platform-load работает, но не тот тип; Tele2 auto-active | проверить SIM другого оператора |
+| 59 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
+| 60 | **≈40 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | libssc не отдаёт | поддержка в libssc |
+| 61 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
+| 62 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
+| 63 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
+| 64 | **N/S** | Сканер отпечатка | FPC rear | SPI/GPIO | FingerprintProvider, `fpc` | драйвера нет | драйвер |
+| 65 | **N/T** | Голос/SMS | MPSS | QMI | `present` | не проверялось | не тестировались; voice audio требует q6voice |
+| 66 | **N/T** | HFP-звонки | WCN3990 | BT | профили HFP | не проверялось | нужна гарнитура |
 | 67 | **N/T** | GPS-фикс | MPSS | QMI | provider on | нет обзора неба | нужен улица |
 > **Удалены из таблицы реального железа**:
 > FSA4480 (выключен вендором), FS1599 (не распаян), FUSB303 (нода есть, чип не подтверждён),

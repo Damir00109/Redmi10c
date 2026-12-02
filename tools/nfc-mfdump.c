@@ -6,6 +6,9 @@
 //   nfc-mfdump            interactive hex TX/RX (like nfc-mfrw)
 //   nfc-mfdump dump [key] dump all sectors/blocks; key = 12 hex chars
 //                        (default tries a0a1a2a3a4a5, then common keys)
+//   nfc-mfdump write <block> <32 hex chars> [key12]  write+readback one block
+//     Format the whole card by looping over data blocks:
+//       for b in $(seq 1 62); do [ $((b%4)) -eq 3 ] || nfc-mfdump write "$b" 00000000000000000000000000000000; done
 //   argv[1] can also be a number = seconds to wait for a card (30).
 #define _GNU_SOURCE
 #include <stdio.h>
@@ -406,33 +409,62 @@ static int dump_with_key(int wait_sec, const uint8_t key[6])
 	return sectors_ok;
 }
 
-/* write one 16-byte block with key A (block 0-63, MIFARE Classic 1K). */
+/* write one block on an already-open target socket */
+static int write_one(int s, int blk, const uint8_t data[16],
+		     const uint8_t key[6])
+{
+	int r, fd;
+	uint8_t tx[32], rx[512];
+	int sec = blk / 4;
+	char b = (char)blk;
+
+	tx[0] = 0x40; tx[1] = sec; tx[2] = 0x10;
+	memcpy(tx + 3, key, 6);
+	r = nfc_xact(s, tx, 9, rx, sizeof(rx));
+	if (r < 2 || rx[0] != 0x00 || rx[1] != 0x40) {
+		printf("auth sec %d FAIL r=%d rx=", sec, r);
+		hexline(rx, r > 0 ? (r > 8 ? 8 : r) : 0);
+		printf("\n");
+		return -1;
+	}
+
+	fd = open("/sys/kernel/debug/nxp_nci_auth_write", O_WRONLY);
+	if (fd < 0)
+		return -1;
+	if (write(fd, &b, 1) != 1) {
+		close(fd);
+		return -1;
+	}
+	close(fd);
+
+	tx[0] = 0x10;
+	memcpy(tx + 1, data, 16);
+	r = nfc_xact(s, tx, 17, rx, sizeof(rx));
+	if (r < 2 || rx[0] != 0x00 ||
+	    (rx[1] != 0x10 && rx[1] != 0x00 && rx[1] != 0x40)) {
+		printf("data blk %d FAIL r=%d rx=", blk, r);
+		hexline(rx, r > 0 ? (r > 8 ? 8 : r) : 0);
+		printf("\n");
+		return -1;
+	}
+	return 0;
+}
+
+/* write one block with its own poll/open (for ad-hoc writes) */
 static int write_block(int wait_sec, int blk, const uint8_t data[16],
 		       const uint8_t key[6])
 {
 	int s, tidx, r;
-	uint8_t tx[32], rx[512];
+	uint8_t rx[512];
 
 	if (blk < 0 || blk > 63) { fprintf(stderr, "block out of range\n"); return -1; }
 	if (open_target(wait_sec, &s, &tidx)) return -1;
-
-	int sec = blk / 4;
-	tx[0] = 0x40; tx[1] = sec; tx[2] = 0x10;
-	memcpy(tx + 3, key, 6);
-	r = nfc_xact(s, tx, 9, rx, sizeof(rx));
-	printf("auth r=%d rx=", r); hexline(rx, r > 0 ? (r > 24 ? 24 : r) : 0); printf("\n");
-	if (r < 2 || rx[0] != 0x00 || rx[1] != 0x40) {
-		printf("auth sector %d FAIL (r=%d)\n", sec, r);
-		close(s);
-		return -1;
-	}
-	tx[0] = 0x10; tx[1] = 0xA0; tx[2] = blk;
-	memcpy(tx + 3, data, 16);
-	r = nfc_xact(s, tx, 19, rx, sizeof(rx));
-	if (r < 2 || rx[0] != 0x00 || rx[1] != 0x10) {
-		printf("write blk %d FAIL (r=%d) rx=", blk, r);
-		hexline(rx, r > 0 ? (r > 24 ? 24 : r) : 0);
-		printf("\n");
+	r = write_one(s, blk, data, key);
+	if (r) {
+		/* show the raw rejection for debugging */
+		uint8_t tx[3] = { 0x10, 0x30, (uint8_t)blk };
+		r = nfc_xact(s, tx, 3, rx, sizeof(rx));
+		printf("write blk %d FAIL\n", blk);
 		close(s);
 		return -1;
 	}
@@ -440,16 +472,19 @@ static int write_block(int wait_sec, int blk, const uint8_t data[16],
 	hexline(data, 16);
 	printf("\n");
 
-	tx[0] = 0x10; tx[1] = 0x30; tx[2] = blk;
-	r = nfc_xact(s, tx, 3, rx, sizeof(rx));
-	if (r >= 18 && rx[0] == 0x00 && rx[1] == 0x10) {
-		printf("readback blk %d: ", blk);
-		hexline(rx + 2, 16);
-		printf("\n");
-		if (memcmp(rx + 2, data, 16)) {
-			printf("READBACK MISMATCH\n");
-			close(s);
-			return -1;
+	/* read back on the same session */
+	{
+		uint8_t tx[3] = { 0x10, 0x30, (uint8_t)blk };
+		r = nfc_xact(s, tx, 3, rx, sizeof(rx));
+		if (r >= 18 && rx[0] == 0x00 && rx[1] == 0x10) {
+			printf("readback blk %d: ", blk);
+			hexline(rx + 2, 16);
+			printf("\n");
+			if (memcmp(rx + 2, data, 16)) {
+				printf("READBACK MISMATCH\n");
+				close(s);
+				return -1;
+			}
 		}
 	}
 	close(s);
