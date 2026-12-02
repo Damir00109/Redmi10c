@@ -1,0 +1,7 @@
+#!/bin/sh
+# Save the regulatory country learned from the AP when wlan0 comes up.
+[ "$1" = "wlan0" ] || exit 0
+case "$2" in
+	up|dhcp4-change) exec /usr/local/sbin/rain-wifi-regdom.sh save ;;
+esac
+exit 0

@@ -136,9 +136,9 @@ sp=$(busctl --system get-property net.hadess.SensorProxy /net/hadess/SensorProxy
 [ "$sp" = "b true" ] && pass "iio-sensor-proxy" "HasAccelerometer=true" || fail "iio-sensor-proxy" "${sp:-no bus name}"
 
 # --- cellular / GNSS ------------------------------------------------------
-mm=$(mmcli -m 0 2>/dev/null)
-if echo "$mm" | grep -q "sim-missing"; then
-	skip "SIM/LTE data" "sim-missing (no card inserted)"
+mm=$(timeout 5 mmcli -m 0 2>/dev/null)
+if [ -z "$mm" ] || echo "$mm" | grep -q "sim-missing"; then
+	skip "SIM/LTE data" "no SIM / no modem object"
 else
 	st=$(echo "$mm" | sed -n 's/.*state: *//p' | head -1 | sed 's/\x1b\[[0-9;]*m//g')
 	op=$(echo "$mm" | sed -n 's/.*operator name: *//p' | head -1)

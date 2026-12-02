@@ -1,0 +1,10 @@
+[Unit]
+Description=Restore the wireless regulatory domain after resume
+After=suspend.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rain-wifi-regdom.sh restore
+
+[Install]
+WantedBy=suspend.target

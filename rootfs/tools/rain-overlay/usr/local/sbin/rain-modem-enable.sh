@@ -14,12 +14,14 @@ log() { echo "$(date -Is) $*" >> "$LOG"; }
 # Never block the timer job for long: systemd keeps the boot transaction open
 # until timer-triggered jobs finish, and a 60 s wait here used to stretch
 # "Startup finished" even with no SIM.  The timer retries every 30 s anyway.
-path=
-for _ in 1 2 3; do
+path=$(timeout 5 mmcli -L 2>/dev/null | grep -o '/org/freedesktop/ModemManager1/Modem/[0-9]*' | head -1)
+if [ -z "$path" ]; then
+	# After resume ModemManager sometimes drops the qcom-soc modem object even
+	# though QMI over qrtr still works; an explicit scan re-creates it.
+	timeout 5 mmcli --scan-modems >/dev/null 2>&1
+	sleep 5
 	path=$(timeout 5 mmcli -L 2>/dev/null | grep -o '/org/freedesktop/ModemManager1/Modem/[0-9]*' | head -1)
-	[ -n "$path" ] && break
-	sleep 2
-done
+fi
 [ -n "$path" ] || exit 0
 
 id=${path##*/}
