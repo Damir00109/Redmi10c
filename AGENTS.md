@@ -105,16 +105,19 @@
   `90-NM-tele2.yaml` **удалён**; lookup проверен для Tele2/MTS/Мегафон/Билайн.
   Cold boot с динамическим профилем ~111 с; watchdog проверяет реальный IPv4
   на `qmap` и перезапускает NetworkManager при залипшем bearer.
-- **PDC/carrier configs (2026-12-02):** в дереве `/lib/firmware` **312**
-  `mcfg_sw`; в PDC-store модема **25** — SEA/APAC + `tele2_russia` (Active),
-  остальные **287** (включая MTS/Beeline/Megafon/Motiv/Sberbank) не загружены.
-  ID store = SHA1 файла, проверка — `tools/pdc-coverage.py` (см.
-  `docs/PDC-CARRIER-CONFIGS.md`). `qmicli --pdc-load-config` сегфолтится (баг
-  libqmi 1.38: `g_free` на буфере `GMappedFile`); свой вызов получает
-  `BundlingNotSupported`. Сырой `mcfg_sw.mbn` в `mcfg.tmp` ломает регистрацию,
-  пустой/отсутствующий — правильно. Нужен vendor PDC-bundle/MCFG путь.
-  **Следствие: APN работает для любого оператора, а carrier-конфиг в store —
-  только для 25; живая регистрация не-Tele2 SIM не проверялась.**
+- **PDC/carrier configs — уточнено 2026-12-02:** все **312** `mcfg_sw.mbn`
+  находятся **в разделе модема** `modem_a` (`/image/modem_pr/mcfg/configs`), а не
+  только в `/lib/firmware`. PDC-store (25: SEA/APAC + `tele2_russia`) — это кэш
+  **активированных** конфигов, а не предел поддержки. Загрузка software-конфига
+  через QMI на этой прошивке не работает: последний чанк `Load Config` даёт
+  `BundlingNotSupported` при любом chunk size (1–8 КБ и whole-file). Это не баг
+  libqmi: `tools/pdc-load.c` (libqmi + libqrtr) воспроизводит; `qmicli 1.38`
+  вообще падает в `g_free` на `GMappedFile`. Если послать файл как
+  **PLATFORM (0)** — загрузка проходит, но это другой тип (platform-store);
+  эксперимент удалён. `mcfg.tmp` подавать не надо (сырой ELF ломает
+  регистрацию). Tele2 активируется сам; других операторов надо проверить с SIM.
+  **Следствие: APN — для всех, carrier-конфиг модем выбирает сам из своего
+  раздела; PDC-load не нужен.**
 - **Захват QMI на Android** (для таких расследований): `setprop persist.vendor.radio.adb_log_on 1` → **ребут** (проп читается при старте радио) → `adb logcat -b radio RILQ:V RILJ:V '*:S'` (qcril-трейс). Проверено: при hot-swap SIM Android шлёт только UIM-активацию подписки (`qcril_qmi_prov_activate_deactivate_app: Activate sub: slot N`, для слота 2 — `session_type 2`), никаких DMS/slot-mapping команд нет. Готовый лог: `/mnt/128/qmi_capture_simslot.log`.
 - **BT-аудио (A2DP) — работает, 2026-10-11**: причина, по которой sink не появлялся — `--disallow-module-loading` в `pulseaudio.service`: `module-bluez5-discover` грузит `module-bluez5-device` **динамически** при подключении ушей, а флаг это блокирует (`Failed to load module for device /org/bluez/hci0/dev_...`). Плюс конфликт двух инстансов PA (системный из overlay и юзерский `user@1000`, который поднимал `rain-bt-start.sh`) — дрались за BlueZ-профили. Исправлено: флаг убран, `pulseaudio.service` enabled, `rain-bt-start.sh` поднимает системный PA. Проверено: `bluez_sink.*.a2dp_sink` RUNNING, кодек SBC, музыка играет (`paplay --device=bluez_sink.<mac>.a2dp_sink file.mp3`, `PULSE_SERVER=unix:/var/run/pulse/native`). 
 - **PulseAudio + UCM (2026-12-02):** PA не поднимала карту (`Failed to find a

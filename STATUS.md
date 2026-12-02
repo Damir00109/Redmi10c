@@ -62,7 +62,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 | Компонент | Ограничение |
 |---|---|
 | **GNSS-фикс** | Движок видит энергию спутников (`$GPGSV` SNR 30–41), но не трекает их (`$GPGSA` пустой). Нужен тест на улице; `Set GNSS Constellation` в libqmi отсутствует |
-| **PDC / carrier configs** | В PDC store модема **25** конфигов (SEA/APAC + Tele2 RU); дерево `mcfg_sw` — **312**, из них 287 не загружены. `qmicli --pdc-load-config` падает (баг libqmi), свой вызов получает `BundlingNotSupported`. Нужен вендорский bundle/MCFG. Подробно: [`docs/PDC-CARRIER-CONFIGS.md`](docs/PDC-CARRIER-CONFIGS.md) |
+| **PDC / carrier configs** | В разделе модема **312** конфигов; PDC store (25) — кэш активированных. Software-load через QMI блокируется `BundlingNotSupported` (любой chunk); platform-load работает, но это не тот тип. Tele2 активируется сам, другие операторы — нужна SIM. Подробно: [`docs/PDC-CARRIER-CONFIGS.md`](docs/PDC-CARRIER-CONFIGS.md) |
 | **Операторы, кроме Tele2** | APN подставляется по MCC/MNC, но живая регистрация/data на MTS/Мегафон/Билайн не проверялись (нужна SIM). Для них нет конфига в PDC store |
 | **USB-C role/PD** | data/charge работают; смена role/PD через WUSB3801 применяется не полностью |
 | **NFC-метка** | Чтение MIFARE проверено на одной метке; писать/эмулировать не тестировали |

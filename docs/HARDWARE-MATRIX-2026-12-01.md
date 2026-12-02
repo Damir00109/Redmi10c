@@ -81,7 +81,7 @@
 | 54 | **100 %** | NFC (чтение) | SN100U | I2C `0x2a` | NFC ON, HAL | `nfc0`, IRQ 70; MIFARE Classic 1K, полный дамп | запись/эмуляция не тестировались |
 | 55 | **≈90 %** | USB-C роли | WUSB3801 | I2C `0x60` | 1-0060 | port0 = device/sink/sink (sink-only, DWC3 peripheral); зарядка 228 мА, ADB | PD аппаратно нет (`pd-disable`) |
 | 56 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
-| 57 | **≈60 %** | PDC carrier configs | 25 в store / 312 в дереве | `/lib/firmware` | — | store: SEA/APAC + Tele2; 287 конфигов не загружены; PDC load → BundlingNotSupported | vendor PDC bundle / MCFG |
+| 57 | **≈80 %** | PDC carrier configs | 312 в `modem_a` + store 25 | `/image/modem_pr` | — | software-load → `BundlingNotSupported` (любой chunk); platform-load работает, но не тот тип; Tele2 auto-active | проверить SIM другого оператора |
 | 58 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
 | 59 | **≈40 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | libssc не отдаёт | поддержка в libssc |
 | 60 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
@@ -212,7 +212,7 @@
 
 - **SIM работает в обоих слотах** — slot 1: cold boot ~72 с, `systemctl restart ModemManager` ~32 с, физический hot-swap — re-bind, data за ~18 с; slot 2: cold boot ~72 с, `Primary GW slot 2`, `qmapmux0.0`, ping 0 %, HTTP 200. Старое «slot 2 data unsupported» опровергнуто 2026-12-01. voice/SMS и voice-audio (`q6voice`) не проверялись.
 - **APN / все операторы**: `mobile-broadband-provider-info` + `rain-apn.py` (MCC/MNC → APN) и `rain-cellular.timer` (каждые 20 с обновляет профиль `rain-cellular` и поднимает bearer). Проверены lookup для Tele2/MTS/Мегафон/Билайн; static netplan `90-NM-tele2.yaml` удалён. Cold boot с динамическим профилем ~111 с.
-- **PDC/carrier configs**: в PDC-store модема **25** конфигов (SEA/APAC + `tele2_russia` Active), в дереве `/lib/firmware` — **312** `mcfg_sw`, из них **287** не загружены (MTS, Beeline, Megafon, Motiv, Sberbank — только в дереве). ID store = SHA1 файла, сопоставление проверено `tools/pdc-coverage.py`. `qmicli --pdc-load-config` сегфолтится (баг libqmi: `g_free` на `GMappedFile`); собственный вызов получает `BundlingNotSupported`; сырой `mcfg_sw.mbn` в `mcfg.tmp` ломает регистрацию. Одиночная PDC-загрузка этой прошивкой не поддерживается — нужен vendor bundle/MCFG. Подробно: `docs/PDC-CARRIER-CONFIGS.md`.
+- **PDC/carrier configs**: **312** `mcfg_sw` лежат в самом модеме (`modem_a:/image/modem_pr/mcfg/configs`), PDC store (25) — кэш активированных (SEA/APAC + Tele2). Software-load через QMI на этой прошивке невозможен: последний чанк даёт `BundlingNotSupported` при любом размере (проверено `tools/pdc-load.c`); platform-load проходит, но это не тот тип (эксперимент удалён). `mcfg.tmp` не подаём — модем выбирает сам. Tele2 проверен, другие операторы — нужна SIM. Подробно: `docs/PDC-CARRIER-CONFIGS.md`.
 - **GPS-фикс** — только `$GPGSV` с SNR, без PRN/позиции; нужен обзор неба.
 - **NFC** — чтение работает: `nfc0`, SN100U auto-activation, активация через proprietary iface 0x80, полный дамп MIFARE Classic 1K (`tools/nfc-mfdump.c`). Запись/эмуляция и другие типы меток не тестировались; `neard` в свежем rootfs не ставится (не нужен для raw UAPI).
 - **Depth-камера** — парковка, кадров нет.
