@@ -19,9 +19,11 @@
 #   server — SUPL server (A-GPS needs it)
 #   mode   — MSB/MSA operation mode
 #
-# Ordering: the LOC calls disturb MM's own LOC session (its NMEA stream stops),
-# so the config is applied first and ModemManager is restarted afterwards,
-# then the location gathering is enabled for the final state.
+# Ordering: older MM builds stopped their NMEA stream after direct LOC calls and
+# needed a ModemManager restart.  That restart delayed the boot transaction by
+# ~75 s (MM is wanted by multi-user) and reset the data bearer, so it was
+# dropped after verifying (2026-12-02) that MM 1.25.95 keeps streaming NMEA when
+# location is disabled, the LOC calls are applied and location is re-enabled.
 #
 # A position fix still needs a sky view: behind window glass the engine
 # tracks ~10 SVs at 30-39 dBHz, reports GGA with fix quality 0 and no fix.
@@ -80,11 +82,9 @@ else
     log "rain-loc-tool not found — A-GPS config not applied"
 fi
 
-# The LOC calls above stop MM's NMEA stream; restart it before enabling.
-systemctl --no-block try-restart ModemManager.service
-sleep 45
-wait_modem || { log "modem did not come back"; exit 0; }
-
+# No ModemManager restart: verified that NMEA keeps flowing when location is
+# re-enabled after the LOC calls.  Restarting MM here used to hold back
+# multi-user.target and reset the cellular bearer during boot.
 enable_location
 mmcli -m 0 --location-status 2>/dev/null | grep -E "capabilities|enabled" | sed 's/^/  /' >&2
 

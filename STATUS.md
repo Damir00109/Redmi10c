@@ -36,7 +36,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 
 | Группа | Что именно |
 |---|---|
-| Загрузка | Linux 7.3 со слота `b`, `fastboot boot`; Android на слоте `a` не тронут |
+| Загрузка | Linux 7.3 со слота `b`, `fastboot boot`; Android на слоте `a` не тронут; boot 1:17 (kernel 10.5 с + userspace 1:07, без SIM) |
 | Экран | DSI 720×1650@60, panel `xinli-ft8006s`, MDSS/DPU/DSI, подсветка |
 | Ввод | тачскрин FT8006S (SPI, multitouch), Power/Volume (gpio-keys + PON), вибратор |
 | Хранилище | UFS 64 ГиБ (rootfs на `sda8`), microSD (rw, hot-plug CD gpio88) |
@@ -99,6 +99,9 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 - **UCM2**: `rain-ucm` (обёртка над `alsaucm -b -`), т.к. `alsaucm -c … set` сломан.
 - **Инструменты**: `tools/hw-matrix.sh` (30 проверок), `tools/collect-baseline.sh`,
   `tools/pdc-coverage.py`.
+- **Скорость загрузки**: убран перезапуск ModemManager из `rain-gps.service`
+  (NMEA продолжает идти без него) — boot 2:29 → **1:17**; замаскированы
+  `apt-daily*`/`unattended-upgrades`.
 - Полная история прошлого статуса: [`docs/STATUS-ARCHIVE-2026-10-20.md`](docs/STATUS-ARCHIVE-2026-10-20.md).
 
 ## Как перепроверить

@@ -248,7 +248,7 @@ fi
 sudo chown -R 0:0 "$RF/etc"
 sudo chmod 755 "$RF/etc"
 sudo chmod 600 "$RF/etc/netplan/"*.yaml 2>/dev/null || true
-sudo find "$RF/etc/systemd/system" -maxdepth 2 -type f \( -name "*.conf" -o -name "*.service" \) -exec chmod 644 {} + 2>/dev/null || true
+sudo find "$RF/etc/systemd/system" -maxdepth 2 -type f \( -name "*.conf" -o -name "*.service" -o -name "*.timer" \) -exec chmod 644 {} + 2>/dev/null || true
 sudo chmod 644 "$RF/etc/NetworkManager/conf.d/"*.conf "$RF/etc/pulse/system.pa" \
   "$RF/etc/environment" "$RF/etc/profile.d/"*.sh "$RF/etc/udev/rules.d/"*.rules 2>/dev/null || true
 [ -d "$RF/etc/bluetooth" ] && sudo chmod 555 "$RF/etc/bluetooth"
@@ -283,7 +283,9 @@ for u in NetworkManager-wait-online.service \
          secureboot-db.service vgauth.service \
          motd-news.timer update-notifier-download.timer update-notifier-motd.timer \
          xfs_scrub_all.timer mdcheck_continue.timer mdcheck_start.timer mdmonitor-oneshot.timer \
-         fwupd-refresh.timer sysstat.service sysstat-collect.timer sysstat-rotate.timer sysstat-summary.timer; do
+         fwupd-refresh.timer sysstat.service sysstat-collect.timer sysstat-rotate.timer sysstat-summary.timer \
+         apt-daily.service apt-daily.timer apt-daily-upgrade.service apt-daily-upgrade.timer \
+         unattended-upgrades.service; do
   sudo ln -sfn /dev/null "$RF/etc/systemd/system/${u}"
 done
 sudo mkdir -p "$RF/etc/NetworkManager/conf.d" "$RF/etc/cloud/cloud.cfg.d"
