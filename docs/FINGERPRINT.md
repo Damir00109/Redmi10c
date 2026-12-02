@@ -156,3 +156,29 @@ Android-слой (`libQSEEComAPI`) не нужен — его заменяет �
 2. keymaster64: заработает ли `0x205` blob в mainline (TA `keymaster64` надо
    тоже загрузить; ключи могут быть завязаны на Android attestation).
 3. Нужен ли QSEECom listener (PoC обходится polling'ом NAV — хороший знак).
+
+## Снято с Android (2026-12-02)
+
+Устройство в LineageOS 24 (Android 17), Magisk root, `adb`:
+
+| Параметр | Значение |
+|---|---|
+| QSEECOM | `qsee_version = 0x1402000`, `/dev/qseecom` 235:0 |
+| TA | `fpctzapp` загружен (id 4) и выгружен; **`sileadta` id 5 загружен** |
+| SPI | `spi_geni 4a80000.spi` (QUP6), IRQ `msmgpio 83 Edge silfp` |
+| Драйвер | `/dev/silead_fp` 508:0 (0777), `platform/0.silead_fp` |
+| keymaster | `0x205` blob: status `0xFF0000FF`, size 0 — **не получен** |
+| Chip ID | `0x6135a080` |
+| GET_VERSIONS `0x50` | `0x000f4638 0x000001ff` |
+| GET_OTP `0x39` | `0x789870a5 0x00240000 ... 0x00000004` |
+| IMG info `0x56` | `0x40 x 0x40`, `0x11001000` (64×64, 8 бит) |
+
+PoC `libsileadrun.so` на этом Android:
+- `start_app sileadta via /vendor/firmware_mnt/image` OK, `app_id=0` (get_app_info не заполнил);
+- init/capture прошли, кадр 4096 Б записан (max 110, 1026 ненулевых байт;
+  верхние строки с рисунком, остальное тёмное — палец приложен не в момент
+  захвата/сдвинут);
+- `SET_KEY_DATA` (`0x30`) вернул `0xfffffc0b` — keymaster blob не получен;
+  для шаблонов/шифрования это отдельная задача.
+
+Вывод: **TA грузится и test-capture работает**, keymaster-путь пока нет.
