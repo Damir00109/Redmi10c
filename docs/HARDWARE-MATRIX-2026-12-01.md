@@ -137,7 +137,7 @@
 | 36 | Акселерометр | **SC7A20** | SSC/ADSP | `sc7a20` | `ssccli` | X=0.002, Y=0.002, Z=9.801 м/с² | **FULL** |
 | 37 | ALS + proximity | **TMD2755** | SSC/ADSP | `tmd2755` | `ssccli`/iio-sensor-proxy | 114.7 лк; proximity FAR | **FULL** |
 | 38 | SAR | **ADUX1050** | SSC/ADSP | `SAR ADUX1050` | libssc не отдаёт | — | **LOW** |
-| 39 | Сканер отпечатка | **FPC** (rear) | SPI/GPIO | FingerprintProvider, `ro.boot.fpsensor=fpc` | драйвера нет | узла нет | **N/S** |
+| 39 | Сканер отпечатка | **Silead** (SPI `4a80000`, gpio83 IRQ) | SPI/GPIO | FingerprintProvider (`ro.boot.fpsensor=fpc` — проп чужой) | `silead_fp` + `/dev/qseecom-fp`, TA грузится | init/OTP/keymaster/IRQ OK; capture требует палец | **LOW** (auth/enroll) |
 | 40 | RTC | PM6125 RTC | SPMI | Android time | `rtc-pm8xxx` | `hwclock` = 1970 (read-only) | **FULL** (rtc-clock; hardware read-only) |
 | 41 | Thermal | TSENS | `4410000.tsens` | 40+ зон | 5 зон + cooling devices | battery 31.4, cpu 35.2, cpuss 36, gpu 34.5 °C | **FULL** |
 | 42 | USB3 | **DWC3** | `4e00000.usb` | `4e00000.dwc3`, adb | UDC, ADB/ACM | ADB работает, гаджет стабилен | **FULL** |
