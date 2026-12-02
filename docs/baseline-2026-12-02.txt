@@ -1,0 +1,188 @@
+
+##### DATE #####
+ср 02 дек 2026 06:06:29 UTC
+Wed Dec  2 06:06:29 UTC 2026
+ 06:06:29 up 3 min,  0 users,  load average: 0.31, 0.54, 0.25
+Linux rain-ubuntu 7.3.0-dirty #1 SMP PREEMPT Tue Dec  1 15:57:32 MSK 2026 aarch64 GNU/Linux
+
+##### CMDLINE #####
+console=tty0 console=ttyGS0,115200 console=ttyMSM0,115200n8 earlycon consoleblank=0 log_buf_len=2M pd_ignore_unused clk_ignore_unused fw_devlink=off deferred_probe_timeout=120 rcupdate.rcu_cpu_stall_timeout=20 rcupdate.rcu_cpu_stall_suppress=1
+
+##### SLOT #####
+Active slot: _b
+
+##### SYSTEMD #####
+running
+
+##### SERVICES_RUNNING #####
+ModemManager.service
+NetworkManager-dispatcher.service
+NetworkManager.service
+adbd.service
+bluetooth.service
+chrony.service
+dbus.service
+getty@tty1.service
+gnss-keepalive.service
+gnss-share.service
+hexagonrpcd-adsp-rootpd.service
+hexagonrpcd-adsp-sensorspd.service
+iio-sensor-proxy.service
+networkd-dispatcher.service
+polkit.service
+pulseaudio.service
+qrtr-ns.service
+rmtfs.service
+rsyslog.service
+ssh.service
+systemd-journald.service
+systemd-logind.service
+systemd-resolved.service
+systemd-udevd.service
+tqftpserv.service
+udisks2.service
+uim-hotplug.service
+unattended-upgrades.service
+upower.service
+user@1000.service
+wpa_supplicant.service
+
+##### SERVICES_FAILED #####
+
+##### REMOTEPROC #####
+modem: running
+adsp: running
+
+##### POWER #####
+DEVTYPE=power_supply
+POWER_SUPPLY_NAME=bms
+POWER_SUPPLY_TYPE=Battery
+POWER_SUPPLY_STATUS=Discharging
+POWER_SUPPLY_HEALTH=Good
+POWER_SUPPLY_PRESENT=1
+POWER_SUPPLY_TECHNOLOGY=Li-ion
+POWER_SUPPLY_CYCLE_COUNT=45
+POWER_SUPPLY_VOLTAGE_NOW=4277000
+POWER_SUPPLY_VOLTAGE_OCV=4421000
+POWER_SUPPLY_CURRENT_NOW=207000
+POWER_SUPPLY_CHARGE_FULL_DESIGN=5096000
+POWER_SUPPLY_CHARGE_FULL=4734000
+POWER_SUPPLY_CHARGE_NOW=3865000
+POWER_SUPPLY_ENERGY_FULL=19712000
+POWER_SUPPLY_ENERGY_NOW=16091000
+POWER_SUPPLY_CAPACITY=82
+POWER_SUPPLY_TEMP=284
+POWER_SUPPLY_TEMP_AMBIENT=294
+POWER_SUPPLY_TYPE=Battery
+POWER_SUPPLY_MODEL_NAME=sh366101
+---
+DEVTYPE=power_supply
+OF_NAME=smb1351
+OF_FULLNAME=/soc/geniqup@4ac0000/i2c@4a88000/smb1351@55
+OF_COMPATIBLE_0=summit,smb1351
+OF_COMPATIBLE_N=1
+POWER_SUPPLY_NAME=battery
+POWER_SUPPLY_TYPE=Battery
+POWER_SUPPLY_STATUS=Charging
+POWER_SUPPLY_CHARGE_TYPE=Fast
+POWER_SUPPLY_HEALTH=Good
+POWER_SUPPLY_PRESENT=1
+POWER_SUPPLY_TECHNOLOGY=Li-ion
+
+##### NET #####
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+wlan0            UP             192.168.0.146/24 fe80::c583:bd2a:b0f1:f613/64 
+rmnet_ipa0       DOWN           
+---
+Connected to 50:fe:39:e3:93:13 (on wlan0)
+	SSID: Xiaomi_E4C4
+	freq: 5220.0
+	RX: 780613 bytes (3309 packets)
+	TX: 13998 bytes (87 packets)
+	signal: -43 dBm
+
+##### STORAGE #####
+NAME        MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS
+sda           8:0    0 53.5G  0 disk 
+├─sda1        8:1    0    8K  0 part 
+├─sda2        8:2    0   32M  0 part /mnt/persist
+├─sda3        8:3    0    1M  0 part 
+├─sda4        8:4    0    2M  0 part 
+├─sda5        8:5    0  512K  0 part 
+├─sda6        8:6    0  512K  0 part 
+├─sda7        8:7    0  128M  0 part 
+├─sda8        8:8    0 19.1G  0 part /
+├─sda9        8:9    0  8.5G  0 part 
+├─sda10       8:10   0   64K  0 part 
+├─sda11       8:11   0   64K  0 part 
+├─sda12       8:12   0   16M  0 part 
+├─sda13       8:13   0  128M  0 part 
+├─sda14       8:14   0   16M  0 part 
+├─sda15       8:15   0    8M  0 part 
+└─sda16     259:0    0 23.6G  0 part 
+sdb           8:16   0    8M  0 disk 
+├─sdb1        8:17   0    7M  0 part 
+---
+SDINDDK4-64G    
+
+##### THERMAL #####
+battery: 28400
+bms: 28400
+cpu-thermal: 31800
+cpuss-thermal: 32100
+modem-thermal: 31000
+gpu-thermal: 31400
+
+##### AUDIO #####
+ 0 [XiaomiRedmi10C ]: qcm6490 - Xiaomi-Redmi10C
+                      Xiaomi-Redmi10C
+---
+0	auto_null	module-null-sink.c	s16le 2ch 44100Hz	SUSPENDED
+
+##### SENSORS #####
+active
+active
+inactive
+d 0
+
+##### I2C #####
+0-000c: dw9768
+0-0010: s5kjn1
+0-0051: at24
+1-0028: hi556
+1-003c: ov02b1b
+1-0051: at24
+1-0059: at24
+2-0028: wl2866d
+2-0055: sh366101-fg
+2-0058: aw87xxx-mini
+3-002a: nxp-nci_i2c
+3-0055: smb1351-charger
+3-0060: wusb3801
+
+##### INPUT #####
+gpio-vibrator
+pm8941_pwrkey
+pm8941_resin
+Xiaomi-Redmi10C Headset Jack
+gpio-keys
+fts_ts
+
+##### DMESG_ERR_WARN_COUNT #####
+65
+---
+[    2.930810] fs1599-mini 2-0034: i2c xfer len 3 failed: -6
+[    2.934561] fs1599-mini 2-0034: i2c xfer len 3 failed: -6
+[    2.938310] fs1599-mini 2-0034: i2c xfer len 3 failed: -6
+[    2.942073] fs1599-mini 2-0034: i2c xfer len 3 failed: -6
+[    2.945752] fs1599-mini 2-0034: i2c xfer len 3 failed: -6
+[    2.949292] fs1599-mini 2-0034: fs1599 reg_init failed: -6
+[    2.963310]  sysfs_warn_dup+0x64/0x80
+[    3.098403] fs1599-mini 2-0034: device_add_groups() failed
+[    3.619009] Bluetooth: hci0: Frame reassembly failed (-84)
+[    4.519882] qcom-q6afe aprsvc:service:4:4: cmd = 0x100f6 returned error = 0x1
+[    4.571364] faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+[    4.571393] cfg80211: failed to load regulatory.db
+[    7.513177] [FTS_TS/E]fts_check_bootid:read boot id(0x00 0x00) fail
+[   12.382848] systemd[1]: systemd-journald.service: (This warning is only shown for the first unit using IP firewalling.)
+[   28.643806] Bluetooth: hci0: Frame reassembly failed (-84)

@@ -32,6 +32,7 @@
 - `tools/fetch-firmware.sh` — скачивает проприетарные блобы из релиза `firmware-2026.09.25` (firmware/ + vendor-qcom/ для hexagonrpcd).
 - `tools/build-hexagonrpcd.sh` / `tools/build-libssc.sh` / `tools/build-iio-sensor-proxy.sh` — собирают userspace SSC (`hexagonrpcd` 0.5.0 и `ssccli`/`libssc` 0.4.4) из исходников в `sensors/bin` + `sensors/lib-glibc`; оба бинарника glibc, поэтому musl-рантайм после них удаляется. Требуют `meson`/`ninja`, aarch64-пакеты `libglib2.0-dev`, `libqmi-glib-dev`, `libprotobuf-c-dev` и ядерный UAPI `misc/fastrpc.h`. Третий собирает `iio-sensor-proxy` 3.9 с SSC-бэкендом (заменяет `rain-sensor-bridge.py`). Детали — `docs/SENSORS-SSC.md`.
 - `tools/rebuild-rescue.sh` — быстрая пересборка в уже настроенном дереве (initramfs через `zstd -19`, как build.sh — 2026-10-17).
+- `tools/hw-matrix.sh` — автопрогон железа на живой системе (30 проверок: systemd/CPU/GPU/DSI/ввод/питание/шины/радио/аудио/сенсоры/камеры/RTC/typec). `tools/collect-baseline.sh` — срез для диффа. `tools/pdc-coverage.py` — сопоставление PDC store с деревом `mcfg_sw`.
 - `tools/boot-and-check.sh` — загрузка + проверка.
 - `regen-patch.sh` — перегенерация `kernel.patch` из дерева `out/src/linux`.
 - Загрузка на устройство: `fastboot set_active b && fastboot reboot bootloader`, затем `fastboot boot out/boot-display-console-rescue.img` (слот B, ничего не прошивается; Android цел на слоте A; rootfs — Ubuntu на разделе `cust`). Лимит `fastboot boot` ~57.5 МиБ.
@@ -92,12 +93,16 @@
   `90-NM-tele2.yaml` **удалён**; lookup проверен для Tele2/MTS/Мегафон/Билайн.
   Cold boot с динамическим профилем ~111 с; watchdog проверяет реальный IPv4
   на `qmap` и перезапускает NetworkManager при залипшем bearer.
-- **PDC/carrier configs (2026-12-01):** полное дерево **317** `mcfg_sw` уже в
-  `/lib/firmware/qcom/sm6225/modem_pr/mcfg`; в PDC-store модема 25 конфигов.
-  `qmicli --pdc-load-config` сегфолтится (bug: `g_free` на `GMappedFile`);
-  `rain-pdc-tool` (libqmi PDC load) отправляет правильный SHA1-ID, но модем
-  отвечает `BundlingNotSupported` — одиночная PDC-загрузка не поддерживается.
-  Нужен vendor PDC-bundle/MCFG путь; модем сам выбирает конфиг из store.
+- **PDC/carrier configs (2026-12-02):** в дереве `/lib/firmware` **312**
+  `mcfg_sw`; в PDC-store модема **25** — SEA/APAC + `tele2_russia` (Active),
+  остальные **287** (включая MTS/Beeline/Megafon/Motiv/Sberbank) не загружены.
+  ID store = SHA1 файла, проверка — `tools/pdc-coverage.py` (см.
+  `docs/PDC-CARRIER-CONFIGS.md`). `qmicli --pdc-load-config` сегфолтится (баг
+  libqmi 1.38: `g_free` на буфере `GMappedFile`); свой вызов получает
+  `BundlingNotSupported`. Сырой `mcfg_sw.mbn` в `mcfg.tmp` ломает регистрацию,
+  пустой/отсутствующий — правильно. Нужен vendor PDC-bundle/MCFG путь.
+  **Следствие: APN работает для любого оператора, а carrier-конфиг в store —
+  только для 25; живая регистрация не-Tele2 SIM не проверялась.**
 - **Захват QMI на Android** (для таких расследований): `setprop persist.vendor.radio.adb_log_on 1` → **ребут** (проп читается при старте радио) → `adb logcat -b radio RILQ:V RILJ:V '*:S'` (qcril-трейс). Проверено: при hot-swap SIM Android шлёт только UIM-активацию подписки (`qcril_qmi_prov_activate_deactivate_app: Activate sub: slot N`, для слота 2 — `session_type 2`), никаких DMS/slot-mapping команд нет. Готовый лог: `/mnt/128/qmi_capture_simslot.log`.
 - **BT-аудио (A2DP) — работает, 2026-10-11**: причина, по которой sink не появлялся — `--disallow-module-loading` в `pulseaudio.service`: `module-bluez5-discover` грузит `module-bluez5-device` **динамически** при подключении ушей, а флаг это блокирует (`Failed to load module for device /org/bluez/hci0/dev_...`). Плюс конфликт двух инстансов PA (системный из overlay и юзерский `user@1000`, который поднимал `rain-bt-start.sh`) — дрались за BlueZ-профили. Исправлено: флаг убран, `pulseaudio.service` enabled, `rain-bt-start.sh` поднимает системный PA. Проверено: `bluez_sink.*.a2dp_sink` RUNNING, кодек SBC, музыка играет (`paplay --device=bluez_sink.<mac>.a2dp_sink file.mp3`, `PULSE_SERVER=unix:/var/run/pulse/native`). 
 - **Suspend/resume (2026-10-11)**: поддерживается только `s2idle` (`/sys/power/mem_sleep` = `[s2idle]`, deep нет). **С включённым Bluetooth suspend работает через шим** (2026-10-18): `rain-bt-suspend.service` (Before=sleep.target) отвязывает serdev перед сном, `rain-bt-resume.service` привязывает обратно; без шима было:: `hci_uart_qca serial0-0: PM: dpm_run_callback(): qca_suspend returns -110` → `PM: Some devices failed to suspend` → ядро отменяет сон. С **выключенным BT сон уходит и просыпается штатно** (проверено, пробуждение кнопкой Power). Нюанс (исправлено 2026-10-18): USB-гаджет (adb) после resume не возвращался — `adb` оставался `offline` до перезагрузки. Причина: контроллер DWC3/PHY переинициализируется, FunctionFS-эндпоинты пропадают, а `adbd` их сам не переоткрывает. Фикс — `usb-adb-resume.service` (действие `resume` в `usb-adb-gadget.sh`: unbind → restart adbd → bind), проверено кнопкой Power. Ещё два нюанса resume: (1) ADSP падал и перезапускался remoteproc'ом — **root-caused 2026-10-18: виновата удерживаемая fastrpc-сессия** (`hexagonrpcd`), а не питание и не отсутствие `subsys_notif`; лечится `rain-sensor-suspend.service` (гасит hexagonrpcd до сна) — после этого ADSP переживает resume и шквал ошибок исчезает; прежняя гипотеза про `subsys_notif`/LPI-рельсы не подтвердилась (у rpmpd-индексов LPI на этой платформе вообще неверные RPM-ресурсы, см. комментарий в `sm6225.dtsi`); (2) опрос зарядника/гейджа лез в i2c во время сна (`Transfer while suspended`) — переведён на `system_freezable_wq`. (3) Сенсоры после resume мертвы: краш `sensor_process` на DSP рвёт fastrpc (`Broken pipe`), оба `hexagonrpcd` деактивируются — лечится `rain-sensor-resume.service` (перезапуск rootpd/sensorspd после пробуждения). Все resume-хуки висят на `suspend.target`.

@@ -3,6 +3,10 @@
 Свежий прогон на живом устройстве. Инвентарь снят из **Android** (слот A),
 функциональные тесты — в **mainline Linux** (слот B, `fastboot boot`).
 
+**2026-12-02:** автопрогон `tools/hw-matrix.sh` — **30 OK, 0 FAIL, 1 skip**
+(SIM вынута). Таблица прогона — `docs/hw-matrix-2026-12-02.md`, базлайн —
+`docs/baseline-2026-12-02.txt`; сводка — `STATUS.md`.
+
 | Параметр | Значение |
 |---|---|
 | Модель | Xiaomi Redmi 10C, **220333QNY** |
@@ -73,11 +77,11 @@
 | 50 | **100 %** | SIM-слот 1 | UIM | — | `present` | SIM present, USIM ready, Primary GW slot 1; cold boot/MM restart/hot-swap OK | — |
 | 51 | **100 %** | LTE data | IPA/MPSS | QMI | `present` | qmapmux0.0 10.39.170.178/30, ping 0%, HTTP 200 | — |
 | 52 | **100 %** | SIM-слот 2 | UIM | — | `present` | SIM in slot 2, Primary GW slot 2, LTE data; cold boot verified | — |
-| 53 | **100 %** | APN / все операторы | mobile-broadband-provider-info | `serviceproviders.xml` | MCC/MNC | rain-apn.py: 25020/25001/25002/25099 OK; rain-cellular dynamic profile | — |
-| 54 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
-| 55 | **≈80 %** | USB-C role/PD | WUSB3801 | I2C `0x60` | 1-0060 | typec port0 host/source; port_type=sink не применяется | role-switch/PD |
-| 56 | **≈60 %** | PDC carrier configs | 317 × mcfg_sw | `/lib/firmware` | — | PDC store 25; custom load → BundlingNotSupported | vendor PDC bundle / MCFG |
-| 57 | **≈50 %** | NFC | SN100U / pn8x | I2C `0x2a` | NFC ON, HAL | `nfc0`, IRQ 70 | `neard`/MIFARE, tag-тест |
+| 53 | **100 %** | APN по MCC/MNC | mobile-broadband-provider-info | `serviceproviders.xml` | MCC/MNC | rain-apn.py: 25020/25001/25002/25099 OK; rain-cellular dynamic profile | — |
+| 54 | **100 %** | NFC (чтение) | SN100U | I2C `0x2a` | NFC ON, HAL | `nfc0`, IRQ 70; MIFARE Classic 1K, полный дамп | запись/эмуляция не тестировались |
+| 55 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
+| 56 | **≈80 %** | USB-C role/PD | WUSB3801 | I2C `0x60` | 1-0060 | typec port0 host/source; port_type=sink не применяется | role-switch/PD |
+| 57 | **≈60 %** | PDC carrier configs | 25 в store / 312 в дереве | `/lib/firmware` | — | store: SEA/APAC + Tele2; 287 конфигов не загружены; PDC load → BundlingNotSupported | vendor PDC bundle / MCFG |
 | 58 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
 | 59 | **≈40 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | libssc не отдаёт | поддержка в libssc |
 | 60 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
@@ -208,9 +212,9 @@
 
 - **SIM работает в обоих слотах** — slot 1: cold boot ~72 с, `systemctl restart ModemManager` ~32 с, физический hot-swap — re-bind, data за ~18 с; slot 2: cold boot ~72 с, `Primary GW slot 2`, `qmapmux0.0`, ping 0 %, HTTP 200. Старое «slot 2 data unsupported» опровергнуто 2026-12-01. voice/SMS и voice-audio (`q6voice`) не проверялись.
 - **APN / все операторы**: `mobile-broadband-provider-info` + `rain-apn.py` (MCC/MNC → APN) и `rain-cellular.timer` (каждые 20 с обновляет профиль `rain-cellular` и поднимает bearer). Проверены lookup для Tele2/MTS/Мегафон/Билайн; static netplan `90-NM-tele2.yaml` удалён. Cold boot с динамическим профилем ~111 с.
-- **PDC/carrier configs**: полное дерево **317** `mcfg_sw` файлов уже в `/lib/firmware/qcom/sm6225/modem_pr/mcfg`; в PDC-store модема предзагружено 25 конфигов. `qmicli --pdc-load-config` сегфолтится; свой `rain-pdc-tool` отправляет корректный SHA1-ID, но модем отвечает `BundlingNotSupported` — одиночная PDC-загрузка этой прошивкой не поддерживается. Нужен vendor PDC-bundle/MCFG-путь; модем сам выбирает конфиг из своего store.
+- **PDC/carrier configs**: в PDC-store модема **25** конфигов (SEA/APAC + `tele2_russia` Active), в дереве `/lib/firmware` — **312** `mcfg_sw`, из них **287** не загружены (MTS, Beeline, Megafon, Motiv, Sberbank — только в дереве). ID store = SHA1 файла, сопоставление проверено `tools/pdc-coverage.py`. `qmicli --pdc-load-config` сегфолтится (баг libqmi: `g_free` на `GMappedFile`); собственный вызов получает `BundlingNotSupported`; сырой `mcfg_sw.mbn` в `mcfg.tmp` ломает регистрацию. Одиночная PDC-загрузка этой прошивкой не поддерживается — нужен vendor bundle/MCFG. Подробно: `docs/PDC-CARRIER-CONFIGS.md`.
 - **GPS-фикс** — только `$GPGSV` с SNR, без PRN/позиции; нужен обзор неба.
-- **NFC** — в Linux есть только драйвер `nfc0`; `neard`/MIFARE-стек в свежем rootfs не установлен, метки не было.
+- **NFC** — чтение работает: `nfc0`, SN100U auto-activation, активация через proprietary iface 0x80, полный дамп MIFARE Classic 1K (`tools/nfc-mfdump.c`). Запись/эмуляция и другие типы меток не тестировались; `neard` в свежем rootfs не ставится (не нужен для raw UAPI).
 - **Depth-камера** — парковка, кадров нет.
 - **GT9764 AF** — не отвечает по I2C (вероятно, на этом экземпляре нет VCM).
 - **UCM**: это не баг конфига, а CLI-баг `alsaucm 1.2.15.2` — non-interactive `-c ... set` падает, batch `alsaucm -b -` работает. Добавлен `rain-ucm speaker|earpiece|mic|voicecall on|off`; проверено: UCM-маршрут открывает PCM и играет.
@@ -219,7 +223,7 @@
 - **Suspend/resume**: проверено `systemctl suspend` + WoWLAN + RTC fallback: `success=2 fail=0`, тот же `boot_id`; ADB, сенсоры и BT восстанавливаются. BT после resume дополнительно требует `rfkill unblock + hciconfig up` — добавлено в `rain-bt-resume` (`rain-bt-suspend.sh rebind`).
 - **RTC alarm**: `/sys/class/rtc/rtc0/wakealarm` **пишется** (`echo +45`), хотя `rtcwake` падает с `write error`; для wake-тестов использовать sysfs.
 - **ISP камер**: захват RAW — 100 %, но AE/AWB/цвет/LSC — отдельный userspace-проект; поэтому строка ISP ≈40 %. Демо-кадр при max exposure/gain остался тёмным (камера смотрела в тёмную поверхность), для оценки нужна освещённая сцена.
-- **USB-C role/PD**: `typec port0` показывает host/source, запись `port_type=sink` не применяется; data/charge работают (ADB + 500 мА). Это ограничение CC/железа, не быстрый фикс.
+- **USB-C role/PD**: `typec port0` показывает host/source, запись `port_type=sink` не применяется; data/charge работают (ADB + 500 мА). Проверено и в автопрогоне 2026-12-02. Это ограничение CC/железа, не быстрый фикс.
 - **Fingerprint** — Android HAL есть (FPC), в mainline драйвера нет.
 
 ## 5. Проверено: отсутствует / не подтверждено

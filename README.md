@@ -1,19 +1,20 @@
 # Redmi10c
 
 Mainline Linux на Xiaomi Redmi 10C (`rain`/`fog`, Qualcomm SM6225 «Khaje»):
-ядро + Ubuntu 26.04 на разделе `cust`, Android сохранён на слоте A (dual-boot).
+ядро **7.3** + Ubuntu 26.04.1 на разделе `cust`, Android сохранён на слоте A (dual-boot).
 
-Актуальный статус железа: [`STATUS.md`](STATUS.md). Заметки по граблям и
-находкам: [`AGENTS.md`](AGENTS.md).
+Актуальный статус: [`STATUS.md`](STATUS.md). Полная матрица по компонентам:
+[`docs/HARDWARE-MATRIX-2026-12-01.md`](docs/HARDWARE-MATRIX-2026-12-01.md).
+Заметки по граблям и находкам: [`AGENTS.md`](AGENTS.md).
 
 ## Что в репозитории
 
 | Каталог | Назначение |
 |---|---|
-| `kernel.patch`, `kernel.config`, `build.sh` | Ядро: единый патч поверх Linux `v7.1.5`, конфиг, сборка `Image.gz`+DTB+initramfs |
+| `kernel.patch`, `kernel.config`, `build.sh` | Ядро: единый патч поверх Linux `v7.3`, конфиг, сборка `Image.gz`+DTB+initramfs |
 | `initramfs/` | Rescue-initramfs (shell на экране и через USB ACM, без rootfs) |
 | `rootfs/` | **Ubuntu-rootfs**: `build-rootfs.sh`, `pivot-init` (mount `cust` → `switch_root`), `tools/rain-overlay/` (systemd-юниты, netplan, скрипты), `tools/rain-loc-tool.c` (A-GPS) |
-| `tools/` | `fetch-firmware.sh` (прошивки + sensors из релиза), `pack-firmware.sh`, `regen-patch.sh`, `boot-and-check.sh` |
+| `tools/` | `fetch-firmware.sh` (прошивки + sensors из релиза), `hw-matrix.sh` (30 проверок железа), `collect-baseline.sh`, `pdc-coverage.py`, `pack-firmware.sh`, `regen-patch.sh`, `boot-and-check.sh` |
 | `docs/` | Разборы bring-up (GPU, IPA, cellular, …) |
 
 ## Поддерживаемые устройства
@@ -37,7 +38,7 @@ sudo apt install git make python3 cpio gzip xz-utils zstd rsync \
 # 2. закрытые прошивки + sensors (hexagonrpcd/musl) — из GitHub-релиза
 tools/fetch-firmware.sh
 
-# 3. ядро: clone linux v7.1.5 -> kernel.patch -> Image.gz+DTB -> rescue boot.img
+# 3. ядро: clone linux v7.3 -> kernel.patch -> Image.gz+DTB -> rescue boot.img
 ./build.sh
 
 # 4. Ubuntu-rootfs (тяжело: apt в chroot) -> out/linux_rootfs.sparse.img
@@ -56,18 +57,23 @@ fastboot flash boot_b out/boot-linux.img && fastboot set_active b && fastboot re
 
 Экран 720×1650 (наш panel-драйвер + апстрим `msm`), GPU Adreno 610, тачскрин
 (мультитач), **все три кнопки**, Wi-Fi WCN3990, Bluetooth + **A2DP-аудио**,
-**аудио (динамик/провод)**, USB/ADB, UFS + SD, CPU/cpufreq, термалка (без
-троттлинга), зарядка, фонарик, вибро, suspend/resume, **сенсоры (SSC:
-акселерометр/свет/proximity)**, **модем + SIM** (LTE, data, hot-swap,
-автовыбор оператора), NetworkManager, **GPS-стек** (движок в модеме, MM
-Location + `gnss-share`, A-GPS-бандл из mainline). Не работает: камера,
-сканер отпечатков, GPS-фикс в помещении. Детали и ограничения — `STATUS.md`.
+**аудио (динамик/earpiece/микрофон/джек, UCM2)**, USB/ADB, UFS + SD, CPU/cpufreq,
+термалка (без троттлинга), зарядка + fuel gauge, фонарик/вспышка, вибро,
+suspend/resume, **сенсоры** (SSC: акселерометр/свет/proximity +
+`net.hadess.SensorProxy`), **модем + SIM в обоих слотах** (LTE data, hot-swap,
+primary-GW provisioning), **динамический APN** для любого оператора,
+NetworkManager, **NFC** (SN100U, чтение MIFARE Classic 1K), **камеры**
+(S5KJN1 50 МП и Hi556, RAW10 через CAMSS), **GPS-стек** (движок в модеме, MM
+Location + `gnss-share`, A-GPS-бандл). Не работает: сканер отпечатков, голос/SMS
+(не тестировались; аудио звонка требует `q6voice`), GPS-фикс без обзора неба,
+полный PDC-импорт carrier-конфигов. Детали — `STATUS.md` и
+`docs/PDC-CARRIER-CONFIGS.md`.
 
 ## Что внутри
 
 | Файл/папка | Назначение |
 |---|---|
-| `kernel.patch` | Единый патч поверх Linux `v7.1.5` с USB/PHY/DWC3/TypeC/UFS/pinctrl/clk/Bluetooth фиксами, bringup-драйверами зарядки/АКБ (`smb1351`, `sh366101`) и тачскрином (`fts_spi`) |
+| `kernel.patch` | Единый патч поверх Linux `v7.3` с USB/PHY/DWC3/TypeC/UFS/pinctrl/clk/Bluetooth фиксами, bringup-драйверами зарядки/АКБ (`smb1351`, `sh366101`) и тачскрином (`fts_spi`) |
 | `kernel.config` | Рабочий `.config` (USB/PHY/UFS/gadget включены, драйверы отключены по минимуму) |
 | `initramfs/display-console-rescue-init` | Initramfs: shell на экране (`/dev/console`) и через USB ACM (`/dev/ttyGS0`), без rootfs |
 | `initramfs/busybox.config` | Конфиг для статической сборки busybox под aarch64 |
@@ -153,7 +159,7 @@ cd Kernel_Redmi10c
 
 | Артефакт | Что это | Куда |
 |---|---|---|
-| `boot-linux.img` | ядро (`v7.1.5` + `kernel.patch`) + pivot-initramfs | `fastboot boot boot-linux.img` |
+| `boot-linux.img` | ядро (`v7.3` + `kernel.patch`) + pivot-initramfs | `fastboot boot boot-linux.img` |
 | `boot-display-console-rescue.img` | rescue-образ (консоль на экране и через USB ACM) | `fastboot boot` |
 | `linux_rootfs.sparse.img` | Ubuntu 26.04 | `fastboot flash cust …` |
 | `sha256sums.txt` | контрольные суммы | — |
