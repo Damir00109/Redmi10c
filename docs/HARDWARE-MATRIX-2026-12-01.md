@@ -83,15 +83,16 @@
 | 56 | **100 %** | USB-C роли | WUSB3801 + SMB1351 OTG | I2C `0x60` | 1-0060 | DRP+Try.SNK; **host/OTG проверен** с USB-C тач-дисплеем: WCH 1a86:e2e3 → hid-multitouch, ABS_MT-координаты; QSCRATCH override сбрасывается на host; питание — ручной boost | видео по Type-C невозможно (нет DP altmode, дисплей не передаёт данные по C); CC-автодетект — квирк |
 | 57 | **100 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | MM Location + `gnss-share` + `gnss-keepalive`; A-GPS (time/SUPL/MSB/XTRA); NMEA `$GPGSV/$GPGGA/$GPGSA` идут | — (фикс блокируют **глушилки в центре Москвы**; 29/30 этаж — максимум обзора; фильтрация спутников/глушилок — отдельная задача) |
 | 58 | **100 %** | PDC carrier configs | 312 в `modem_a` + store 25 | `/image/modem_pr` | — | активация/деактивация проверена: `YTL_Commercial` → Active, затем `tele2_russia` → Active; Tele2 (slot 2) active + LTE data (`qmapmux0.0` 10.122.102.54, ping 0 %); software-load новых конфигов → `BundlingNotSupported` | — (load ограничен прошивкой; другой оператор — нужна SIM) |
-| 59 | **≈70 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | `data_type=sar` найден, `ssccli --sensor sar` отдаёт 5 raw-значений (реагируют на руку) | прошивка не шлёт NEAR/FAR, нужен порог/калибровка |
-| 60 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
-| 61 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
-| 62 | **≈40 %** | Сканер отпечатка | Silead | SPI/GPIO | fingerprint HAL | mainline: `sileadta` грузится, init/OTP/keymaster/IRQ gpio83 OK; capture требует палец, `AUTH_STEP -1023` (coverage); шаблонов .dat нет | auth/coverage + enroll |
-| 63 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
-| 64 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
-| 65 | **N/T** | Голос/SMS | MPSS | QMI | `present` | не проверялось | не тестировались; voice audio требует q6voice |
-| 66 | **N/T** | HFP-звонки | WCN3990 | BT | профили HFP | не проверялось | нужна гарнитура |
-| 67 | **N/T** | GPS-фикс | MPSS | QMI | provider on | нет фикса: глушилки в центре Москвы (29/30 эт.) | нужен чистый эфир (вне центра/глушилок) |
+| 59 | **≈70 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | реестр `adux1050_0.proximity` + калибровка `reg_*`; `--sensor sar` нет, `--sensor proximity` = FAR; QMI `--sar-rf-get-state` = 0, set-state есть | выбрать ADUX1050 по UID/raw, порог NEAR/FAR, `rain-sar` → QMI SAR RF |
+| 60 | **≈50 %** | Voice call audio (q6voice) | QDSP6 CVP/CVS/MVM + q6voiced | ADSP APR `0x09/0x0A/0x0B` | QMI Voice/MM | q6voice-стек портирован на 7.3.5 (6 файлов), DT-сервисы и hostless `VoiceMMode1`; PCM `hw:0,4` появился | q6voiced + q6voice-микшеры/UCM (earpiece/mic), живой вызов |
+| 61 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
+| 62 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
+| 63 | **≈40 %** | Сканер отпечатка | Silead | SPI/GPIO | fingerprint HAL | mainline: `sileadta` грузится, init/OTP/keymaster/IRQ gpio83 OK; capture требует палец, `AUTH_STEP -1023` (coverage); шаблонов .dat нет | auth/coverage + enroll |
+| 64 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
+| 65 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
+| 66 | **N/T** | Голос/SMS | MPSS | QMI | `present` | не проверялось | не тестировались; voice audio требует q6voice |
+| 67 | **N/T** | HFP-звонки | WCN3990 | BT | профили HFP | не проверялось | нужна гарнитура |
+| 68 | **N/T** | GPS-фикс | MPSS | QMI | provider on | нет фикса: глушилки в центре Москвы (29/30 эт.) | нужен чистый эфир (вне центра/глушилок) |
 > **Удалены из таблицы реального железа**:
 > FSA4480 (выключен вендором), FS1599 (не распаян), FUSB303 (нода есть, чип не подтверждён),
 > bkl-bl/lcm-bias (ноды есть, чипы не подтверждены), гироскоп, магнитометр, ИК, Hall,

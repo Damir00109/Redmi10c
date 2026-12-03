@@ -148,7 +148,7 @@
   pulseaudio.socket` (в `build-rootfs.sh`), остаётся только system PA
   (`pulse`, `auth-anonymous=1`, `PULSE_SERVER=/var/run/pulse/native`).
   Проверено: звук играет, `module-bluez5` загружен один раз.
-- **SAR ADUX1050 (2026-12-02):** в SSC найден как `data_type=sar`
+- **SAR ADUX1050 (2026-12-03):** реестр сейчас отдаёт его как **`proximity`** (`adux1050_0.proximity`), поэтому `ssccli --sensor sar` → `No 'sar' sensor available`, а `--sensor proximity` стабильно `FAR` (закрытие верха спереди/сзади NEAR не даёт). QMI SAR RF при этом рабочий: `--sar-rf-get-state` = 0, `--sar-rf-set-state` есть. Чтобы добить — выбрать ADUX1050 по UID/raw (libssc), снять порог NEAR/FAR и гнать в QMI SAR RF. Старое (2026-12-02): в SSC найден как `data_type=sar`
   («SAR ADUX1050», vendor analog_devices_inc); libssc его не знал. Добавлен
   `ssccli --sensor sar` (патч `patches/libssc-sar.patch`): сенсор открывается,
   в on-change режиме при поднесении руки приходят `msg_id=1025` —
@@ -251,6 +251,13 @@
   консистентность; NMEA-фильтр только детектит, фикс не восстановит).
 - **`gnss-keepalive` — обязателен (2026-10-11)**: `gnss-share` **глушит приёмник, когда отключается последний клиент** — поэтому `mmcli -m 0 --location-get` после первого чтения отдаёт пустоту (NMEA перестаёт поступать), и фикс, которому нужны минуты непрерывного трекинга, не может состояться. `gnss-keepalive.service` (`/usr/local/sbin/gnss-keepalive`) держит сокет открытым постоянно и пишет NMEA в `/var/log/gnss-nmea.log`. Проверено: с ним MM отдаёт NMEA непрерывно. Фикса всё равно нет: после 5 мин непрерывного трекинга `$GPGSA` пустой (ни одного SV), `$GPGSV` без PRN (только SNR 37–41) → движок в acquisition и не захватывает спутники. Остаётся либо условия приёма (стекло), либо созвездия: `Set GNSS Constellation` в libqmi **не реализован** (ни в .so, ни в заголовках), нужен сырой QMI.
 - Известные мелочи: `hci0 Frame reassembly failed` — безвредный шум; `fastboot`+`upower`+`fake-hwclock` поставлены в rootfs.
+
+- **q6voice / голосовые звонки (2026-12-03):** порт стека из `pulpoff/linux-surya` (7.2.10) в 7.3.5: `q6cvp/q6cvs/q6mvm/q6voice-common/q6voice/q6voice-dai` +
+  `CONFIG_SND_SOC_QDSP6_Q6VOICE(_DAI)=y`. DT: APR-сервисы `0x09/0x0A/0x0B`
+  (`q6mvm/cvs/cvp`), `q6voicedai`/`dai@1=VOICEMMODE1`, hostless линк
+  `VoiceMMode1`. Собралось, PCM `hw:0,4` есть. Осталось: `q6voiced`
+  (tinyalsa+libdbus), q6voice-микшеры/UCM (earpiece/mic), живой вызов через
+  MM/QMI Voice. SIM для порта не нужна; для звонка нужна.
 
 ## Грабли (важно)
 
