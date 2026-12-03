@@ -308,6 +308,16 @@
   `EEPROMDriverData` есть, но их структуры парсер пока не декодирует
   (нужна спецификация/расширение). Подробно: `docs/CAMERA-CHROMATIX.md`.
 
+- **Depth: кадры пошли (2026-12-03):** точная вендорская init-таблица (70 regs
+  из Android cam_cci) + pre-block page6 `0x21=0/0x2f=1` + CSIPHY combo-режим
+  (только lane 2/3, `lane_regs_sm6225_combo_clk3`) дают 3×1600×1200 RAW10 на
+  `/dev/video8` (csiphy1→csid2→vfe2) и `/dev/video0`. Тест-паттерн `0x63=1`
+  виден целиком. Но реальная картинка — верх 0x3FF / низ 0x000 (не зависит от
+  экспозиции/усиления); в Android ISP даёт нормальное ч/б изображение. Питание
+  (WL2866D AVDD1, s6/s7, EN), PHY, CSID/VFE, формат исключены. Гипотезы: HDR/
+  DCG-режим или OTP-калибровка сенсора. После захвата media-граф «busy» до
+  перезагрузки. Подробно: `docs/CAMERA-DEPTH.md`.
+
 ## Камеры (SM6225 CAMSS/TFE) — bring-up 2026-10-11
 
 Железо (из Android-пропов + стокового dtbo `fdt-stock-fog.dts`):

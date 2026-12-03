@@ -169,10 +169,10 @@ index 000000000..b709124c7
 +};
 diff --git a/arch/arm64/boot/dts/qcom/sm6225-xiaomi-fog.dts b/arch/arm64/boot/dts/qcom/sm6225-xiaomi-fog.dts
 new file mode 100644
-index 000000000..a0df2ac11
+index 000000000..c25f653e4
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm6225-xiaomi-fog.dts
-@@ -0,0 +1,1505 @@
+@@ -0,0 +1,1512 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Copyright (c) 2026 Damir00109 <internet00109@gmail.com>
@@ -625,16 +625,23 @@ index 000000000..a0df2ac11
 +	 * it low only the module EEPROM at 0x59 answers on CCI1, with it
 +	 * high the sensor answers at 0x3c.
 +	 *
-+	 * gpio67 is left alone: the stock camera DT never claims it either
-+	 * (the vendor sensor node only lists gpio21/65/66), so the pin keeps
-+	 * the state the bootloader left it in.  Driving it here changed the
-+	 * CSI mux state compared to stock.
++	 * gpio67 is the mux select (stock cam_sensor_csi_mux_sel).  The
++	 * vendor sleep state pulls it low, and an earlier probe showed the
++	 * only CSIPHY1 activity with SEL=0; drive it low explicitly instead
++	 * of leaving it to the bootloader (which leaves it high).
 +	 */
 +	csi_mux_oe_hog: csi-mux-oe-hog {
 +		gpio-hog;
 +		gpios = <66 GPIO_ACTIVE_HIGH>;
 +		output-high;
 +		line-name = "csi-mux-oe";
++	};
++
++	csi_mux_sel_hog: csi-mux-sel-hog {
++		gpio-hog;
++		gpios = <67 GPIO_ACTIVE_HIGH>;
++		output-low;
++		line-name = "csi-mux-sel";
 +	};
 +
 +	/* NFC IRQ (stock nq@2a qcom,nq-irq = gpio70) */
@@ -12148,10 +12155,10 @@ index de573cee4..58a7ce80c 100644
  	.probe = hi556_probe,
 diff --git a/drivers/media/i2c/ov02b1b.c b/drivers/media/i2c/ov02b1b.c
 new file mode 100644
-index 000000000..d77a29095
+index 000000000..4e1757c84
 --- /dev/null
 +++ b/drivers/media/i2c/ov02b1b.c
-@@ -0,0 +1,1060 @@
+@@ -0,0 +1,1035 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Omnivision OV02B1B Camera Sensor driver
@@ -12260,88 +12267,58 @@ index 000000000..d77a29095
 +}
 +
 +static const struct cci_reg_sequence ov02b1b_init_regs[] = {
++	/* Vendor pre-init block (cam_cci log): page 6, analog/MIPI setup. */
++	{ CCI_REG8(0xfd), 0x06 },
++	{ CCI_REG8(0x21), 0x00 },
++	{ CCI_REG8(0x2f), 0x01 },
 +	{ CCI_REG8(0xfd), 0x00 },
 +	{ CCI_REG8(0xfc), 0x01 },
-+	{ CCI_REG8(0xfd), 0x00 },
 +	{ CCI_REG8(0x24), 0x03 },
-+	{ CCI_REG8(0x25), 0x0c },
 +	{ CCI_REG8(0x29), 0x02 },
-+	{ CCI_REG8(0x2a), 0x31 },
-+	{ CCI_REG8(0x2b), 0x05 },
 +	{ CCI_REG8(0x1e), 0x17 },
 +	{ CCI_REG8(0x33), 0x07 },
 +	{ CCI_REG8(0x35), 0x07 },
 +	{ CCI_REG8(0x4a), 0x0c },
 +	{ CCI_REG8(0x3a), 0x05 },
-+	{ CCI_REG8(0x3b), 0x02 },
 +	{ CCI_REG8(0x3e), 0x00 },
 +	{ CCI_REG8(0x46), 0x01 },
 +	{ CCI_REG8(0x6d), 0x03 },
++	{ CCI_REG8(0x6f), 0x55 },
 +	{ CCI_REG8(0xfd), 0x01 },
 +	{ CCI_REG8(0x0e), 0x02 },
-+	{ CCI_REG8(0x0f), 0x1a },
 +	{ CCI_REG8(0x18), 0x00 },
 +	{ CCI_REG8(0x22), 0xff },
-+	{ CCI_REG8(0x23), 0x02 },
 +	{ CCI_REG8(0x17), 0x2c },
 +	{ CCI_REG8(0x19), 0x20 },
 +	{ CCI_REG8(0x1b), 0x06 },
-+	{ CCI_REG8(0x1c), 0x04 },
 +	{ CCI_REG8(0x20), 0x03 },
 +	{ CCI_REG8(0x30), 0x01 },
 +	{ CCI_REG8(0x33), 0x01 },
 +	{ CCI_REG8(0x31), 0x0a },
-+	{ CCI_REG8(0x32), 0x09 },
 +	{ CCI_REG8(0x38), 0x01 },
-+	{ CCI_REG8(0x39), 0x01 },
-+	{ CCI_REG8(0x3a), 0x01 },
-+	{ CCI_REG8(0x3b), 0x01 },
 +	{ CCI_REG8(0x4f), 0x04 },
 +	{ CCI_REG8(0x4e), 0x05 },
 +	{ CCI_REG8(0x50), 0x01 },
 +	{ CCI_REG8(0x35), 0x0c },
 +	{ CCI_REG8(0x45), 0x2a },
-+	{ CCI_REG8(0x46), 0x2a },
-+	{ CCI_REG8(0x47), 0x2a },
-+	{ CCI_REG8(0x48), 0x2a },
 +	{ CCI_REG8(0x4a), 0x2c },
-+	{ CCI_REG8(0x4b), 0x2c },
-+	{ CCI_REG8(0x4c), 0x2c },
-+	{ CCI_REG8(0x4d), 0x2c },
 +	{ CCI_REG8(0x56), 0x3a },
-+	{ CCI_REG8(0x57), 0x0a },
-+	{ CCI_REG8(0x58), 0x24 },
-+	{ CCI_REG8(0x59), 0x20 },
-+	{ CCI_REG8(0x5a), 0x0a },
-+	{ CCI_REG8(0x5b), 0xff },
 +	{ CCI_REG8(0x37), 0x0a },
 +	{ CCI_REG8(0x42), 0x0e },
 +	{ CCI_REG8(0x68), 0x90 },
-+	{ CCI_REG8(0x69), 0xcd },
-+	{ CCI_REG8(0x6a), 0x8f },
 +	{ CCI_REG8(0x7c), 0x0a },
-+	{ CCI_REG8(0x7d), 0x0a },
-+	{ CCI_REG8(0x7e), 0x0a },
-+	{ CCI_REG8(0x7f), 0x08 },
 +	{ CCI_REG8(0x83), 0x14 },
-+	{ CCI_REG8(0x84), 0x14 },
 +	{ CCI_REG8(0x86), 0x14 },
-+	{ CCI_REG8(0x87), 0x07 },
-+	{ CCI_REG8(0x88), 0x0f },
 +	{ CCI_REG8(0x94), 0x02 },
 +	{ CCI_REG8(0x98), 0xd1 },
 +	{ CCI_REG8(0xfe), 0x02 },
 +	{ CCI_REG8(0xfd), 0x03 },
 +	{ CCI_REG8(0x97), 0x6c },
-+	{ CCI_REG8(0x98), 0x60 },
-+	{ CCI_REG8(0x99), 0x60 },
-+	{ CCI_REG8(0x9a), 0x6c },
 +	{ CCI_REG8(0xa1), 0x40 },
 +	{ CCI_REG8(0xaf), 0x04 },
 +	{ CCI_REG8(0xb1), 0x40 },
 +	{ CCI_REG8(0xae), 0x0d },
 +	{ CCI_REG8(0x88), 0x5b },
-+	{ CCI_REG8(0x89), 0x7c },
 +	{ CCI_REG8(0xb4), 0x05 },
 +	{ CCI_REG8(0x8c), 0x40 },
 +	{ CCI_REG8(0x8e), 0x40 },
@@ -12352,37 +12329,34 @@ index 000000000..d77a29095
 +	{ CCI_REG8(0xfd), 0x00 },
 +	{ CCI_REG8(0x5a), 0x15 },
 +	{ CCI_REG8(0x74), 0x01 },
-+};
-+
-+static const struct cci_reg_sequence ov02b1b_1600x1200_regs[] = {
 +	{ CCI_REG8(0xfd), 0x00 },
-+	{ CCI_REG8(0x28), 0x00 },
-+	{ CCI_REG16(0x4f), 0x0640 },
-+	{ CCI_REG16(0x51), 0x04b0 },
++	{ CCI_REG8(0x50), 0x40 },
++	{ CCI_REG8(0x52), 0xb0 },
 +	{ CCI_REG8(0xfd), 0x01 },
-+	{ CCI_REG16(0x02), 0x0070 },
-+	{ CCI_REG16(0x04), 0x0010 },
-+	{ CCI_REG16(0x06), 0x0320 },
-+	{ CCI_REG16(0x08), 0x04b0 },
-+	{ CCI_REG16(0x16), 0x002c },
-+	{ CCI_REG8(0x6c), 0x00 },
-+	{ CCI_REG8(0xfe), 0x02 },
++	{ CCI_REG8(0x03), 0x70 },
++	{ CCI_REG8(0x05), 0x10 },
++	{ CCI_REG8(0x07), 0x20 },
++	{ CCI_REG8(0x09), 0xb0 },
++	{ CCI_REG8(0xfd), 0x01 },
++	{ CCI_REG8(0x14), 0x00 },
 +	{ CCI_REG8(0xfd), 0x03 },
 +	{ CCI_REG8(0xfb), 0x01 },
 +};
 +
++static const struct cci_reg_sequence ov02b1b_1600x1200_regs[] = {
++	/* Vendor mode/acquire block is only the page-3 select; the window
++	 * and PLL are already programmed by the init block. */
++	{ CCI_REG8(0xfd), 0x03 },
++};
++
 +static const struct cci_reg_sequence ov02b1b_streamon_regs[] = {
-+	/*
-+	 * Vendor stream-start block, captured from cam_cci.  The exposure must
-+	 * not exceed the frame length (1238 lines for 1600x1200), otherwise the
-+	 * sensor never starts delivering frames.
-+	 */
++	/* Vendor stream-start block (cam_cci capture, Android). */
 +	{ CCI_REG8(0xfd), 0x01 },
 +	{ CCI_REG8(0xfd), 0x01 },
-+	{ CCI_REG8(0x22), 0x1f },
-+	{ CCI_REG8(0x14), 0x00 },
-+	{ CCI_REG8(0x0f), 0xd6 },
-+	{ CCI_REG8(0x0e), 0x04 },
++	{ CCI_REG8(0x22), 0x38 },
++	{ CCI_REG8(0x14), 0x01 },
++	{ CCI_REG8(0x0f), 0x0b },
++	{ CCI_REG8(0x0e), 0x06 },
 +	{ CCI_REG8(0x9b), 0x40 },
 +	{ CCI_REG8(0xfe), 0x02 },
 +	{ CCI_REG8(0xfd), 0x00 },
@@ -12541,11 +12515,6 @@ index 000000000..d77a29095
 +	if (ret)
 +		return ret;
 +
-+	/* Apply customized values from user */
-+	ret = __v4l2_ctrl_handler_setup(ov02b1b->subdev.ctrl_handler);
-+	if (ret)
-+		return ret;
-+
 +	/* Vendor writes the mode/PLL block at acquire and the stream
 +	 * registers ~80 ms later at start_dev; give the PLL time to
 +	 * lock before touching the stream registers. */
@@ -12554,6 +12523,17 @@ index 000000000..d77a29095
 +	ov02b1b_debug_dump_registers(ov02b1b);
 +
 +	ret = cci_multi_reg_write(ov02b1b->regmap, ov02b1b_streamon_regs, ARRAY_SIZE(ov02b1b_streamon_regs), NULL);
++	if (ret)
++		return ret;
++
++	/*
++	 * Apply user/default controls AFTER the vendor stream-start block:
++	 * that block carries the exposure/VTS values of the Android capture
++	 * moment, and applying the controls before it meant the block always
++	 * overwrote them with that stale state (exposure 0x060b > frame
++	 * length), which made the sensor emit a broken half-frame pattern.
++	 */
++	ret = __v4l2_ctrl_handler_setup(ov02b1b->subdev.ctrl_handler);
 +	if (ret)
 +		return ret;
 +
@@ -13032,6 +13012,8 @@ index 000000000..d77a29095
 +	}
 +	usleep_range(4000, 5000);
 +
++
++
 +	ret = clk_prepare_enable(ov02b1b->mclk);
 +	if (ret < 0) {
 +		dev_err(dev, "failed to enable mclk\n");
@@ -13306,7 +13288,7 @@ index 48459b46a..a2dbf3ce6 100644
  
  const struct csid_formats csid_formats_4_1 = {
 diff --git a/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c b/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
-index dac8d2ecf..272a0d08a 100644
+index dac8d2ecf..faf7fbb50 100644
 --- a/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
 +++ b/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
 @@ -14,6 +14,7 @@
@@ -13317,7 +13299,7 @@ index dac8d2ecf..272a0d08a 100644
  
  #define CSIPHY_3PH_LNn_CFG1(n)			(0x000 + 0x100 * (n))
  #define CSIPHY_3PH_LNn_CFG1_SWI_REC_DLY_PRG	(BIT(7) | BIT(6))
-@@ -519,6 +520,152 @@ csiphy_lane_regs lane_regs_sm6350[] = {
+@@ -519,6 +520,165 @@ csiphy_lane_regs lane_regs_sm6350[] = {
  	{0x0000, 0x00, 0x00, CSIPHY_DNP_PARAMS},
  };
  
@@ -13427,26 +13409,36 @@ index dac8d2ecf..272a0d08a 100644
 +};
 +
 +/*
-+ * GEN2 1.2.1 2PH, SM6225 (Khaje) clock lane on lane 3: the stock driver runs
-+ * this sensor in DPHY combo mode and programs lane 3 (block 0x600) as the
-+ * clock lane instead of the dedicated clock block 0x700.
++ * GEN2 1.2.1 2PH, SM6225 (Khaje) combo mode: the CSI mux routes the 1-lane
++ * depth sensor to lane 2 (data) and lane 3 (clock).  The stock driver in
++ * combo mode programs ONLY those two lane blocks and leaves blocks 0x000,
++ * 0x200, 0x700 and the 0x800 common-bit untouched; the values below are the
++ * final register state captured from the working stock stack (cam_io_phy_dump,
++ * cam sprite 2026-12-03), so reproduce exactly that, not the generic table.
 + */
 +static const struct
-+csiphy_lane_regs lane_regs_sm6225_clk3[] = {
-+	/*
-+	 * Combo mode bits for the 1-lane sensor case (lane_mask 0x18 in the
-+	 * stock driver): LN2 CFG10 carries 0x0a, which the generic table
-+	 * leaves at zero.
-+	 */
-+	{0x0428, 0x0A, 0x00, CSIPHY_DEFAULT_PARAMS},
-+	/* Per-lane skew calibration values from the stock dump. */
-+	{0x04C4, 0x40, 0x00, CSIPHY_DEFAULT_PARAMS},
-+	{0x06C4, 0x45, 0x00, CSIPHY_DEFAULT_PARAMS},
-+	/* Data lane 2 timer block, from the stock combo-mode table. */
++csiphy_lane_regs lane_regs_sm6225_combo_clk3[] = {
++	/* data lane 2 block (0x400) */
++	{0x0430, 0x00, 0x00, CSIPHY_DEFAULT_PARAMS},
 +	{0x0B00, 0x05, 0x00, CSIPHY_DEFAULT_PARAMS},
 +	{0x0B08, 0x10, 0x00, CSIPHY_DEFAULT_PARAMS},
 +	{0x0B04, 0x00, 0x00, CSIPHY_DEFAULT_PARAMS},
 +	{0x0B04, 0x07, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x0404, 0x0C, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x042C, 0x01, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x0434, 0x07, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x0410, 0x02, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x041C, 0x08, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x043C, 0xB8, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x0408, 0x10, 0x00, CSIPHY_SETTLE_CNT_LOWER_BYTE},
++	{0x0400, 0x8D, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x0438, 0xFE, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x0414, 0x80, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x0428, 0x0A, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x0494, 0x00, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x04B4, 0x80, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x04C4, 0x40, 0x00, CSIPHY_DEFAULT_PARAMS},
++	/* clock lane 3 block (0x600), from the combo-mode table */
 +	{0x0630, 0x00, 0x00, CSIPHY_DEFAULT_PARAMS},
 +	{0x0C00, 0x05, 0x00, CSIPHY_DEFAULT_PARAMS},
 +	{0x0C08, 0x10, 0x00, CSIPHY_DEFAULT_PARAMS},
@@ -13464,13 +13456,16 @@ index dac8d2ecf..272a0d08a 100644
 +	{0x0638, 0x1F, 0x00, CSIPHY_DEFAULT_PARAMS},
 +	{0x0614, 0x80, 0x00, CSIPHY_DEFAULT_PARAMS},
 +	{0x0628, 0x0E, 0x00, CSIPHY_DEFAULT_PARAMS},
-+	{0x0624, 0x00, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x0694, 0x00, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x06B4, 0x80, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x06C4, 0x47, 0x00, CSIPHY_DEFAULT_PARAMS},
++	{0x0884, 0x01, 0x00, CSIPHY_DEFAULT_PARAMS},
 +};
 +
  /* 14nm 2PH v 2.0.1 2p5Gbps 4 lane DPHY mode */
  static const struct
  csiphy_lane_regs lane_regs_qcm2290[] = {
-@@ -1084,11 +1231,12 @@ static void csiphy_gen1_config_lanes(struct csiphy_device *csiphy,
+@@ -1084,11 +1244,12 @@ static void csiphy_gen1_config_lanes(struct csiphy_device *csiphy,
  	writel_relaxed(val, csiphy->base + CSIPHY_3PH_LNn_MISC1(l));
  }
  
@@ -13487,7 +13482,7 @@ index dac8d2ecf..272a0d08a 100644
  	u32 val;
  
  	for (i = 0; i < array_size; i++, r++) {
-@@ -1111,6 +1259,26 @@ static void csiphy_gen2_config_lanes(struct csiphy_device *csiphy,
+@@ -1111,6 +1272,29 @@ static void csiphy_gen2_config_lanes(struct csiphy_device *csiphy,
  	}
  }
  
@@ -13497,24 +13492,27 @@ index dac8d2ecf..272a0d08a 100644
 +{
 +	struct csiphy_lanes_cfg *c = &cfg->csi2->lane_cfg;
 +
++	/*
++	 * Combo mode (clock lane 3): the stock driver programs only the two
++	 * lane blocks the mux actually uses.  Programming the generic table
++	 * as well would set up the unused lanes and the dedicated clock block
++	 * 0x700, which the combo sensor never uses.
++	 */
++	if (c->clk.pos == 3) {
++		csiphy_write_lane_regs(csiphy, lane_regs_sm6225_combo_clk3,
++				       ARRAY_SIZE(lane_regs_sm6225_combo_clk3),
++				       settle_cnt);
++		return;
++	}
++
 +	csiphy_write_lane_regs(csiphy, csiphy->regs->lane_regs,
 +			       csiphy->regs->lane_array_size, settle_cnt);
-+
-+	/*
-+	 * The CSI mux on Khaje routes some sensors to lane 3 as the clock lane,
-+	 * which the stock driver programs as DPHY combo mode.  Replace the lane
-+	 * 3 block with the clock lane programming in that case.
-+	 */
-+	if (c->clk.pos == 3)
-+		csiphy_write_lane_regs(csiphy, lane_regs_sm6225_clk3,
-+				       ARRAY_SIZE(lane_regs_sm6225_clk3),
-+				       settle_cnt);
 +}
 +
  static u8 csiphy_get_lane_mask(struct csiphy_lanes_cfg *lane_cfg)
  {
  	u8 lane_mask;
-@@ -1160,7 +1328,23 @@ static void csiphy_lanes_enable(struct csiphy_device *csiphy,
+@@ -1160,7 +1344,23 @@ static void csiphy_lanes_enable(struct csiphy_device *csiphy,
  
  	settle_cnt = csiphy_settle_cnt_calc(link_freq, csiphy->timer_clk_rate);
  
@@ -13539,7 +13537,7 @@ index dac8d2ecf..272a0d08a 100644
  	for (i = 0; i < c->num_data; i++)
  		val |= BIT(c->data[i].pos * 2);
  
-@@ -1180,10 +1364,23 @@ static void csiphy_lanes_enable(struct csiphy_device *csiphy,
+@@ -1180,10 +1380,23 @@ static void csiphy_lanes_enable(struct csiphy_device *csiphy,
  		       CSIPHY_3PH_CMN_CSI_COMMON_CTRLn(regs->offset, 0));
  
  	if (csiphy_is_gen2(csiphy->camss->res->version))
@@ -13564,7 +13562,7 @@ index dac8d2ecf..272a0d08a 100644
  	/* IRQ_MASK registers - disable all interrupts */
  	for (i = 11; i < 22; i++) {
  		writel_relaxed(0, csiphy->base +
-@@ -1196,6 +1393,8 @@ static void csiphy_lanes_disable(struct csiphy_device *csiphy,
+@@ -1196,6 +1409,8 @@ static void csiphy_lanes_disable(struct csiphy_device *csiphy,
  {
  	struct csiphy_device_regs *regs = csiphy->regs;
  
@@ -13573,7 +13571,7 @@ index dac8d2ecf..272a0d08a 100644
  	writel_relaxed(0, csiphy->base +
  			  CSIPHY_3PH_CMN_CSI_COMMON_CTRLn(regs->offset, 5));
  
-@@ -1203,11 +1402,31 @@ static void csiphy_lanes_disable(struct csiphy_device *csiphy,
+@@ -1203,11 +1418,31 @@ static void csiphy_lanes_disable(struct csiphy_device *csiphy,
  			  CSIPHY_3PH_CMN_CSI_COMMON_CTRLn(regs->offset, 6));
  }
  
@@ -13605,7 +13603,7 @@ index dac8d2ecf..272a0d08a 100644
  	regs = devm_kmalloc(dev, sizeof(*regs), GFP_KERNEL);
  	if (!regs)
  		return -ENOMEM;
-@@ -1223,6 +1442,11 @@ static int csiphy_init(struct csiphy_device *csiphy)
+@@ -1223,6 +1458,11 @@ static int csiphy_init(struct csiphy_device *csiphy)
  		break;
  	case CAMSS_2290:
  	case CAMSS_6150:
@@ -15483,10 +15481,10 @@ index 000000000..504481821
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/misc/wl2866d.c b/drivers/misc/wl2866d.c
 new file mode 100644
-index 000000000..b9639bc66
+index 000000000..cb3ea8e63
 --- /dev/null
 +++ b/drivers/misc/wl2866d.c
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,99 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Omnivision WL2866D 4-channel camera LDO driver (bring-up variant).
@@ -15508,12 +15506,15 @@ index 000000000..b9639bc66
 +#define WL2866D_ID		0x64
 +#define WL2866D_ID_ALT		0x55
 +
++
++
 +static int wl2866d_probe(struct i2c_client *client)
 +{
 +	struct device *dev = &client->dev;
 +	struct gpio_desc *iov;
 +	u8 inits[64];
 +	int n, i, id, ret;
++
 +
 +	/* Chip enable + camera IO voltage switch. */
 +	ret = PTR_ERR_OR_ZERO(devm_gpiod_get_optional(dev, "en",
