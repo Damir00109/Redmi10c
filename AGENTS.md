@@ -165,15 +165,20 @@
   запись — 218-байтный `00 40 ...` (это успех, не ошибка). Проверено:
   `nfc-mfdump write 8 ...` пишет и читает обратно; все 47 data-блоков
   занулены (формат), block 0 и trailer'ы с ключами не тронуты.
-- **USB-C — DRP + OTG (2026-12-03):** `connector` снова `dual`/`dual`,
-  `try-power-role=sink`; WUSB3801 (`CTRL0=0x24`) на i2c-3 `0x60` реально видит
-  кабель (`STAT 0x04=0x88`, partner SRC). SMB1351 отдаёт 5 В boost как
-  regulator `smb1351-otg` (`CMD_CHG_REG 0x32 bit0`), а `wusb3801` переключает
-  DWC3 через `usb-role-switch` (`SINK→HOST`, `SRC→DEVICE`). `typec port0`:
-  `port_type=dual`, на зарядке `sink/device`, `usb_role=device`; зарядка/ADB
-  проверены. **Host/OTG не тестировался** (нет OTG-устройства); PD в железе
-  нет (`pd-disable`). Многобайтные чтения WUSB3801 вручную дают мусор —
-  читать по одному регистру (SMBus byte): `0x04` — CC status, `0x05` — CTRL1.
+- **USB-C — DRP + OTG, host проверен (2026-12-03):** `connector`
+  `dual`/`dual`, `try-power-role=sink`; WUSB3801 (`0x60`, `CTRL0=0x24`)
+  видит кабель (`STAT 0x04=0x88`). SMB1351: регулятор `smb1351-otg`
+  (`0x32 bit0`), `wusb3801` → `usb-role-switch` DWC3. В `dwc3-qcom-legacy`
+  добавлен `pre_set_role`: на host сбрасывает QSCRATCH
+  `UTMI_OTG_VBUS_VALID|SW_SESSVLD_SEL|LANE0_PWR_PRESENT` (без этого порт
+  ресетил устройство каждые ~2 с). Включены `USB_XHCI_HCD/PLATFORM`,
+  `USB_HID`, `HID_MULTITOUCH`.
+  **Проверено:** с USB-C тач-дисплеем WCH `1a86:e2e3`
+  (`USB2IIC_CTP_CONTROL`) → `hid-multitouch`, `event6`, `ABS_MT`-координаты
+  и `BTN_TOUCH`; питание — 5 В boost (включается вручную, бит `0x32`).
+  **Видео по Type-C невозможно**: у платы нет DP alt-mode, дисплей не
+  передаёт видео по C. PD нет (`pd-disable`). Многобайтные чтения WUSB3801
+  дают мусор — читать по одному регистру (`0x04` CC status, `0x05` CTRL1).
 - **Fuel gauge STATUS (2026-12-02):** бит 0 в SBS `bat_flags` — это **batt_dsg**
   (discharging), а не «charging»; в нашем драйвере он читался наоборот, поэтому
   `bms` рапортовал `Discharging` при заряде, UPower ругался
