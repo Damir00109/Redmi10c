@@ -20127,10 +20127,18 @@ index fd5c2cd36..cbd53b92e 100644
  			goto err_disable_clks;
  	}
 diff --git a/drivers/usb/dwc3/dwc3-qcom-legacy.c b/drivers/usb/dwc3/dwc3-qcom-legacy.c
-index d3fad0fcf..06ed3cef6 100644
+index d3fad0fcf..8145390d4 100644
 --- a/drivers/usb/dwc3/dwc3-qcom-legacy.c
 +++ b/drivers/usb/dwc3/dwc3-qcom-legacy.c
-@@ -433,8 +433,13 @@ static int dwc3_qcom_suspend(struct dwc3_qcom *qcom, bool wakeup)
+@@ -21,6 +21,7 @@
+ #include <linux/reset.h>
+ #include <linux/iopoll.h>
+ #include <linux/usb/hcd.h>
++#include <linux/usb/role.h>
+ #include <linux/usb.h>
+ #include "core.h"
+ 
+@@ -433,8 +434,13 @@ static int dwc3_qcom_suspend(struct dwc3_qcom *qcom, bool wakeup)
  
  	for (i = 0; i < qcom->num_ports; i++) {
  		val = readl(qcom->qscratch_base + pwr_evnt_irq_stat_reg[i]);
@@ -20145,7 +20153,52 @@ index d3fad0fcf..06ed3cef6 100644
  	}
  
  	for (i = qcom->num_clocks - 1; i >= 0; i--)
-@@ -915,6 +920,7 @@ static const struct dev_pm_ops dwc3_qcom_dev_pm_ops = {
+@@ -700,6 +706,26 @@ static int dwc3_qcom_clk_init(struct dwc3_qcom *qcom, int count)
+ 	return 0;
+ }
+ 
++static void dwc3_qcom_pre_set_role(struct dwc3 *dwc, enum usb_role role)
++{
++	struct dwc3_qcom *qcom = dev_get_drvdata(dwc->dev->parent);
++
++	if (!qcom)
++		return;
++
++	/*
++	 * The QSCRATCH VBUS/session override is a device-mode setting.  It is
++	 * latched at probe time, so clear it when the role switch moves the
++	 * core to host and restore it for device/default.  Leaving it set in
++	 * host mode makes the port reset an attached device every ~2 s.
++	 */
++	dwc3_qcom_vbus_override_enable(qcom, role != USB_ROLE_HOST);
++}
++
++static const struct dwc3_glue_ops dwc3_qcom_glue_ops = {
++	.pre_set_role = dwc3_qcom_pre_set_role,
++};
++
+ static int dwc3_qcom_of_register_core(struct platform_device *pdev)
+ {
+ 	struct dwc3_qcom	*qcom = platform_get_drvdata(pdev);
+@@ -805,6 +831,17 @@ static int dwc3_qcom_probe(struct platform_device *pdev)
+ 
+ 	qcom->mode = usb_get_dr_mode(&qcom->dwc3->dev);
+ 
++	/*
++	 * Hook role changes: the child snps,dwc3 probe has completed by now,
++	 * so give the core the glue callback that mirrors the override bits.
++	 */
++	{
++		struct dwc3 *dwc = platform_get_drvdata(qcom->dwc3);
++
++		if (dwc)
++			dwc->glue_ops = &dwc3_qcom_glue_ops;
++	}
++
+ 	/* enable vbus override for device mode */
+ 	if (qcom->mode != USB_DR_MODE_HOST)
+ 		dwc3_qcom_vbus_override_enable(qcom, true);
+@@ -915,6 +952,7 @@ static const struct dev_pm_ops dwc3_qcom_dev_pm_ops = {
  
  static const struct of_device_id dwc3_qcom_of_match[] = {
  	{ .compatible = "qcom,dwc3" },
