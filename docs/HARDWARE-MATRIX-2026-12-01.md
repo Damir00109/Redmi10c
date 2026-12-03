@@ -63,7 +63,7 @@
 | 36 | **100 %** | Interconnect/clocks/SMMU | NoC/GCC/GPUCC | `1880000`, `1900000` | — | usb_axi keep-alive | usb_axi keep-alive (quirk) |
 | 37 | **100 %** | Сенсорный стек | SSC/hexagonrpcd | ADSP fastrpc | HAL 2.1 | 2× hexagonrpcd + iio; accel/light/prox | — |
 | 38 | **100 %** | CAMSS | CSIPHY/CSID/VFE | `5c11000.camss` | camera HAL | 12 video-узлов, 2 камеры снимают | AE/AWB — отдельный ISP |
-| 39 | **100 %** | Задняя камера | S5KJN1 50 МП | CCI0/CSIPHY0 | id 0, flash, AF | 1 кадр 15 679 488 Б | AE/AWB/ISP |
+| 39 | **100 %** | Задняя камера | S5KJN1 50 МП | CCI0/CSIPHY0 | id 0, flash, AF | 1 кадр RAW10 4080×3072 (15 679 488 Б); userspace AE/AWB превью (gain/exp/AWB/gamma) | EEPROM AWB/LSC/CCM; AF/VCM |
 | 40 | **100 %** | Передняя камера | Hi556 5 МП | CCI1/CSIPHY2 | front | 1 кадр 6 298 560 Б | AE/AWB/ISP |
 | 41 | **100 %** | iio-sensor-proxy | SSC-бэкенд | D-Bus | sensors HAL | HasAccelerometer=true; light/prox; tilt face-down | — (компаса нет) |
 | 42 | **100 %** | Earpiece | WCD937x EAR | SoundWire | audio HAL | rain-ucm earpiece on/off (EAR_RDAC/RX_EAR) | — |
@@ -88,7 +88,7 @@
 | 61 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
 | 62 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
 | 63 | **≈40 %** | Сканер отпечатка | Silead | SPI/GPIO | fingerprint HAL | mainline: `sileadta` грузится, init/OTP/keymaster/IRQ gpio83 OK; capture требует палец, `AUTH_STEP -1023` (coverage); шаблонов .dat нет | auth/coverage + enroll |
-| 64 | **≈30 %** | AF/VCM | GT9764 | I2C `0x18` | AF modes 0..4 | 0x18 не ACK'ает | питание/адрес/железо |
+| 64 | **≈40 %** | AF/VCM | GT9764 | I2C `0x0c` | AF modes 0..4 | `0-000c` bound to `dw9768`, lens subdev; `cam_vaf` always-on: gpio102 high, subdev open `ENXIO`; Android AF works | VDDIO/питание/последовательность; `focus_absolute` не проверен |
 | 65 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
 | 66 | **N/T** | Голос/SMS | MPSS | QMI | `present` | не проверялось | не тестировались; voice audio требует q6voice |
 | 67 | **N/T** | HFP-звонки | WCN3990 | BT | профили HFP | не проверялось | нужна гарнитура |

@@ -278,6 +278,26 @@
 - `qcom,auto-hibern8-us` — мёртвое свойство, драйвером не парсится.
 - Reserved-memory carveouts в sm6225.dtsi (pil_modem/adsp/ipa/gpu/…) обязательны — без них page cache коллидирует с памятью remoteproc'ов (исторический UFS-corruption баг, ветка fix/sm6225-ufs-memory-stability на main).
 
+- **AF/VCM GT9764 — правильный адрес и статус (2026-12-03):** 7-битный
+  адрес **0x0c** (0x18 — 8-битная запись, поэтому старые тесты «0x18 NACK»
+  были мимо). Узел `actuator@c` на `cci0_i2c0`, `dw9768` bound
+  (`0-000c`), entity `dw9768 0-000c` / `/dev/v4l-subdev19` (Lens).
+  `cam_vaf` (gpio102) проверен с `regulator-always-on`: rail enabled,
+  `gpio102 out high`, но open subdev всё равно `ENXIO` даже при активном
+  стриме 30 fps → VCM не ACK'ает. Android AF работает. Осталось:
+  VDDIO/последовательность питания/адрес; `focus_absolute` пока не
+  проверить.
+
+- **Задняя камера: AE/AWB (2026-12-03):** S5KJN1 RAW 4080x3072; контролы
+  `exposure` 0..4266 и `analogue_gain` 1..64. Дефолт (gain 6, exp 3840)
+  даёт mean 75 (очень темно); gain 64/exp 4266 — mean 198, света
+  клиппируются. Android-референс RGB 115/114/109; Linux RAW R/G=0.84,
+  B/G=0.64 (нужен AWB). Превью: `docs/camera/rear-compare.jpg`,
+  `rear-linux.jpg`, `rear-linux-mono.jpg`. EEPROM модуля читается
+  (`0-0051`, 16 КБ), в стоке есть `com.qti.tuned.c3q_sunny_s5kjn1_global.bin`,
+  XML модуля в vendor-дереве не найден. Осталось: userspace AE/AWB +
+  EEPROM/LSC/CCM.
+
 ## Камеры (SM6225 CAMSS/TFE) — bring-up 2026-10-11
 
 Железо (из Android-пропов + стокового dtbo `fdt-stock-fog.dts`):
