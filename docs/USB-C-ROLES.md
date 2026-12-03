@@ -158,9 +158,11 @@ WUSB3801 `STAT (0x04) = 0x88` (VBUS + partner SRC), `port0-partner`
 ## Ручной host-тест
 
 ```bash
-# 1. подать 5 В (SMB1351 OTG bit 0). i2cset может отсутствовать —
-#    использовать tools/i2ctool: i2ctool 3 0x55 w 0x32 0x03
-i2cset -y 3 0x55 0x32 0x03
+# 0. собрать инструмент (i2cset в rootfs может отсутствовать):
+#    aarch64-linux-gnu-gcc -static -O2 tools/i2ctool.c -o i2ctool
+
+# 1. подать 5 В (SMB1351 OTG bit 0)
+./i2ctool 3 0x55 w 0x32 0x03
 
 # 2. перевести DWC3 в host
 echo host > /sys/class/usb_role/4e00000.usb-role-switch/role
@@ -172,7 +174,7 @@ cat /proc/bus/input/devices
 
 # назад
 echo device > /sys/class/usb_role/4e00000.usb-role-switch/role
-i2cset -y 3 0x55 0x32 0x02
+./i2ctool 3 0x55 w 0x32 0x02
 ```
 
 ## Грабли
