@@ -80,7 +80,7 @@
 | 53 | **100 %** | APN по MCC/MNC | mobile-broadband-provider-info | `serviceproviders.xml` | MCC/MNC | rain-apn.py: 25020/25001/25002/25099 OK; rain-cellular dynamic profile | — |
 | 54 | **100 %** | NFC (чтение) | SN100U | I2C `0x2a` | NFC ON, HAL | `nfc0`, IRQ 70; MIFARE Classic 1K, полный дамп | запись/эмуляция не тестировались |
 | 55 | **100 %** | NFC запись | SN100U | NFC | reader on | блоки пишутся/стираются (debugfs auth-for-write), формат нулями проверен | эмуляция не тестировалась |
-| 56 | **≈90 %** | USB-C роли | WUSB3801 | I2C `0x60` | 1-0060 | port0 = device/sink/sink (sink-only, DWC3 peripheral); зарядка 228 мА, ADB | PD аппаратно нет (`pd-disable`) |
+| 56 | **100 %** | USB-C роли | WUSB3801 + SMB1351 OTG | I2C `0x60` | 1-0060 | DRP+Try.SNK (`0x24`), `port_type=dual`, `usb_role=device`; SMB1351 5 В boost + DWC3 role-switch; зарядка/ADB проверены | **host/OTG не тестировался** (нет USB-C OTG-устройства); PD в железе нет (`pd-disable`) |
 | 57 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
 | 58 | **≈80 %** | PDC carrier configs | 312 в `modem_a` + store 25 | `/image/modem_pr` | — | software-load → `BundlingNotSupported` (любой chunk); platform-load работает, но не тот тип; Tele2 auto-active | проверить SIM другого оператора |
 | 59 | **≈70 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | `data_type=sar` найден, `ssccli --sensor sar` отдаёт 5 raw-значений (реагируют на руку) | прошивка не шлёт NEAR/FAR, нужен порог/калибровка |
@@ -198,7 +198,7 @@
 | Питание | `power_supply` | 100 %, 4.442 В, SOH 93.8 % |
 | Thermal | `thermal_zone*` | 5 зон, 31–36 °C |
 | USB-C data/charge | `typec` + ADB | 18d1:4ee7, 500 мА |
-| USB-C role/PD | `typec` | host/source; `port_type=sink` не применяется |
+| USB-C role/PD | `typec` | `port_type=dual`, sink/device на зарядке, `usb_role=device`; host/OTG не тестировался |
 | Suspend/resume | `systemctl suspend` + WoWLAN + RTC alarm | success=2 fail=0; ADB/BT/sensors восстановились |
 | Вибро | `vibtest` | 300 мс OK |
 | Фонарик/вспышка | `white:torch` + `white:flash` | torch 2 с + серия вспышек; работает |
@@ -223,7 +223,7 @@
 - **Suspend/resume**: проверено `systemctl suspend` + WoWLAN + RTC fallback: `success=2 fail=0`, тот же `boot_id`; ADB, сенсоры и BT восстанавливаются. BT после resume дополнительно требует `rfkill unblock + hciconfig up` — добавлено в `rain-bt-resume` (`rain-bt-suspend.sh rebind`).
 - **RTC alarm**: `/sys/class/rtc/rtc0/wakealarm` **пишется** (`echo +45`), хотя `rtcwake` падает с `write error`; для wake-тестов использовать sysfs.
 - **ISP камер**: захват RAW — 100 %, но AE/AWB/цвет/LSC — отдельный userspace-проект; поэтому строка ISP ≈40 %. Демо-кадр при max exposure/gain остался тёмным (камера смотрела в тёмную поверхность), для оценки нужна освещённая сцена.
-- **USB-C роли**: узел `connector` объявлен как sink-only (`power-role=sink`, `data-role=device`), DWC3 — `peripheral`: `typec port0` теперь `device/sink/sink` (было host/source), зарядка и ADB работают. PD нет аппаратно (`pd-disable`).
+- **USB-C роли**: порт переведён обратно в **DRP + Try.SNK** (WUSB3801 `CTRL0=0x24`, как в стоковом драйвере): `typec port0` отдаёт `port_type=dual`, `preferred_role=sink`, при подключении к зарядке/ПК — `sink`/`device`, `usb_role=device`. Для host-режима добавлены 5 В boost SMB1351 (`CMD_CHG_REG 0x32 bit0`, regulator `smb1351-otg`) и переключение DWC3 через `usb-role-switch` (`wusb3801` → `USB_ROLE_HOST` при partner=SINK, `USB_ROLE_DEVICE` при partner=SRC). Зарядка и ADB проверены; **host/OTG не тестировался** — нет USB-C OTG-устройства. PD в железе нет (`pd-disable`). WUSB3801 orientation отдаёт `unknown` (чип не заполняет CC-биты; стоковый драйвер для этого делает `test_cc_patch`).
 - **Fingerprint** — Android HAL есть (FPC), в mainline драйвера нет.
 
 ## 5. Проверено: отсутствует / не подтверждено

@@ -165,10 +165,15 @@
   запись — 218-байтный `00 40 ...` (это успех, не ошибка). Проверено:
   `nfc-mfdump write 8 ...` пишет и читает обратно; все 47 data-блоков
   занулены (формат), block 0 и trailer'ы с ключами не тронуты.
-- **USB-C порт — sink-only (2026-12-02):** `connector` в DT переведён с `dual`
-  на `power-role=sink` / `data-role=device` (DWC3 `dr_mode=peripheral`, VBUS
-  boost/OTG в железе нет). `typec port0` теперь отдаёт `device/sink/sink`,
-  зарядка (228 мА) и ADB работают. PD нет — `pd-disable`.
+- **USB-C — DRP + OTG (2026-12-03):** `connector` снова `dual`/`dual`,
+  `try-power-role=sink`; WUSB3801 (`CTRL0=0x24`) на i2c-3 `0x60` реально видит
+  кабель (`STAT 0x04=0x88`, partner SRC). SMB1351 отдаёт 5 В boost как
+  regulator `smb1351-otg` (`CMD_CHG_REG 0x32 bit0`), а `wusb3801` переключает
+  DWC3 через `usb-role-switch` (`SINK→HOST`, `SRC→DEVICE`). `typec port0`:
+  `port_type=dual`, на зарядке `sink/device`, `usb_role=device`; зарядка/ADB
+  проверены. **Host/OTG не тестировался** (нет OTG-устройства); PD в железе
+  нет (`pd-disable`). Многобайтные чтения WUSB3801 вручную дают мусор —
+  читать по одному регистру (SMBus byte): `0x04` — CC status, `0x05` — CTRL1.
 - **Fuel gauge STATUS (2026-12-02):** бит 0 в SBS `bat_flags` — это **batt_dsg**
   (discharging), а не «charging»; в нашем драйвере он читался наоборот, поэтому
   `bms` рапортовал `Discharging` при заряде, UPower ругался

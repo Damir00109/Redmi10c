@@ -40,7 +40,7 @@ DT-модель: `RAIN KHAJE IDP nopmi`.
 | 24 | Зарядник | **SMB1351** | i2c3-0055 | Summit | **FULL** (2026-10-18: `gpio84` снят с резерва, стейт `smb1351_int_default` + **реальный IRQ** через `interrupt-parent=&tlmm`/`interrupts=<84 EDGE_FALLING>` — msmgpio 84 Edge smb1351-int в /proc/interrupts; IRQ будит poll_work, I2C остаётся в freezable-wq) |
 | 25 | Fuel gauge | **SH366101** | i2c2-0055 | Sinowealth | **FULL** (SBS: SOC/V/I/temp/циклы/STATUS/HEALTH + gaugeinfo-блоки: Qmax→SOH, энергия мВт·ч, OCV, внутр. темпа; требует FIFO на i2c — см. quirks) |
 | 26 | USB-C CC №1 | **FUSB303** | i2c1-0021 | onsemi/Fairchild | **NOT SUPPORTED** — сырой probe по всем 4 AP-шинам (0x21/0x22/0x25) даёт NACK (`ENXIO`); в отличие от WUSB3801/smb1351, которые дают `EBUSY` как занятые драйверами. Драйверу не к чему биндиться |
-| 27 | USB-C CC №2 | **WUSB3801** | i2c3-0060 | WillSemi | **NORMAL** (пробивается; роль/PD минимальны) |
+| 27 | USB-C CC №2 | **WUSB3801** | i2c3-0060 | WillSemi | **FULL** (2026-12-03: DRP + Try.SNK, `typec port0` sink/device проверен; SMB1351 OTG boost + DWC3 role-switch добавлены, host/OTG не тестировался — нет OTG-устройства) |
 | 28 | Вибромотор | coin-motor через **qpnp-vibrator-ldo** | GPIO+LDO PM6125 | — | **FULL** |
 | 29 | Джек-детект | WCD937x MBHC + **FSA4480** | SoundWire + i2c | Qualcomm/onsemi | **FULL** (гарнитура + кнопки) |
 | 30 | SD-слот | SDHCI (`4784000.mmc`) | mmc | — | **FULL** (2026-10-18) — настоящий card-detect: `gpio88` снят с резерва, `cd-gpios = <&tlmm 88 GPIO_ACTIVE_HIGH>` (полярность на этом борде **активная-высокая** — проверено: при вставленной карте пин `high`); `Got CD GPIO` → `mmcblk0 14.5G`. Polling (`broken-cd`) убран. Стейт в `pinctrl-0` не ставим — конфликт claim'а (mmc берёт пин как GPIO) |
@@ -110,7 +110,7 @@ DT-модель: `RAIN KHAJE IDP nopmi`.
 | SIM slot 1 | модем/UIM | voice/SMS/data | **NORMAL** (data работает после выставления подписки Android'ом) |
 | SIM slot 2 | модем/UIM | регистрация + data | **FULL** (2026-12-01: primary GW slot 2, LTE data works) |
 | microSD | `4784000.mmc` | карточка читается/пишется | **FULL** |
-| USB-C порт | DWC3 + CC-контроллеры | данные + зарядка | **NORMAL** (data/charge OK; роль-менеджмент CC частично) |
+| USB-C порт | DWC3 + WUSB3801 + SMB1351 | данные + зарядка + OTG | **FULL** (data/charge проверены; DRP/role-switch/OTG boost реализованы, host не тестировался) |
 | Батарея | SMB1351 + SH366101 | ~5000 мАч | **FULL** |
 | Динамик | AW87xxx PA | громкоговоритель | **FULL** |
 | Джек 3.5мм | WCD937x MBHC + FSA4480 | детект + кнопки гарнитуры | **FULL** |
@@ -160,7 +160,7 @@ ADB/сенсоры/I2C на resume починены.
 | Вибратор | `gpio-vibrator` input0 | **FULL** |
 | Джек | `Xiaomi-Redmi10C Headset Jack` input | **FULL** |
 | SD | `mmcblk0` 30.4М блоков — карта видна | **FULL** |
-| USB-C | `typec port0` + `port0-partner` | **NORMAL** |
+| USB-C | `typec port0` (`port_type=dual`) + `port0-partner` + `usb_role` | **FULL** (sink/device проверен; host/OTG не тестировался) |
 | Вспышка | `leds/white:torch` + `leds/white:flash` | **NORMAL** (torch = gpio85; flash/enable = gpio68, снят с резерва 2026-10-18, по дефолту off; v4l2-flash API — вне scope) |
 | Fingerprint | нет сервиса/ноды | **NOT SUPPORTED** |
 | GPIO/TLMM | 3 gpiochip, 80 линий | **FULL** |
