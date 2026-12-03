@@ -364,3 +364,13 @@ MCLK1/gpio21, reset gpio65).
 
 Регистры PHY совпадают с вендорскими (включая combo-бит `0x428=0x0a`), CSID
 сконфигурирован и включён, сенсор в стриме — но ни CSID, ни VFE не видят пакетов.
+
+## 2026-12-03: vendor init extracted, csid2/vfe2 tested
+
+- `tools/qti-chromatix-parser` разобрал `com.qti.sensormodule.c3q_aac_ov02b1b.bin`:
+  **106 init-регистров**, `lane_assign=0x0002` (data lane 2), 1600×1200 RAW10
+  @30 fps, pclk 66 МГц. C-header: `docs/camera/ov02b1b-vendor-init.h`.
+- Проверен вендорский путь `csiphy1 → csid2 → vfe2_rdi0` (`/dev/video8`, Y10P),
+  а не csid1/vfe1: `VIDIOC_STREAMON` проходит, но кадров нет — `v4l2-ctl`
+  таймаутится, `/tmp/depth.raw` = 0. Значит, init уже не главный блокер;
+  остаются CSID/PHY/mux/питание depth.
