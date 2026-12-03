@@ -12155,10 +12155,10 @@ index de573cee4..58a7ce80c 100644
  	.probe = hi556_probe,
 diff --git a/drivers/media/i2c/ov02b1b.c b/drivers/media/i2c/ov02b1b.c
 new file mode 100644
-index 000000000..4e1757c84
+index 000000000..56851a93c
 --- /dev/null
 +++ b/drivers/media/i2c/ov02b1b.c
-@@ -0,0 +1,1035 @@
+@@ -0,0 +1,1063 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Omnivision OV02B1B Camera Sensor driver
@@ -12266,11 +12266,14 @@ index 000000000..4e1757c84
 +	return container_of(sd, struct ov02b1b, subdev);
 +}
 +
-+static const struct cci_reg_sequence ov02b1b_init_regs[] = {
-+	/* Vendor pre-init block (cam_cci log): page 6, analog/MIPI setup. */
++static const struct cci_reg_sequence ov02b1b_preinit_regs[] = {
++	/* Vendor pre-init block (cam_cci log): page 6, unlocks the OTP read. */
 +	{ CCI_REG8(0xfd), 0x06 },
 +	{ CCI_REG8(0x21), 0x00 },
 +	{ CCI_REG8(0x2f), 0x01 },
++};
++
++static const struct cci_reg_sequence ov02b1b_init_regs[] = {
 +	{ CCI_REG8(0xfd), 0x00 },
 +	{ CCI_REG8(0xfc), 0x01 },
 +	{ CCI_REG8(0x24), 0x03 },
@@ -12499,6 +12502,24 @@ index 000000000..4e1757c84
 +	return ret;
 +}
 +
++/*
++ * The stock driver reads 32 bytes of module OTP from page 6 right after the
++ * pre-init block and before the main init.  Reproduce the read (the data is
++ * not needed by this driver, only the side effect of latching the module
++ * calibration).
++ */
++static void ov02b1b_read_otp(struct ov02b1b *ov02b1b)
++{
++	u64 val;
++	int i;
++
++	for (i = 0; i < 4; i++) {
++		if (cci_read(ov02b1b->regmap, CCI_REG64(0x00 + i * 8), &val, NULL))
++			return;
++		dev_dbg(ov02b1b->dev, "otp[%d] = 0x%016llx\n", i, val);
++	}
++}
++
 +static int __ov02b1b_start_stream(struct ov02b1b *ov02b1b)
 +{
 +	const struct ov02b1b_reg_list *reg_list;
@@ -12506,6 +12527,13 @@ index 000000000..4e1757c84
 +
 +	/* Apply default values of current mode */
 +	reg_list = &ov02b1b->cur_mode->reg_list;
++
++	ret = cci_multi_reg_write(ov02b1b->regmap, ov02b1b_preinit_regs,
++				  ARRAY_SIZE(ov02b1b_preinit_regs), NULL);
++	if (ret)
++		return ret;
++
++	ov02b1b_read_otp(ov02b1b);
 +
 +	ret = cci_multi_reg_write(ov02b1b->regmap, ov02b1b_init_regs, ARRAY_SIZE(ov02b1b_init_regs), NULL);
 +	if (ret)
