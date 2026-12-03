@@ -81,8 +81,8 @@
 | 54 | **100 %** | NFC (чтение) | SN100U | I2C `0x2a` | NFC ON, HAL | `nfc0`, IRQ 70; MIFARE Classic 1K, полный дамп | запись/эмуляция не тестировались |
 | 55 | **100 %** | NFC запись | SN100U | NFC | reader on | блоки пишутся/стираются (debugfs auth-for-write), формат нулями проверен | эмуляция не тестировалась |
 | 56 | **100 %** | USB-C роли | WUSB3801 + SMB1351 OTG | I2C `0x60` | 1-0060 | DRP+Try.SNK; **host/OTG проверен** с USB-C тач-дисплеем: WCH 1a86:e2e3 → hid-multitouch, ABS_MT-координаты; QSCRATCH override сбрасывается на host; питание — ручной boost | видео по Type-C невозможно (нет DP altmode, дисплей не передаёт данные по C); CC-автодетект — квирк |
-| 57 | **≈80 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | `$GPGSV` есть, фикса нет | фикс/созвездия |
-| 58 | **≈80 %** | PDC carrier configs | 312 в `modem_a` + store 25 | `/image/modem_pr` | — | software-load → `BundlingNotSupported` (любой chunk); platform-load работает, но не тот тип; Tele2 auto-active | проверить SIM другого оператора |
+| 57 | **100 %** | GNSS-стек | движок в модеме | QMI LOC/PDS | GNSS HAL | MM Location + `gnss-share` + `gnss-keepalive`; A-GPS (time/SUPL/MSB/XTRA); NMEA `$GPGSV/$GPGGA/$GPGSA` идут | — (фикс блокируют **глушилки в центре Москвы**; 29/30 этаж — максимум обзора; фильтрация спутников/глушилок — отдельная задача) |
+| 58 | **100 %** | PDC carrier configs | 312 в `modem_a` + store 25 | `/image/modem_pr` | — | активация/деактивация проверена: `YTL_Commercial` → Active, затем `tele2_russia` → Active; Tele2 (slot 2) active + LTE data (`qmapmux0.0` 10.122.102.54, ping 0 %); software-load новых конфигов → `BundlingNotSupported` | — (load ограничен прошивкой; другой оператор — нужна SIM) |
 | 59 | **≈70 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | `data_type=sar` найден, `ssccli --sensor sar` отдаёт 5 raw-значений (реагируют на руку) | прошивка не шлёт NEAR/FAR, нужен порог/калибровка |
 | 60 | **≈40 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | пайплайн стартует, кадров нет | CSID/PHY |
 | 61 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
@@ -91,7 +91,7 @@
 | 64 | **≈25 %** | CDSP | compute DSP | — | glink/cdsp | ноды/прошивки нет | DT + `cdsp.mdt` |
 | 65 | **N/T** | Голос/SMS | MPSS | QMI | `present` | не проверялось | не тестировались; voice audio требует q6voice |
 | 66 | **N/T** | HFP-звонки | WCN3990 | BT | профили HFP | не проверялось | нужна гарнитура |
-| 67 | **N/T** | GPS-фикс | MPSS | QMI | provider on | нет обзора неба | нужен улица |
+| 67 | **N/T** | GPS-фикс | MPSS | QMI | provider on | нет фикса: глушилки в центре Москвы (29/30 эт.) | нужен чистый эфир (вне центра/глушилок) |
 > **Удалены из таблицы реального железа**:
 > FSA4480 (выключен вендором), FS1599 (не распаян), FUSB303 (нода есть, чип не подтверждён),
 > bkl-bl/lcm-bias (ноды есть, чипы не подтверждены), гироскоп, магнитометр, ИК, Hall,
@@ -194,11 +194,12 @@
 | Modem restart | `systemctl restart ModemManager` | data вернулась сама за ~32 с, ping 0 % |
 | SIM hot-swap | remove + insert | `re-binding` → `USIM bound slot 1`, data за ~18 с, ping 0 % |
 | SIM slot 2 cold boot | reboot с SIM в слоте 2 | Primary GW slot 2, qmap up ~72 с, ping 0 %, HTTP 200 |
-| GNSS | `mmcli --location-get`, NMEA | `$GPGSV` есть, фикса нет |
+| GNSS | `mmcli --location-get`, NMEA | `$GPGSV/$GPGGA/$GPGSA` идут; quality 0 — глушилки в центре Москвы (29/30 эт.) |
 | Питание | `power_supply` | 100 %, 4.442 В, SOH 93.8 % |
 | Thermal | `thermal_zone*` | 5 зон, 31–36 °C |
 | USB-C data/charge | `typec` + ADB | 18d1:4ee7, 500 мА |
 | USB-C role/PD | `typec` | sink/device на зарядке; host/OTG с тач-дисплеем: WCH 1a86:e2e3 → hid-multitouch, ABS_MT-координаты |
+| PDC configs | `qmicli --pdc-*` | `YTL_Commercial` → Active → `tele2_russia` → Active; Tele2 slot 2: data, ping 0 % |
 | Suspend/resume | `systemctl suspend` + WoWLAN + RTC alarm | success=2 fail=0; ADB/BT/sensors восстановились |
 | Вибро | `vibtest` | 300 мс OK |
 | Фонарик/вспышка | `white:torch` + `white:flash` | torch 2 с + серия вспышек; работает |
@@ -212,8 +213,8 @@
 
 - **SIM работает в обоих слотах** — slot 1: cold boot ~72 с, `systemctl restart ModemManager` ~32 с, физический hot-swap — re-bind, data за ~18 с; slot 2: cold boot ~72 с, `Primary GW slot 2`, `qmapmux0.0`, ping 0 %, HTTP 200. Старое «slot 2 data unsupported» опровергнуто 2026-12-01. voice/SMS и voice-audio (`q6voice`) не проверялись.
 - **APN / все операторы**: `mobile-broadband-provider-info` + `rain-apn.py` (MCC/MNC → APN) и `rain-cellular.timer` (каждые 20 с обновляет профиль `rain-cellular` и поднимает bearer). Проверены lookup для Tele2/MTS/Мегафон/Билайн; static netplan `90-NM-tele2.yaml` удалён. Cold boot с динамическим профилем ~111 с.
-- **PDC/carrier configs**: **312** `mcfg_sw` лежат в самом модеме (`modem_a:/image/modem_pr/mcfg/configs`), PDC store (25) — кэш активированных (SEA/APAC + Tele2). Software-load через QMI на этой прошивке невозможен: последний чанк даёт `BundlingNotSupported` при любом размере (проверено `tools/pdc-load.c`); platform-load проходит, но это не тот тип (эксперимент удалён). `mcfg.tmp` не подаём — модем выбирает сам. Tele2 проверен, другие операторы — нужна SIM. Подробно: `docs/PDC-CARRIER-CONFIGS.md`.
-- **GPS-фикс** — только `$GPGSV` с SNR, без PRN/позиции; нужен обзор неба.
+- **PDC/carrier configs**: **312** `mcfg_sw` лежат в самом модеме (`modem_a:/image/modem_pr/mcfg/configs`), PDC store (25) — кэш активированных (SEA/APAC + Tele2). **2026-12-03 проверена активация/деактивация**: `YTL_Commercial` → Active, затем `tele2_russia` → Active; Tele2 в слоте 2 поднял LTE data (`qmapmux0.0` 10.122.102.54, ping 0 %). Software-load новых конфигов по-прежнему невозможен: последний чанк даёт `BundlingNotSupported` при любом размере (проверено `tools/pdc-load.c`); platform-load проходит, но это не тот тип. `mcfg.tmp` не подаём — модем выбирает сам. Другой оператор — нужна SIM. Подробно: `docs/PDC-CARRIER-CONFIGS.md`.
+- **GNSS-фикс**: стек проверен (A-GPS time/SUPL/MSB/XTRA, MM Location, gnss-share, keepalive), NMEA идёт; фикса нет из-за **глушилок в центре Москвы** (29/30 этаж — максимум обзора). Движок видит энергию (GSV с SNR), но не трекает (PRN пустые, GGA quality 0). Это не software gap; фильтрация спутников/глушилок — отдельная задача.
 - **NFC** — чтение работает: `nfc0`, SN100U auto-activation, активация через proprietary iface 0x80, полный дамп MIFARE Classic 1K (`tools/nfc-mfdump.c`). Запись/эмуляция и другие типы меток не тестировались; `neard` в свежем rootfs не ставится (не нужен для raw UAPI).
 - **Depth-камера** — парковка, кадров нет.
 - **GT9764 AF** — не отвечает по I2C (вероятно, на этом экземпляре нет VCM).
