@@ -169,10 +169,10 @@ index 000000000..b709124c7
 +};
 diff --git a/arch/arm64/boot/dts/qcom/sm6225-xiaomi-fog.dts b/arch/arm64/boot/dts/qcom/sm6225-xiaomi-fog.dts
 new file mode 100644
-index 000000000..59e202d11
+index 000000000..a8fc0faab
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm6225-xiaomi-fog.dts
-@@ -0,0 +1,1461 @@
+@@ -0,0 +1,1475 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Copyright (c) 2026 Damir00109 <internet00109@gmail.com>
@@ -268,14 +268,16 @@ index 000000000..59e202d11
 +	};
 +};
 +
-+/* USB: direct snps,dwc3 + Femto PHY; no Android USB role-switch overlay. */
++/* USB: direct snps,dwc3 + Femto PHY.  The WUSB3801 CC controller drives
++ * DRP (Try.SNK); DWC3 follows its role switch for OTG. */
 +&usb_dwc3 {
 +	status = "okay";
-+	dr_mode = "peripheral";
++	dr_mode = "otg";
 +	maximum-speed = "high-speed";
 +	phys = <&usb_hsphy>;
 +	phy-names = "usb2-phy";
-+	/delete-property/ usb-role-switch;
++	usb-role-switch;
++	role-switch-default-mode = "peripheral";
 +	/delete-property/ iommus;
 +};
 +
@@ -946,7 +948,7 @@ index 000000000..59e202d11
 +	 */
 +	qcom,no-dma;
 +
-+	smb1351@55 {
++	smb1351: smb1351@55 {
 +		compatible = "summit,smb1351";
 +		reg = <0x55>;
 +
@@ -981,6 +983,17 @@ index 000000000..59e202d11
 +		sh,jeita-warm-voltage-microvolt = <4200000>;
 +		interrupt-parent = <&tlmm>;
 +		interrupts = <84 IRQ_TYPE_EDGE_FALLING>;
++
++		/*
++		 * The SMB1351 also contains the 5 V OTG boost.  Expose it as a
++		 * regulator so the Type-C controller can turn VBUS on when a
++		 * device (sink) is attached.
++		 */
++		smb1351_otg: regulator {
++			regulator-name = "smb1351-otg";
++			regulator-min-microvolt = <5000000>;
++			regulator-max-microvolt = <5000000>;
++		};
 +	};
 +
 +	/*
@@ -1016,14 +1029,15 @@ index 000000000..59e202d11
 +		connector {
 +			compatible = "usb-c-connector";
 +			label = "USB-C";
-+			/* This board has no VBUS boost / OTG: the port is a pure
-+			 * sink and the DWC3 controller is peripheral-only.  The old
-+			 * "dual" made typec report host/source while charging.
-+			 */
-+			power-role = "sink";
++			/* WUSB3801 drives the CC lines as DRP with Try.SNK (same
++			 * init mode as the stock driver, 0x24).  VBUS for the
++			 * source role comes from the SMB1351 5 V boost. */
++			power-role = "dual";
 +			try-power-role = "sink";
-+			data-role = "device";
++			data-role = "dual";
 +			typec-power-opmode = "default";
++			vbus-supply = <&smb1351_otg>;
++			usb-role-switch = <&usb_dwc3>;
 +			pd-disable;
 +		};
 +	};
@@ -18607,10 +18621,10 @@ index 000000000..1e886933e
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/power/supply/smb1351_charger.c b/drivers/power/supply/smb1351_charger.c
 new file mode 100644
-index 000000000..8190c1fcb
+index 000000000..af9c3f1cb
 --- /dev/null
 +++ b/drivers/power/supply/smb1351_charger.c
-@@ -0,0 +1,803 @@
+@@ -0,0 +1,862 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Copyright (c) 2026 Damir00109 <internet00109@gmail.com>
@@ -18629,6 +18643,7 @@ index 000000000..8190c1fcb
 +#include <linux/module.h>
 +#include <linux/of.h>
 +#include <linux/power_supply.h>
++#include <linux/regulator/driver.h>
 +#include <linux/slab.h>
 +#include <linux/workqueue.h>
 +
@@ -18684,6 +18699,7 @@ index 000000000..8190c1fcb
 +#define CMD_CHG_REG			0x32
 +#define CMD_CHG_EN_BIT			BIT(1)
 +#define CMD_CHG_ENABLE			0x2
++#define CMD_OTG_EN_BIT			BIT(0)
 +
 +#define CMD_HVDCP_REG			0x34
 +#define CMD_APSD_RE_RUN_BIT		BIT(7)
@@ -19267,6 +19283,50 @@ index 000000000..8190c1fcb
 +				  BIT(POWER_SUPPLY_USB_TYPE_UNKNOWN),
 +};
 +
++static int smb1351_otg_enable(struct regulator_dev *rdev)
++{
++	struct smb1351 *chip = rdev_get_drvdata(rdev);
++
++	return smb1351_masked_write(chip, CMD_CHG_REG, CMD_OTG_EN_BIT,
++				    CMD_OTG_EN_BIT);
++}
++
++static int smb1351_otg_disable(struct regulator_dev *rdev)
++{
++	struct smb1351 *chip = rdev_get_drvdata(rdev);
++
++	return smb1351_masked_write(chip, CMD_CHG_REG, CMD_OTG_EN_BIT, 0);
++}
++
++static int smb1351_otg_is_enabled(struct regulator_dev *rdev)
++{
++	struct smb1351 *chip = rdev_get_drvdata(rdev);
++	u8 val;
++	int rc;
++
++	rc = smb1351_read(chip, CMD_CHG_REG, &val);
++	if (rc)
++		return rc;
++
++	return !!(val & CMD_OTG_EN_BIT);
++}
++
++static const struct regulator_ops smb1351_otg_ops = {
++	.enable		= smb1351_otg_enable,
++	.disable	= smb1351_otg_disable,
++	.is_enabled	= smb1351_otg_is_enabled,
++};
++
++static const struct regulator_desc smb1351_otg_desc = {
++	.name		= "smb1351-otg",
++	.of_match	= "regulator",
++	.type		= REGULATOR_VOLTAGE,
++	.owner		= THIS_MODULE,
++	.ops		= &smb1351_otg_ops,
++	.n_voltages	= 1,
++	.fixed_uV	= 5000000,
++};
++
 +static int smb1351_probe(struct i2c_client *client)
 +{
 +	struct smb1351 *chip;
@@ -19346,6 +19406,19 @@ index 000000000..8190c1fcb
 +	rc = smb1351_hw_init(chip);
 +	if (rc)
 +		return rc;
++
++	{
++		struct regulator_config cfg = {};
++
++		cfg.dev = &client->dev;
++		cfg.driver_data = chip;
++		rc = PTR_ERR_OR_ZERO(devm_regulator_register(&client->dev,
++							     &smb1351_otg_desc,
++							     &cfg));
++		if (rc)
++			return dev_err_probe(&client->dev, rc,
++					     "failed to register OTG regulator\n");
++	}
 +
 +	psy_cfg.drv_data = chip;
 +	psy_cfg.fwnode = dev_fwnode(&client->dev);
@@ -20112,10 +20185,141 @@ index ee8372356..29e8ab241 100644
  	}
  
 diff --git a/drivers/usb/typec/wusb3801.c b/drivers/usb/typec/wusb3801.c
-index 6062875fb..0e4a57daa 100644
+index 6062875fb..fa05138b5 100644
 --- a/drivers/usb/typec/wusb3801.c
 +++ b/drivers/usb/typec/wusb3801.c
-@@ -415,6 +415,7 @@ static void wusb3801_remove(struct i2c_client *client)
+@@ -7,8 +7,10 @@
+ 
+ #include <linux/i2c.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/regmap.h>
+ #include <linux/regulator/consumer.h>
++#include <linux/usb/role.h>
+ #include <linux/usb/typec.h>
+ 
+ #define WUSB3801_REG_DEVICE_ID		0x01
+@@ -90,6 +92,7 @@ struct wusb3801 {
+ 	struct typec_port	*port;
+ 	struct regmap		*regmap;
+ 	struct regulator	*vbus_supply;
++	struct usb_role_switch	*role_sw;
+ 	unsigned int		partner_type;
+ 	enum typec_port_type	port_type;
+ 	enum typec_pwr_opmode	pwr_opmode;
+@@ -234,14 +237,14 @@ static void wusb3801_hw_update(struct wusb3801 *wusb3801)
+ 	partner_type = status & WUSB3801_STAT_PARTNER;
+ 
+ 	if (partner_type == WUSB3801_STAT_PARTNER_SNK) {
+-		if (!wusb3801->vbus_on) {
++		if (wusb3801->vbus_supply && !wusb3801->vbus_on) {
+ 			ret = regulator_enable(wusb3801->vbus_supply);
+ 			if (ret)
+ 				dev_warn(dev, "Failed to enable VBUS: %d\n", ret);
+ 			wusb3801->vbus_on = true;
+ 		}
+ 	} else {
+-		if (wusb3801->vbus_on) {
++		if (wusb3801->vbus_supply && wusb3801->vbus_on) {
+ 			regulator_disable(wusb3801->vbus_supply);
+ 			wusb3801->vbus_on = false;
+ 		}
+@@ -285,6 +288,28 @@ static void wusb3801_hw_update(struct wusb3801 *wusb3801)
+ 		typec_set_data_role(port, data_role);
+ 		typec_set_pwr_role(port, pwr_role);
+ 		typec_set_vconn_role(port, pwr_role);
++
++		/*
++		 * DWC3 follows this switch: source (a device is attached)
++		 * means host, sink (a charger/host is attached) means
++		 * peripheral.
++		 */
++		if (wusb3801->role_sw) {
++			enum usb_role role;
++
++			switch (partner_type) {
++			case WUSB3801_STAT_PARTNER_SNK:
++				role = USB_ROLE_HOST;
++				break;
++			case WUSB3801_STAT_PARTNER_SRC:
++				role = USB_ROLE_DEVICE;
++				break;
++			default:
++				role = USB_ROLE_NONE;
++				break;
++			}
++			usb_role_switch_set_role(wusb3801->role_sw, role);
++		}
+ 	}
+ 
+ 	typec_set_pwr_opmode(wusb3801->port,
+@@ -339,10 +364,6 @@ static int wusb3801_probe(struct i2c_client *client)
+ 	if (IS_ERR(wusb3801->regmap))
+ 		return PTR_ERR(wusb3801->regmap);
+ 
+-	wusb3801->vbus_supply = devm_regulator_get(dev, "vbus");
+-	if (IS_ERR(wusb3801->vbus_supply))
+-		return PTR_ERR(wusb3801->vbus_supply);
+-
+ 	connector = device_get_named_child_node(dev, "connector");
+ 	if (!connector)
+ 		return -ENODEV;
+@@ -361,10 +382,26 @@ static int wusb3801_probe(struct i2c_client *client)
+ 		goto err_put_connector;
+ 	wusb3801->pwr_opmode = ret;
+ 
++	wusb3801->role_sw = fwnode_usb_role_switch_get(connector);
++	if (IS_ERR(wusb3801->role_sw)) {
++		ret = PTR_ERR(wusb3801->role_sw);
++		wusb3801->role_sw = NULL;
++		goto err_put_connector;
++	}
++
++	wusb3801->vbus_supply = devm_of_regulator_get_optional(dev,
++						to_of_node(connector), "vbus");
++	if (IS_ERR(wusb3801->vbus_supply)) {
++		ret = PTR_ERR(wusb3801->vbus_supply);
++		if (ret != -ENODEV)
++			goto err_put_role_sw;
++		wusb3801->vbus_supply = NULL;
++	}
++
+ 	/* Initialize the hardware with the devicetree settings. */
+ 	ret = wusb3801_hw_init(wusb3801);
+ 	if (ret)
+-		goto err_put_connector;
++		goto err_put_role_sw;
+ 
+ 	wusb3801->cap.revision		= USB_TYPEC_REV_1_2;
+ 	wusb3801->cap.accessory[0]	= TYPEC_ACCESSORY_AUDIO;
+@@ -376,7 +413,7 @@ static int wusb3801_probe(struct i2c_client *client)
+ 	wusb3801->port = typec_register_port(dev, &wusb3801->cap);
+ 	if (IS_ERR(wusb3801->port)) {
+ 		ret = PTR_ERR(wusb3801->port);
+-		goto err_put_connector;
++		goto err_put_role_sw;
+ 	}
+ 
+ 	/* Initialize the port attributes from the hardware state. */
+@@ -393,6 +430,8 @@ static int wusb3801_probe(struct i2c_client *client)
+ 
+ err_unregister_port:
+ 	typec_unregister_port(wusb3801->port);
++err_put_role_sw:
++	usb_role_switch_put(wusb3801->role_sw);
+ err_put_connector:
+ 	fwnode_handle_put(connector);
+ 
+@@ -409,12 +448,15 @@ static void wusb3801_remove(struct i2c_client *client)
+ 		typec_unregister_partner(wusb3801->partner);
+ 	typec_unregister_port(wusb3801->port);
+ 
+-	if (wusb3801->vbus_on)
++	if (wusb3801->vbus_supply && wusb3801->vbus_on)
+ 		regulator_disable(wusb3801->vbus_supply);
++
++	usb_role_switch_put(wusb3801->role_sw);
+ }
  
  static const struct of_device_id wusb3801_of_match[] = {
  	{ .compatible = "willsemi,wusb3801" },
