@@ -22,7 +22,19 @@ git add -N \
 	drivers/misc/wl2866d.c \
 	drivers/pinctrl/qcom/pinctrl-khaje.c \
 	drivers/power/supply/sh366101_fg.c \
-	drivers/power/supply/smb1351_charger.c
+	drivers/power/supply/smb1351_charger.c \
+	include/dt-bindings/sound/qcom,q6voice.h \
+	sound/soc/qcom/qdsp6/q6cvp.c \
+	sound/soc/qcom/qdsp6/q6cvp.h \
+	sound/soc/qcom/qdsp6/q6cvs.c \
+	sound/soc/qcom/qdsp6/q6cvs.h \
+	sound/soc/qcom/qdsp6/q6mvm.c \
+	sound/soc/qcom/qdsp6/q6mvm.h \
+	sound/soc/qcom/qdsp6/q6voice-common.c \
+	sound/soc/qcom/qdsp6/q6voice-common.h \
+	sound/soc/qcom/qdsp6/q6voice.c \
+	sound/soc/qcom/qdsp6/q6voice.h \
+	sound/soc/qcom/qdsp6/q6voice-dai.c
 git diff > ../../../kernel.patch
 git reset --quiet
 grep -c '^diff' ../../../kernel.patch
