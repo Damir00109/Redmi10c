@@ -467,6 +467,16 @@ MCLK1/gpio21, reset gpio65).
   в DT — в 4 раза выше реальных ~82.5 МГц. Settle принудительно 20 (как в
   вендорском дампе), поэтому PHY работает; на половину кадра это не влияет.
 - **Bayer-путь** (`SGRBG10`/pGAA) и **csid0/vfe0** — тот же артефакт.
+- **VTS**: вендор при слабом свете держит `0x14/0x15 = 0x0312` (frame_length
+  2006, ~18 fps). Прогон с `frame_length=2006` (VTS пишется в init) — тот же
+  артефакт; `0x0312`, записанный вручную во время стрима, тоже не меняет
+  картинку.
+- **`0x18=0x01`** (комментарий MTK «fixed the FPS») на init — без изменений.
+- Исходники LineageOS просмотрены: `kernel_sm6225/techpack/camera-bengal`
+  (power/Gpio/CCI/TFE), `kernel-headers/media/msm_camera.h` (старый
+  `camera_v2` не собран: `CONFIG_MSM_CAMERA is not set`), device tree.
+  Отдельного исходника OV02B1B с регистровой картой в дереве нет — только
+  проприетарный `.so` и Chromatix `.bin`.
 
 ### Вывод
 
