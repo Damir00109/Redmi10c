@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QTI Chromatix SensorModule Parser</title>
+<style>
+  :root {
+    --bg: #0f1117; --panel: #171a23; --panel2: #1e2230;
+    --border: #2a3042; --text: #e6e9f2; --muted: #8b93a7;
+    --accent: #58a6ff; --green: #3fb950; --amber: #d29922; --red: #f85149;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.5;
+  }
+  header {
+    padding: 20px 28px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+  header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  header p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  button {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    padding: 8px 14px; border-radius: 6px; font-size: 13px; cursor: pointer; font-weight: 500;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); color: #0b1018; border-color: var(--accent); }
+  button.primary:hover:not(:disabled) { filter: brightness(1.1); color: #0b1018; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  main { max-width: 1280px; margin: 0 auto; padding: 24px 28px; }
+  #dropzone {
+    border: 2px dashed var(--border); border-radius: 12px; padding: 44px 24px;
+    text-align: center; background: var(--panel); transition: 0.15s; cursor: pointer;
+  }
+  #dropzone.drag { border-color: var(--accent); background: #162033; }
+  #dropzone h2 { margin: 0 0 8px; font-size: 17px; }
+  #dropzone p { margin: 0; color: var(--muted); font-size: 13px; }
+  #fileInput { display: none; }
+  #error {
+    display: none; margin-top: 16px; padding: 12px 16px; border-radius: 8px;
+    background: #2c1619; border: 1px solid var(--red); color: #ffb4ae; font-size: 13px;
+  }
+  #results { display: none; margin-top: 22px; }
+  .cards {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px;
+    margin-bottom: 20px;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px;
+  }
+  .card .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .card .val { font-size: 16px; font-weight: 600; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, monospace; word-break: break-all; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; flex-wrap: wrap; }
+  .tab {
+    padding: 9px 16px; background: transparent; border: none; border-bottom: 2px solid transparent;
+    border-radius: 0; color: var(--muted); font-size: 13px;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .toolbar { display: flex; gap: 10px; margin-bottom: 12px; align-items: center; flex-wrap: wrap; }
+  input[type="search"], select {
+    background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    padding: 7px 11px; border-radius: 6px; font-size: 13px;
+  }
+  table {
+    width: 100%; border-collapse: collapse; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 8px; overflow: hidden; font-size: 13px;
+  }
+  th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: var(--panel2); color: var(--muted); font-weight: 600; font-size: 12px; }
+  td.mono { font-family: ui-monospace, SFMono-Regular, monospace; }
+  tr:last-child td { border-bottom: none; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+  .badge.ok { background: #163020; color: var(--green); }
+  .badge.warn { background: #332711; color: var(--amber); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>QTI Chromatix SensorModule Parser</h1>
+    <p>100% client-side inspector for Qualcomm <code>Parameter Parser V2.0.0</code> (<code>com.qti.sensormodule.*.bin</code>)</p>
+  </div>
+  <div class="actions">
+    <button id="btnHeader" class="primary" disabled>Download Linux V4L2 .h</button>
+    <button id="btnJson" disabled>Download JSON</button>
+  </div>
+</header>
+
+<main>
+  <div id="dropzone">
+    <h2>Drop <code>com.qti.sensormodule.*.bin</code> here or click to browse</h2>
+    <p>Runs completely offline in your browser — your file never leaves your machine.</p>
+    <input type="file" id="fileInput" accept=".bin,*/*">
+  </div>
+  <div id="error"></div>
+
+  <div id="results">
+    <div class="cards" id="cards"></div>
+    <div class="tabs">
+      <button class="tab active" data-tab="modes">Modes &amp; MIPI</button>
+      <button class="tab" data-tab="init">Init Registers</button>
+      <button class="tab" data-tab="moderegs">Mode Registers</button>
+      <button class="tab" data-tab="symbols">Symbol Table</button>
+    </div>
+
+    <div class="tab-panel active" id="tab-modes">
+      <table>
+        <thead>
+          <tr><th>Mode</th><th>Resolution</th><th>Format / DT</th><th>FPS</th><th>MIPI Lanes</th><th>Pixel Clock</th><th>Line × Frame</th><th>Regs</th></tr>
+        </thead>
+        <tbody id="modesBody"></tbody>
+      </table>
+    </div>
+
+    <div class="tab-panel" id="tab-init">
+      <div class="toolbar">
+        <input type="search" id="initFilter" placeholder="Filter by hex address (e.g. 0305)...">
+        <span id="initCount" style="color:var(--muted);font-size:13px;"></span>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Address</th><th>Value</th><th>Addr Bytes</th><th>Data Bytes</th><th>Delay (µs)</th></tr></thead>
+        <tbody id="initBody"></tbody>
+      </table>
+    </div>
+
+    <div class="tab-panel" id="tab-moderegs">
+      <div class="toolbar">
+        <select id="modeSelect"></select>
+        <input type="search" id="modeRegFilter" placeholder="Filter by hex address...">
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Address</th><th>Value</th><th>Addr Bytes</th><th>Data Bytes</th><th>Delay (µs)</th></tr></thead>
+        <tbody id="modeRegsBody"></tbody>
+      </table>
+    </div>
+
+    <div class="tab-panel" id="tab-symbols">
+      <div class="toolbar">
+        <input type="search" id="symFilter" placeholder="Search symbol name (e.g. powerSetting, laneAssign)...">
+        <span id="symCount" style="color:var(--muted);font-size:13px;"></span>
+      </div>
+      <table>
+        <thead><tr><th>ID</th><th>Name</th><th>Flags</th><th>Data Offset</th><th>Data Size</th></tr></thead>
+        <tbody id="symBody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script>
+const DT_NAMES = {0x2a:"RAW8",0x2b:"RAW10",0x2c:"RAW12",0x2d:"RAW14",0x1e:"YUV422_8",0x1f:"YUV422_10"};
+let currentMod = null;
+
+function readStr(bytes, off, maxLen) {
+  let end = off;
+  const lim = Math.min(bytes.length, off + maxLen);
+  while (end < lim && bytes[end] !== 0) end++;
+  return new TextDecoder("ascii").decode(bytes.subarray(off, end));
+}
+function u32(dv, off) { return off + 4 <= dv.byteLength ? dv.getUint32(off, true) : 0; }
+function u64(dv, off) { return off + 8 <= dv.byteLength ? Number(dv.getBigUint64(off, true)) : 0; }
+function f64(dv, off) { return off + 8 <= dv.byteLength ? dv.getFloat64(off, true) : 0; }
+function hex(n, w=4) { return "0x" + n.toString(16).padStart(w, "0"); }
+
+function readRegArray(blobDv, symsById, regSymId, count) {
+  const sym = symsById.get(regSymId);
+  if (!sym) return [];
+  const out = [];
+  const maxCnt = Math.min(count, Math.floor(sym.data_size / 80));
+  for (let i = 0; i < maxCnt; i++) {
+    const e = sym.data_offset + i * 80;
+    if (e + 80 > blobDv.byteLength) break;
+    const addr = u64(blobDv, e + 0x10);
+    const dCnt = u64(blobDv, e + 0x18), dSid = u64(blobDv, e + 0x20);
+    const addr_type = u64(blobDv, e + 0x28), data_type = u64(blobDv, e + 0x30), op = u64(blobDv, e + 0x38);
+    const delCnt = u64(blobDv, e + 0x40), delSid = u64(blobDv, e + 0x48);
+    let val = 0, delay_us = 0;
+    if (dCnt && symsById.has(dSid)) val = u64(blobDv, symsById.get(dSid).data_offset);
+    if (delCnt && symsById.has(delSid)) delay_us = u64(blobDv, symsById.get(delSid).data_offset);
+    out.push({addr, val, addr_type, data_type, op, delay_us});
+  }
+  return out;
+}
+
+function parseChromatix(buf, filename) {
+  const bytes = new Uint8Array(buf);
+  const dv = new DataView(buf);
+  if (readStr(bytes, 0, 20) !== "QTI Chromatix Header") {
+    throw new Error("Invalid magic — expected 'QTI Chromatix Header'");
+  }
+  const header_size = u32(dv, 0x1c);
+  const parser_version = readStr(bytes, 0x28, 64);
+  const secOff = u32(dv, 0x98);
+  const nsec = u32(dv, 0x9c);
+  const secs = new Map();
+  for (let i = 0; i < nsec; i++) {
+    const b = secOff + i * 24;
+    secs.set(u64(dv, b), {off: u64(dv, b + 8), sz: u64(dv, b + 16)});
+  }
+  if (!secs.has(0) || !secs.has(1)) throw new Error("Missing symbol/data sections");
+  const s0 = secs.get(0), s1 = secs.get(1);
+  const blobBytes = bytes.subarray(s1.off, s1.off + s1.sz);
+  const blobDv = new DataView(buf, s1.off, Math.min(s1.sz, buf.byteLength - s1.off));
+
+  const symbols = [], symsById = new Map(), symsByName = new Map();
+  const nsyms = Math.floor(s0.sz / 72);
+  for (let i = 0; i < nsyms; i++) {
+    const b = s0.off + i * 72;
+    if (b + 72 > buf.byteLength) break;
+    const entry = {
+      sym_id: u64(dv, b),
+      name: readStr(bytes, b + 8, 32),
+      flags: u64(dv, b + 40),
+      kind: u64(dv, b + 48),
+      data_offset: u64(dv, b + 56),
+      data_size: u64(dv, b + 64),
+    };
+    symbols.push(entry);
+    symsById.set(entry.sym_id, entry);
+    if (!symsByName.has(entry.name)) symsByName.set(entry.name, []);
+    symsByName.get(entry.name).push(entry);
+  }
+
+  let sensor_name = "", eeprom_name = "", lane_assign = null;
+  if (symsByName.has("sensorName")) {
+    const s = symsByName.get("sensorName")[0];
+    sensor_name = readStr(blobBytes, s.data_offset, s.data_size);
+  }
+  if (symsByName.has("EEPROMName")) {
+    const s = symsByName.get("EEPROMName")[0];
+    eeprom_name = readStr(blobBytes, s.data_offset, s.data_size);
+  }
+  if (symsByName.has("laneAssign")) {
+    lane_assign = u64(blobDv, symsByName.get("laneAssign")[0].data_offset);
+  }
+
+  const modes = [];
+  if (symsByName.has("resolutionData")) {
+    const rs = symsByName.get("resolutionData")[0];
+    const nmodes = Math.max(1, Math.floor(rs.data_size / 0x120));
+    for (let m = 0; m < nmodes; m++) {
+      const mo = rs.data_offset + m * 0x120;
+      if (mo + 0x120 > blobDv.byteLength) break;
+      const scCnt = u64(blobDv, mo + 0x08), scSid = u64(blobDv, mo + 0x10);
+      const line_length_pclk = u64(blobDv, mo + 0x18), frame_length_lines = u64(blobDv, mo + 0x20);
+      const h_offset = u64(blobDv, mo + 0x28), v_offset = u64(blobDv, mo + 0x30);
+      const pixel_clock_hz = u64(blobDv, mo + 0x38);
+      const fps = Math.round(f64(blobDv, mo + 0x50) * 100) / 100;
+      const lane_count = u64(blobDv, mo + 0x58);
+      const regCnt = u64(blobDv, mo + 0x90), regSid = u64(blobDv, mo + 0x98);
+      let vc=0, mipi_dt=0, width=0, height=0, bit_width=0;
+      if (scCnt && symsById.has(scSid)) {
+        const sc = symsById.get(scSid).data_offset;
+        vc = u64(blobDv, sc); mipi_dt = u64(blobDv, sc + 8);
+        width = u64(blobDv, sc + 0x20); height = u64(blobDv, sc + 0x28); bit_width = u64(blobDv, sc + 0x30);
+      }
+      modes.push({
+        index: m, width, height, bit_width, mipi_dt,
+        mipi_dt_name: DT_NAMES[mipi_dt] || hex(mipi_dt, 2),
+        vc, fps, lane_count, pixel_clock_hz, line_length_pclk, frame_length_lines,
+        h_offset, v_offset,
+        reg_settings: readRegArray(blobDv, symsById, regSid, regCnt),
+      });
+    }
+  }
+
+  let init_settings = [];
+  if (symsByName.has("initSettings")) {
+    const is = symsByName.get("initSettings")[0];
+    init_settings = readRegArray(blobDv, symsById, u64(blobDv, is.data_offset + 0x10), u64(blobDv, is.data_offset + 0x08));
+  }
+
+  return { filename, file_size: buf.byteLength, header_size, parser_version, symbol_count: symbols.length,
+           sensor_name, eeprom_name, lane_assign, modes, init_settings, symbols };
+}
+
+function renderRegRows(tbody, regs, filterStr) {
+  const q = (filterStr || "").trim().toLowerCase().replace(/^0x/, "");
+  const rows = regs.map((r, i) => ({r, i})).filter(({r}) => !q || r.addr.toString(16).padStart(4,"0").includes(q));
+  tbody.innerHTML = rows.map(({r, i}) =>
+    `<tr><td>${i}</td><td class="mono">${hex(r.addr)}</td><td class="mono">${hex(r.val, r.data_type*2 || 2)}</td>` +
+    `<td>${r.addr_type}</td><td>${r.data_type}</td><td class="mono">${r.delay_us}</td></tr>`
+  ).join("");
+  return rows.length;
+}
+
+function render(mod) {
+  currentMod = mod;
+  document.getElementById("error").style.display = "none";
+  document.getElementById("results").style.display = "block";
+  document.getElementById("btnHeader").disabled = false;
+  document.getElementById("btnJson").disabled = false;
+
+  const sizeOk = mod.file_size === mod.header_size;
+  document.getElementById("cards").innerHTML = [
+    ["Sensor", mod.sensor_name || "—"],
+    ["EEPROM", mod.eeprom_name || "—"],
+    ["Lane Assign", mod.lane_assign !== null ? hex(mod.lane_assign) : "—"],
+    ["Modes", mod.modes.length],
+    ["Init Regs", mod.init_settings.length],
+    ["Symbols", mod.symbol_count],
+    ["File Size", `${mod.file_size} B <span class="badge ${sizeOk?'ok':'warn'}">${sizeOk?'exact':'hdr '+mod.header_size}</span>`],
+  ].map(([k, v]) => `<div class="card"><div class="label">${k}</div><div class="val">${v}</div></div>`).join("");
+
+  document.getElementById("modesBody").innerHTML = mod.modes.map(m =>
+    `<tr><td>${m.index}</td><td class="mono">${m.width} × ${m.height}</td>` +
+    `<td class="mono">${m.mipi_dt_name} (${hex(m.mipi_dt,2)})</td>` +
+    `<td class="mono">${m.fps}</td><td class="mono">${m.lane_count}</td>` +
+    `<td class="mono">${(m.pixel_clock_hz/1e6).toFixed(2)} MHz</td>` +
+    `<td class="mono">${m.line_length_pclk} × ${m.frame_length_lines}</td>` +
+    `<td class="mono">${m.reg_settings.length}</td></tr>`
+  ).join("");
+
+  const nInit = renderRegRows(document.getElementById("initBody"), mod.init_settings, "");
+  document.getElementById("initCount").textContent = `${nInit} registers`;
+
+  const sel = document.getElementById("modeSelect");
+  sel.innerHTML = mod.modes.map(m => `<option value="${m.index}">Mode ${m.index}: ${m.width}×${m.height} @ ${m.fps} fps (${m.reg_settings.length} regs)</option>`).join("");
+  if (mod.modes.length) renderRegRows(document.getElementById("modeRegsBody"), mod.modes[0].reg_settings, "");
+
+  renderSymbols("");
+}
+
+function renderSymbols(q) {
+  if (!currentMod) return;
+  const f = q.trim().toLowerCase();
+  const list = currentMod.symbols.filter(s => !f || s.name.toLowerCase().includes(f));
+  document.getElementById("symCount").textContent = `Showing ${Math.min(list.length, 400)} of ${list.length}`;
+  document.getElementById("symBody").innerHTML = list.slice(0, 400).map(s =>
+    `<tr><td class="mono">${s.sym_id}</td><td class="mono">${s.name}</td><td class="mono">${hex(s.flags,1)}</td>` +
+    `<td class="mono">${hex(s.data_offset,6)}</td><td class="mono">${hex(s.data_size,4)}</td></tr>`
+  ).join("");
+}
+
+function buildCHeader(mod) {
+  const pfx = (mod.sensor_name || "sensor").replace(/[^a-zA-Z0-9]/g, "_").toLowerCase();
+  const out = [
+    `/* Auto-generated by qti-chromatix-parser from ${mod.filename} */`,
+    `#pragma once`, `#include <linux/types.h>`, ``,
+    `struct chromatix_reg { u16 addr; u16 val; u8 addr_bytes; u8 data_bytes; u32 delay_us; };`, ``,
+  ];
+  const emit = (name, regs) => {
+    out.push(`static const struct chromatix_reg ${pfx}_${name}[] = {`);
+    for (const r of regs) out.push(`\t{ ${hex(r.addr)}, ${hex(r.val)}, ${r.addr_type}, ${r.data_type}, ${r.delay_us} },`);
+    out.push(`};`, ``);
+  };
+  if (mod.init_settings.length) emit("init_regs", mod.init_settings);
+  for (const m of mod.modes) {
+    out.push(`/* Mode ${m.index}: ${m.width}x${m.height} @ ${m.fps} fps, ${m.mipi_dt_name}, ${m.lane_count} lanes, pclk=${m.pixel_clock_hz} Hz */`);
+    emit(`mode${m.index}_${m.width}x${m.height}_regs`, m.reg_settings);
+  }
+  return out.join("\n");
+}
+
+function downloadText(name, text, mime) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type: mime}));
+  a.download = name; a.click();
+}
+
+function handleFile(file) {
+  if (!file) return;
+  file.arrayBuffer().then(buf => render(parseChromatix(buf, file.name))).catch(err => {
+    const el = document.getElementById("error");
+    el.textContent = "Error: " + err.message;
+    el.style.display = "block";
+  });
+}
+
+const dz = document.getElementById("dropzone");
+const fi = document.getElementById("fileInput");
+dz.addEventListener("click", () => fi.click());
+fi.addEventListener("change", e => handleFile(e.target.files[0]));
+dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("drag"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+dz.addEventListener("drop", e => { e.preventDefault(); dz.classList.remove("drag"); handleFile(e.dataTransfer.files[0]); });
+
+document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => {
+  document.querySelectorAll(".tab, .tab-panel").forEach(el => el.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+}));
+document.getElementById("initFilter").addEventListener("input", e => {
+  if (currentMod) renderRegRows(document.getElementById("initBody"), currentMod.init_settings, e.target.value);
+});
+document.getElementById("modeSelect").addEventListener("change", e => {
+  if (currentMod) renderRegRows(document.getElementById("modeRegsBody"), currentMod.modes[+e.target.value].reg_settings, document.getElementById("modeRegFilter").value);
+});
+document.getElementById("modeRegFilter").addEventListener("input", e => {
+  if (currentMod) renderRegRows(document.getElementById("modeRegsBody"), currentMod.modes[+document.getElementById("modeSelect").value].reg_settings, e.target.value);
+});
+document.getElementById("symFilter").addEventListener("input", e => renderSymbols(e.target.value));
+document.getElementById("btnHeader").addEventListener("click", () => {
+  if (currentMod) downloadText((currentMod.sensor_name || "sensor") + ".h", buildCHeader(currentMod), "text/plain");
+});
+document.getElementById("btnJson").addEventListener("click", () => {
+  if (currentMod) downloadText((currentMod.sensor_name || "sensor") + ".json", JSON.stringify(currentMod, null, 2), "application/json");
+});
+</script>
+</body>
+</html>

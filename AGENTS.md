@@ -298,6 +298,16 @@
   XML модуля в vendor-дереве не найден. Осталось: userspace AE/AWB +
   EEPROM/LSC/CCM.
 
+- **Chromatix bins / parser (2026-12-03):** `tools/qti-chromatix-parser`
+  (MIT, zero-dependency) парсит `com.qti.sensormodule.*.bin`. Извлечено:
+  S5KJN1 — 3 режима, 4080x3072 RAW10 4 lanes, 37 init + 277 mode-регистров;
+  OV02B1B depth — 1 lane, `lane_assign=0x0002` (data lane 2), 1600x1200
+  RAW10, 30 fps, pclk 66 МГц, **106 init-регистров** (C-header:
+  `docs/camera/ov02b1b-vendor-init.h`). В S5KJN1-бине подтверждён
+  `actuatorName=gt9764`; узлы `actuatorDriver`/`powerSetting`/
+  `EEPROMDriverData` есть, но их структуры парсер пока не декодирует
+  (нужна спецификация/расширение). Подробно: `docs/CAMERA-CHROMATIX.md`.
+
 ## Камеры (SM6225 CAMSS/TFE) — bring-up 2026-10-11
 
 Железо (из Android-пропов + стокового dtbo `fdt-stock-fog.dts`):
