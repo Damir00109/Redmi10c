@@ -68,7 +68,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 | **NFC-метка** | Чтение MIFARE проверено на одной метке; писать/эмулировать не тестировали |
 | **SAR (ADUX1050)** | libssc не отдаёт данные |
 | **ISP (AE/AWB/цвет/LSC)** | Камеры отдают RAW Bayer; AE/AWB — userspace ISP-стек, не драйвер |
-| **AF/VCM (GT9764)** | Адрес 0x0c верный (Android CCI + Chromatix), но чип не ACK'ает на обоих CCI при включённом VAF/WL2866D — похоже на питание/железо модуля. См. `docs/CAMERA.md` |
+| **AF/VCM (GT9764)** | В Android чип отвечает на 0x0c (CCI-лог: 0 NACK), в mainline — NACK при всех проверенных питаниях/последовательностях. Осталась электрика VDD/VDDIO/load-switch — нужен мультиметр/схема. См. `docs/CAMERA.md` |
 | **CDSP** | Нет DT-узла и `cdsp.mdt` |
 | **Suspend при BT** | Работает через userspace-шим (unbind serdev перед сном); в ядре механизма нет |
 | **RTC** | PMIC RTC физически read-only; время живёт в `rtc-clock` + `fake-hwclock` |

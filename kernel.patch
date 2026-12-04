@@ -169,10 +169,10 @@ index 000000000..b709124c7
 +};
 diff --git a/arch/arm64/boot/dts/qcom/sm6225-xiaomi-fog.dts b/arch/arm64/boot/dts/qcom/sm6225-xiaomi-fog.dts
 new file mode 100644
-index 000000000..25d22d438
+index 000000000..a749c5cd8
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm6225-xiaomi-fog.dts
-@@ -0,0 +1,1523 @@
+@@ -0,0 +1,1520 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Copyright (c) 2026 Damir00109 <internet00109@gmail.com>
@@ -729,11 +729,10 @@ index 000000000..25d22d438
 +	};
 +
 +	/* Rear AF actuator supply — stock "cam_vaf" 2.8V switched by
-+	 * gpio102 (CAM_VAF0, pinctrl cam_sensor_rear0_vaf_*: output-high,
-+	 * bias-disable, 2 mA). The stock DTBO maps cam_vaf-supply to L5P
-+	 * (PM8008 LDO5), but PM8008 is disabled in the firmware and the live
-+	 * Android tree has no cam_vaf-supply at all, so the switch's input is
-+	 * hardwired. Model it as the plain gpio102 switch it is. */
++	 * gpio102 (CAM_VAF0; stock active state output-high, bias-disable,
++	 * 2 mA).  Driven through gpiolib so the dw9768 driver can power it
++	 * at runtime; the plain pinctrl/bias-disable variant was tried too
++	 * and makes no difference to the VCM NACK (see docs/CAMERA.md). */
 +	cam_vaf: regulator-cam-vaf {
 +		compatible = "regulator-fixed";
 +		regulator-name = "cam_vaf";
@@ -1391,15 +1390,13 @@ index 000000000..25d22d438
 +		iov-gpios = <&tlmm 54 GPIO_ACTIVE_HIGH>;
 +
 +		/*
-+		 * Register/value pairs applied once at probe:
-+		 *   0x03 <- 0x64  chip id (checked by the driver)
-+		 *   0x04 <- 0x4b  LDO1/2 control
-+		 *   0x05 <- 0x80  LDO3 control
-+		 *   0x06 <- 0x80  LDO4 control
-+		 *   0x0e <- 0x0f  output enable mask: DVDD1|DVDD2|AVDD1|AVDD2
++		 * Applied once at probe.  Match the real stock DTBO
++		 * (dtbo_idx=58) exactly: only 0x04 (LDO1/2 control) and
++		 * 0x0e (output enable: DVDD1|DVDD2|AVDD1|AVDD2) are
++		 * written.  In particular do not touch 0x05/0x06; on the
++		 * stock camera power-up they stay at their reset value.
 +		 */
-+		inits = /bits/ 8 <0x03 0x64 0x04 0x4b 0x05 0x80 0x06 0x80
-+				  0x0e 0x0f>;
++		inits = /bits/ 8 <0x04 0x4b 0x0e 0x0f>;
 +	};
 +
 +	/*
