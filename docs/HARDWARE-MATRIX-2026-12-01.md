@@ -62,7 +62,7 @@
 | 35 | **100 %** | Модем (control) | MPSS.HA.1.1 | QRTR/QMI | IMEI, LTE bands | MM connected, LTE, APN internet.tele2.ru | voice/SMS — N/T |
 | 36 | **100 %** | Interconnect/clocks/SMMU | NoC/GCC/GPUCC | `1880000`, `1900000` | — | usb_axi keep-alive | usb_axi keep-alive (quirk) |
 | 37 | **100 %** | Сенсорный стек | SSC/hexagonrpcd | ADSP fastrpc | HAL 2.1 | 2× hexagonrpcd + iio; accel/light/prox | — |
-| 38 | **100 %** | CAMSS | CSIPHY/CSID/VFE | `5c11000.camss` | camera HAL | 12 video-узлов, 2 камеры снимают | AE/AWB — отдельный ISP |
+| 38 | **100 %** | CAMSS | CSIPHY/CSID/VFE | `5c11000.camss` | camera HAL | 12 video-узлов, 3 камеры снимают, переключение без ребута | AE/AWB — отдельный ISP |
 | 39 | **100 %** | Задняя камера | S5KJN1 50 МП | CCI0/CSIPHY0 | id 0, flash, AF | 1 кадр RAW10 4080×3072 (15 679 488 Б); userspace AE/AWB превью (gain/exp/AWB/gamma) | EEPROM AWB/LSC/CCM; AF/VCM |
 | 40 | **100 %** | Передняя камера | Hi556 5 МП | CCI1/CSIPHY2 | front | 1 кадр 6 298 560 Б | AE/AWB/ISP |
 | 41 | **100 %** | iio-sensor-proxy | SSC-бэкенд | D-Bus | sensors HAL | HasAccelerometer=true; light/prox; tilt face-down | — (компаса нет) |
@@ -85,7 +85,7 @@
 | 58 | **100 %** | PDC carrier configs | 312 в `modem_a` + store 25 | `/image/modem_pr` | — | активация/деактивация проверена: `YTL_Commercial` → Active, затем `tele2_russia` → Active; Tele2 (slot 2) active + LTE data (`qmapmux0.0` 10.122.102.54, ping 0 %); software-load новых конфигов → `BundlingNotSupported` | — (load ограничен прошивкой; другой оператор — нужна SIM) |
 | 59 | **≈70 %** | SAR | ADUX1050 | SSC/ADSP | SAR-датчик | реестр `adux1050_0.proximity` + калибровка `reg_*`; `--sensor sar` нет, `--sensor proximity` = FAR; QMI `--sar-rf-get-state` = 0, set-state есть | выбрать ADUX1050 по UID/raw, порог NEAR/FAR, `rain-sar` → QMI SAR RF |
 | 60 | **≈50 %** | Voice call audio (q6voice) | QDSP6 CVP/CVS/MVM + q6voiced | ADSP APR `0x09/0x0A/0x0B` | QMI Voice/MM | q6voice-стек портирован на 7.3.5 (6 файлов), DT-сервисы и hostless `VoiceMMode1`; PCM `hw:0,4` появился | q6voiced + q6voice-микшеры/UCM (earpiece/mic), живой вызов |
-| 61 | **≈55 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | кадры 1600×1200 RAW10 идут; реальная картинка — половина 0x3FF/0x000 | HDR/OTP-калибровка |
+| 61 | **100 %** | Depth-камера | OV02B1B 2 МП | CCI1/CSIPHY1 | depth | RAW10 1600×1200, реальная сцена, 2 400 000 Б/кадр; превью `docs/camera/depth-linux.png` | — |
 | 62 | **≈40 %** | ISP (AE/AWB/цвет/LSC) | userspace ISP | — | — | нет AE/AWB; RAW Bayer | ISP-стек |
 | 63 | **≈40 %** | Сканер отпечатка | Silead | SPI/GPIO | fingerprint HAL | mainline: `sileadta` грузится, init/OTP/keymaster/IRQ gpio83 OK; capture требует палец, `AUTH_STEP -1023` (coverage); шаблонов .dat нет | auth/coverage + enroll |
 | 64 | **≈40 %** | AF/VCM | GT9764 | I2C `0x0c` | AF modes 0..4 | `0-000c` bound to `dw9768`, lens subdev; `cam_vaf` always-on: gpio102 high, subdev open `ENXIO`; Android AF works | VDDIO/питание/последовательность; `focus_absolute` не проверен |
@@ -131,8 +131,8 @@
 | 29 | NFC | **NXP SN100U / pn8x** | I2C `0x2a` | NFC ON, HAL, `pn8x` | `nfc0`, rfkill, IRQ 70 | драйвер привязан; `neard` нет | **LOW** (нет userspace/tag-теста) |
 | 30 | Задняя камера | **Samsung S5KJN1 50 МП** | CCI0/CSIPHY0 | camera id 0, flash, AF 0..4, f/1.8 | `s5kjn1`, `/dev/video0` | 3 кадра RAW10, 47 038 464 Б | **FULL** (RAW-захват); AE/AWB — ISP |
 | 31 | Передняя камера | **Hynix Hi556 5 МП** | CCI1/CSIPHY2 | camera id, front | `hi556`, `/dev/video8` | 3 кадра, 18 895 680 Б | **FULL** (RAW-захват); AE/AWB — ISP |
-| 32 | Depth-камера | **OmniVision OV02B1B 2 МП** | CCI1/CSIPHY1 | camera id, depth | `ov02b1b`, `/dev/video8` | 3 кадра 7 200 000 Б (RAW10 1600×1200); картинка половина 0x3FF/0x000 | **PARTIAL** |
-| 33 | VCM/AF | **GIANTEC GT9764** | I2C `0x18` | AF modes 0..4, min 10 см | `dw9768` привязан | 0x18 не ACK'ает | **LOW** (похоже, hardware absent) |
+| 32 | Depth-камера | **OmniVision OV02B1B 2 МП** | CCI1/CSIPHY1 | camera id, depth | `ov02b1b`, `/dev/video8` | 3 кадра 7 200 000 Б (RAW10 1600×1200), реальная картинка | **FULL** (RAW10); depth-map — userspace |
+| 33 | VCM/AF | **GIANTEC GT9764** | I2C `0x0c` | AF modes 0..4, min 10 см | `dw9768` привязан | 0x0c не ACK'ает при включённых VAF/WL2866D | **LOW** (питание/модуль) |
 | 34 | EEPROM камер | AT24 24c128/24c64/24c02 | I2C `0x51/0x59` | — | `at24` | читаются, содержимое совпадает | **FULL** |
 | 35 | Питание камер | **WL2866D** | I2C `0x28` | `0-0028` | `wl2866d` | rail'ы включены | **FULL** |
 | 36 | Акселерометр | **SC7A20** | SSC/ADSP | `sc7a20` | `ssccli` | X=0.002, Y=0.002, Z=9.801 м/с² | **FULL** |
@@ -153,7 +153,7 @@
 | APSS CPU / cpufreq | `f521000.cpufreq` | 8 ядер, schedutil, 2 кластера | **FULL** |
 | GPU / GMU / SMMU | `5900000.gpu`, `596a000.gmu` | renderD128, devfreq | **FULL** |
 | MDSS / DPU / DSI / PHY | `5e00000`, `5e94000` | 720×1650, DSI connected | **FULL** |
-| CAMSS (CSIPHY×3/CSID/VFE) | `5c11000.camss` | 12 video-узлов, 2 камеры снимают | **FULL** (захват); AE/AWB — ISP |
+| CAMSS (CSIPHY×3/CSID/VFE) | `5c11000.camss` | 12 video-узлов, 3 камеры снимают; `raincam` | **FULL** (захват); AE/AWB — ISP |
 | CCI | `5c1b000.cci` | сенсоры/EEPROM/VCM на шинах | **FULL** |
 | UFS HC/PHY | `4804000`, `4807000` | 6 LUN, HS_GEAR3 | **FULL** |
 | SDHCI | `4784000.mmc` | карта, запись/чтение | **FULL** |
@@ -217,8 +217,8 @@
 - **PDC/carrier configs**: **312** `mcfg_sw` лежат в самом модеме (`modem_a:/image/modem_pr/mcfg/configs`), PDC store (25) — кэш активированных (SEA/APAC + Tele2). **2026-12-03 проверена активация/деактивация**: `YTL_Commercial` → Active, затем `tele2_russia` → Active; Tele2 в слоте 2 поднял LTE data (`qmapmux0.0` 10.122.102.54, ping 0 %). Software-load новых конфигов по-прежнему невозможен: последний чанк даёт `BundlingNotSupported` при любом размере (проверено `tools/pdc-load.c`); platform-load проходит, но это не тот тип. `mcfg.tmp` не подаём — модем выбирает сам. Другой оператор — нужна SIM. Подробно: `docs/PDC-CARRIER-CONFIGS.md`.
 - **GNSS-фикс**: стек проверен (A-GPS time/SUPL/MSB/XTRA, MM Location, gnss-share, keepalive), NMEA идёт; фикса нет из-за **глушилок в центре Москвы** (29/30 этаж — максимум обзора). Движок видит энергию (GSV с SNR), но не трекает (PRN пустые, GGA quality 0). Это не software gap; фильтрация спутников/глушилок — отдельная задача.
 - **NFC** — чтение работает: `nfc0`, SN100U auto-activation, активация через proprietary iface 0x80, полный дамп MIFARE Classic 1K (`tools/nfc-mfdump.c`). Запись/эмуляция и другие типы меток не тестировались; `neard` в свежем rootfs не ставится (не нужен для raw UAPI).
-- **Depth-камера** — кадры идут, реальная картинка требует HDR/OTP-разбора.
-- **GT9764 AF** — не отвечает по I2C (вероятно, на этом экземпляре нет VCM).
+- **Depth-камера** — работает: RAW10 1600×1200, реальная сцена, 2 400 000 Б/кадр; см. `docs/CAMERA-DEPTH.md`.
+- **GT9764 AF** — адрес 0x0c верный, но чип не ACK'ает на обоих CCI при включённых VAF/WL2866D (питание/модуль); см. `docs/CAMERA.md`.
 - **UCM**: это не баг конфига, а CLI-баг `alsaucm 1.2.15.2` — non-interactive `-c ... set` падает, batch `alsaucm -b -` работает. Добавлен `rain-ucm speaker|earpiece|mic|voicecall on|off`; проверено: UCM-маршрут открывает PCM и играет.
 - **RTC**: железный PM6125 RTC read-only (1970), но `rtc-clock` сохраняет epoch+счётчик и восстанавливает время; проверено реальным ребутом.
 - **iio-sensor-proxy**: после перезагрузки `HasAccelerometer=true`, акселерометр/свет/приближение публикуются; компаса в железе нет.

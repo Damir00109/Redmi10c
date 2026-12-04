@@ -24,8 +24,8 @@ DT-модель: `RAIN KHAJE IDP nopmi`.
 | 9 | LCD bias | `lcm-bias` | i2c0-003e | — | **NOT SUPPORTED** (не пробивается; питание панели идёт без отдельного bias) |
 | 10 | Камера задняя | **S5KJN1** 50МП (модуль Sunny; альтернативы HI1337/SC500CS) | CCI0 + CSIPHY | Samsung | **NORMAL** (стрим RAW10 работает; нет AE/AWB — ISP-уровень. В v4l2-контролах сенсора есть `exposure`/флипы, т.е. ручной AE из userspace возможен) |
 | 11 | Камера фронт | **HI556** 5МП (модуль AAC «V6457») | CCI1, i2c1-0x28 | Himax | **NORMAL** (кадры идут; нет AE/AWB) |
-| 12 | Камера depth | **OV02B1B** 2МП (модуль AAC «B313») | CCI0 master 1, CSIPHY1 | OmniVision | **LOW** — разгадано 2026-10-19: у модуля ДВА i2c-устройства — сенсор на **0x3c** и EEPROM 24c02 на **0x59** («B313»); раньше DT указывал 0x59, т.е. драйвер разговаривал с EEPROM (отсюда `unexpected sensor id(0x4233)` = ASCII «B3» и EPIPE/EINVAL на STREAMON). Плюс сенсор виден на шине только при **gpio66=1** (CSI-mux OE). После правки DT (0x3c + gpio-hog 66 high / 67 low + at24@0x59) ID-проверка проходит, пайплайн csiphy1→csid1→vfe1_rdi0 стартует без ошибок, но **кадры пока не приходят** — дальше копать lane/PHY и SEL мультиплексора |
-| 13 | VCM (AF) | **GT9764** | i2c0-000c, в модуле задней камеры | GIANTEC | **NORMAL** (пробивается; автофокус внутри CAMSS-пути) |
+| 12 | Камера depth | **OV02B1B** 2МП (модуль AAC «B313») | CCI1, CSIPHY1 | OmniVision | **FULL** (RAW10 1600×1200, csiphy1→csid2→vfe2, `/dev/video8`; реальная картинка, 2 400 000 Б/кадр. История: `docs/CAMERA-DEPTH.md`) |
+| 13 | VCM (AF) | **GT9764** | i2c0-000c, в модуле задней камеры | GIANTEC | **LOW** — адрес 0x0c подтверждён (Chromatix + Android CCI), но чип не ACK'ает на обоих CCI при включённых VAF/WL2866D; похоже на питание/модуль. `docs/CAMERA.md` |
 | 14 | EEPROM камер | at24: 24c128 + 24c64 + 24c02 | i2c0-51/i2c1-51 | Atmel-compat | **FULL** (читаются, содержимое верифицировано) |
 | 15 | Питание камер | **WL2866D** LDO-PMIC | i2c2-0028 | WillSemi | **FULL** |
 | 16 | Аудиокодек | **WCD937x** (WCD9375-класс, 2 SWR-slave) | SoundWire swr0/1 | Qualcomm | **NORMAL** |
@@ -139,8 +139,8 @@ ADB/сенсоры/I2C на resume починены.
 | Подсветка | `/sys/class/backlight/5e94000.dsi.0` → 614/2047 | **FULL** — регулируется через DSI-панель |
 | Тач | `fts_ts` → input4 на spi0.0 | **FULL** |
 | bkl-bl / lcm-bias | i2c-карта → не пробиваются | **NOT SUPPORTED** — подтверждено |
-| Камеры | `media-ctl` → 35 entities, 12 /dev/video*; i2c: s5kjn1, hi556, ov02b1b, gt9764, 24c128, 24c64 | **NORMAL** — топология полная; OV02B1B в графе (csiphy1 link enabled) |
-| OV02B1B | i2c-карта → 1-0059; media-граф: csiphy1 link enabled | **LOW** — gpio66/67 проверены — EPIPE остаётся |
+| Камеры | `media-ctl` → 35 entities, 12 /dev/video*; i2c: s5kjn1, hi556, ov02b1b, gt9764, 24c128, 24c64 | **FULL** — все три сенсора снимают; `raincam rear|front|depth` переключает без ребута |
+| OV02B1B | CCI1 0x3c, csiphy1→csid2→vfe2 | **FULL** — RAW10 1600×1200, счётчик CSID 2 400 000 Б/кадр |
 | Звук | `aplay -l` → card0 MultiMedia1; swr-master ×2 + slave ×2 | **FULL** |
 | Wi-Fi | `iw dev` → connected Xiaomi_E4C4 **5GHz/5220MHz**, RX 23 МБ | **FULL** — реальный трафик |
 | BT | `hciconfig` → hci0 **UP RUNNING**, Powered | **NORMAL** |
@@ -177,7 +177,7 @@ ADB/сенсоры/I2C на resume починены.
   ADSP/LPASS (стартовый AFE-шум), IPA, CAMSS, interconnect/clk-
   quirks, RTC (read-only), USB-C роли, SIM-1, микрофоны/ресивер,
   вспышка.
-- **LOW**: depth-камера (OV02B1B в графе, gpio66/67 проверены — EPIPE остаётся), SAR ADUX1050, NFC (только
-  id), SIM-2, ant-check GPIO, CDSP-нода.
+- **LOW**: VCM GT9764 (адрес 0x0c верный, чип не ACK'ает — питание/модуль),
+  SAR ADUX1050, NFC (только id), SIM-2, ant-check GPIO, CDSP-нода.
 - **NOT SUPPORTED**: сканер отпечатков (FPC), FUSB303, bkl-bl,
   lcm-bias, fs15xx (audio smart-boost — драйвера в дереве нет).
