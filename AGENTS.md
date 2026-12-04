@@ -256,15 +256,21 @@
   `pulpoff/linux-surya` (7.2.10) в 7.3.5: `q6cvp/q6cvs/q6mvm/`
   `q6voice-common/q6voice/q6voice-dai`, APR-сервисы `0x09/0x0A/0x0B`,
   hostless `VoiceMMode1`, PCM `hw:0,4`. **Downlink проверен живым
-  звонком** (собеседник слышен в динамике). **Uplink был молчаливым**:
-  как на surya, нужен реальный **1-канальный capture на AFE-порту
-  микрофона** (`TX_CODEC_DMA_TX_3`), иначе дальний конец ничего не
-  слышит; 2-канальный/только prepare не работают. Добавлены
+  звонком** (собеседник слышен в динамике). **Uplink был молчаливым**;
+  найдены три независимые причины: (1) прошивка не отвечает на запрос
+  версии CVP (`-524`), поэтому без DT-свойства **`qcom,cvd-v2.3`**
+  ядро шло legacy-схемой и не слало TX endpoint format/channel info/
+  topology commit; (2) дефолтная TX topology `0x10F71` (SM_ECNS) без
+  Xiaomi-калибровки ACDB даёт на дальний конец **тишину** — рабочее
+  значение pass-through **`0x10F70` (69488)**, выставляется до открытия
+  PCM; (3) uplink-capture шёл на 8 кГц, а `q6cvp.sample_rate=48000`
+  (`tx_channels=1`, `mono_channel=FL`) — AFE-порт `TX_CODEC_DMA_TX_3`
+  должен работать на **48 кГц, 1 канал** и **реально стартовать до**
+  voice-сессии (DSP читает порты при создании vocproc). Добавлены
   `/usr/local/bin/voice_pcm` (hw:0,4 IN+OUT), `/usr/local/bin/voice_uplink`
-  (hw:0,0 IN, 1 ch) и `raincall prepare|monitor|dial|answer|hangup|
-  status` (rootfs overlay, исходники `tools/call/`). `raincall`
-  запускает uplink **до** voice PCM и гасит оба после вызова. MM:
-  опция **`--call=...`**, не `--voice-call` (иначе `no actions
+  (hw:0,0 IN, 1 ch @ q6cvp rate) и `raincall prepare|monitor|dial|
+  answer|hangup|status` (rootfs overlay, исходники `tools/call/`).
+  MM: опция **`--call=...`**, не `--voice-call` (иначе `no actions
   specified`); состояния в `--voice-list-calls` в скобках. PulseAudio
   на время звонка останавливать. Повторный живой тест uplink ещё
   не делали. Подробно: `docs/CALL.md`.

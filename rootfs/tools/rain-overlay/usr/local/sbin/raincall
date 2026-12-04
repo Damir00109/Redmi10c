@@ -22,14 +22,22 @@ LOG=/tmp/raincall-pcm.log
 UPLINK=/usr/local/bin/voice_uplink
 UPLINK_PIDFILE=/tmp/raincall-uplink.pid
 UPLINK_LOG=/tmp/raincall-uplink.log
+CVP_DIR=/sys/module/q6cvp/parameters
 
 prepare() {
+	# PulseAudio owns the card's UCM profile and can undo the voice
+	# mixers when it opens/closes the card.  Calls do not need it.
+	systemctl stop pulseaudio.service pulseaudio.socket >/dev/null 2>&1 || true
 	# Speaker (AUX/AW87xxx) and internal mic (SWR_MIC0/TX3).
 	rain-ucm speaker on >/dev/null 2>&1 || true
 	rain-ucm mic on >/dev/null 2>&1 || true
 	# Voice frontend <-> AFE ports.
 	amixer -c "$CARD" sset 'RX_CODEC_DMA_RX_1 Voice Mixer VoiceMMode1' on >/dev/null 2>&1 || true
 	amixer -c "$CARD" sset 'VoiceMMode1 Capture Mixer TX_CODEC_DMA_TX_3' on >/dev/null 2>&1 || true
+	# The kernel's default TX topology is 0x10F71 (single-mic EC/NS).
+	# It needs Xiaomi's ACDB calibration; without it the DSP sends the
+	# far end pure silence.  Use the pass-through topology 0x10F70.
+	amixer -c "$CARD" cset name='VoiceMMode1 TX Topology' 69488 >/dev/null 2>&1 || true
 }
 
 pcm_start() {
@@ -40,8 +48,20 @@ pcm_start() {
 	# Start the AFE uplink first: SM6225/SM7150 keeps the far end silent
 	# until a real 1-channel capture runs on TX_CODEC_DMA_TX_3, and the
 	# q6voice vocproc wants the AFE port running when it is created.
-	"$UPLINK" "$CARD" 0 >"$UPLINK_LOG" 2>&1 &
+	# The AFE port has to run at the endpoint rate q6cvp was told about
+	# (sample_rate, 48 kHz by default), not at the hostless PCM's 8 kHz.
+	local rate
+	rate=$(cat "$CVP_DIR/sample_rate" 2>/dev/null || echo 48000)
+	: >"$UPLINK_LOG"
+	"$UPLINK" "$CARD" 0 0 "$rate" >"$UPLINK_LOG" 2>&1 &
 	echo $! >"$UPLINK_PIDFILE"
+	# Wait for the capture to really start before opening the voice PCM;
+	# the vocproc is created against the already-running AFE port.
+	for _ in $(seq 1 20); do
+		grep -q "capture running" "$UPLINK_LOG" 2>/dev/null && break
+		kill -0 "$(cat "$UPLINK_PIDFILE")" 2>/dev/null || break
+		sleep 0.1
+	done
 	"$PCM" "$CARD" "$DEV" >"$LOG" 2>&1 &
 	echo $! >"$PIDFILE"
 }

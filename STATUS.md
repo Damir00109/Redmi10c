@@ -69,7 +69,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 | **SAR (ADUX1050)** | libssc не отдаёт данные |
 | **ISP (AE/AWB/цвет/LSC)** | Камеры отдают RAW Bayer; AE/AWB — userspace ISP-стек, не драйвер |
 | **AF/VCM (GT9764)** | В Android чип отвечает на 0x0c (CCI-лог: 0 NACK), в mainline — NACK при всех проверенных питаниях/последовательностях. Осталась электрика VDD/VDDIO/load-switch — нужен мультиметр/схема. См. `docs/CAMERA.md` |
-| **Голос (q6voice)** | Downlink проверен живым звонком; uplink был молчаливым — добавлен 1-канальный capture `hw:0,0` (`voice_uplink`), повторный тест нужен. См. `docs/CALL.md` |
+| **Голос (q6voice)** | Downlink проверен живым звонком; uplink был молчаливым. Найдены и исправлены три причины: CVD 2.3 (`qcom,cvd-v2.3`), TX topology 0x10F70 (вместо EC/NS 0x10F71) и uplink-capture 48 кГц/1 канал до старта PCM. Нужен повторный живой тест. См. `docs/CALL.md` |
 | **CDSP** | Нет DT-узла и `cdsp.mdt` |
 | **Suspend при BT** | Работает через userspace-шим (unbind serdev перед сном); в ядре механизма нет |
 | **RTC** | PMIC RTC физически read-only; время живёт в `rtc-clock` + `fake-hwclock` |
