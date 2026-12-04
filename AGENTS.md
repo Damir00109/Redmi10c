@@ -299,7 +299,11 @@
   стримит; полный скан 0x08..0x77 на обоих CCI — 0x0c NACK. Стоковая
   последовательность (Chromatix/`CAM-SENSOR`): reset low → WL2866D
   seq13/15 → reset high → MCLK 19.2 → cam_clk; актуатор — cam_vaf
-  (dummy) + GPIO102. `ro.boot.dtbo_idx=58`, PM8008 в e58 нет. Остаётся
+  (dummy) + GPIO102. Точный init из живого CCI-лога:
+  `0x00=0`, `0x02=2`, `0x06=0x40`, DAC `0x03`; `0x00=0` добавлен в
+  `dw9768_init` (не помогло). Импульс `EN` WL2866D (low→high в probe)
+  валит загрузку — откачен. `ro.boot.dtbo_idx=58`, PM8008 в e58 нет.
+  Остаётся
   электрика: вход load-switch/VDD/VDDIO VCM (возможно, VDD с PM8008
   L5P, либо GPIO102 коммутирует не тот рейл). Нужен мультиметр на
   VDD/VDDIO или vendor CCI power-trace. Модель DT:

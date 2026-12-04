@@ -12128,10 +12128,28 @@ index d04bd5724..53390db18 100644
  obj-$(CONFIG_VIDEO_OV02E10) += ov02e10.o
  obj-$(CONFIG_VIDEO_OV08D10) += ov08d10.o
 diff --git a/drivers/media/i2c/dw9768.c b/drivers/media/i2c/dw9768.c
-index d037d3009..5f40f991b 100644
+index d037d3009..5de37c12e 100644
 --- a/drivers/media/i2c/dw9768.c
 +++ b/drivers/media/i2c/dw9768.c
-@@ -530,6 +530,7 @@ static void dw9768_remove(struct i2c_client *client)
+@@ -221,6 +221,17 @@ static int dw9768_init(struct dw9768 *dw9768)
+ 	struct i2c_client *client = v4l2_get_subdevdata(&dw9768->sd);
+ 	int ret, val;
+ 
++	/*
++	 * Vendor GT9764 init writes register 0x00 = 0x00 before touching
++	 * the ring/PD register (seen in the live Android cam_cci log:
++	 * "cmd_size 4 addr 0x0 data 0x0", then 0x02 = 0x02, 0x06 = 0x40).
++	 * Keep the same order; on this part 0x00 acts as the wake/reset
++	 * step and the following writes can NAK without it.
++	 */
++	ret = i2c_smbus_write_byte_data(client, 0x00, 0x00);
++	if (ret < 0)
++		return ret;
++
+ 	/* Reset DW9768_RING_PD_CONTROL_REG to default status 0x00 */
+ 	ret = i2c_smbus_write_byte_data(client, DW9768_RING_PD_CONTROL_REG,
+ 					DW9768_PD_MODE_OFF);
+@@ -530,6 +541,7 @@ static void dw9768_remove(struct i2c_client *client)
  static const struct of_device_id dw9768_of_table[] = {
  	{ .compatible = "dongwoon,dw9768" },
  	{ .compatible = "giantec,gt9769" },
