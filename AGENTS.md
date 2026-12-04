@@ -285,8 +285,8 @@
   С хоста — `tools/camera/camshot.sh rear|front|depth out.png` (AE-проба
   через `rawstat.py`, затем RAW→PNG: полноразмерный bilinear demosaic +
   gray-world + auto-levels; `AUTO=0` отключает AE).
-  **Задняя реально отдаёт BGGR** (`SBGGR10`), хотя V4L2-формат помечен
-  SGRBG10; иначе превью зелёное. **Задняя: stride 5104 Б/строка**
+  Задняя — **SGRBG10** (как и V4L2-формат); ранняя версия с SBGGR10
+  давала серый/зелёный цвет. **Задняя: stride 5104 Б/строка**
   (packed 5100) — при непрерывной распаковке каждый 5-й ряд ломается;
   `raw2png.py` принимает `--stride 5104`, `camshot.sh` передаёт его.
   Подробно: `docs/CAMERA.md`.
