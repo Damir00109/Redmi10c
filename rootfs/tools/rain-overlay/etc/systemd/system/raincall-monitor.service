@@ -1,0 +1,13 @@
+[Unit]
+Description=Voice call PCM monitor (q6voice)
+After=ModemManager.service
+Wants=ModemManager.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/raincall monitor
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

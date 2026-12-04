@@ -1,0 +1,114 @@
+#!/bin/bash
+# raincall — voice-call helpers for Redmi 10C mainline (q6voice).
+#
+#   raincall prepare            set speaker+mic+VoiceMMode1 routes
+#   raincall monitor            auto-open hw:0,4 while a call is active
+#   raincall dial <number>      create an outgoing call and monitor
+#   raincall answer             accept the ringing call
+#   raincall hangup             hang up all calls
+#   raincall status             list calls
+#
+# The PCM must stay open for the q6voice DAI to keep the vocproc alive;
+# q6voiced does the same via DBus, this script polls ModemManager instead.
+
+set -u
+
+CARD=0
+DEV=4
+MODEM=0
+PCM=/usr/local/bin/voice_pcm
+PIDFILE=/tmp/raincall-pcm.pid
+LOG=/tmp/raincall-pcm.log
+UPLINK=/usr/local/bin/voice_uplink
+UPLINK_PIDFILE=/tmp/raincall-uplink.pid
+UPLINK_LOG=/tmp/raincall-uplink.log
+
+prepare() {
+	# Speaker (AUX/AW87xxx) and internal mic (SWR_MIC0/TX3).
+	rain-ucm speaker on >/dev/null 2>&1 || true
+	rain-ucm mic on >/dev/null 2>&1 || true
+	# Voice frontend <-> AFE ports.
+	amixer -c "$CARD" sset 'RX_CODEC_DMA_RX_1 Voice Mixer VoiceMMode1' on >/dev/null 2>&1 || true
+	amixer -c "$CARD" sset 'VoiceMMode1 Capture Mixer TX_CODEC_DMA_TX_3' on >/dev/null 2>&1 || true
+}
+
+pcm_start() {
+	if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+		return
+	fi
+	prepare
+	# Start the AFE uplink first: SM6225/SM7150 keeps the far end silent
+	# until a real 1-channel capture runs on TX_CODEC_DMA_TX_3, and the
+	# q6voice vocproc wants the AFE port running when it is created.
+	"$UPLINK" "$CARD" 0 >"$UPLINK_LOG" 2>&1 &
+	echo $! >"$UPLINK_PIDFILE"
+	"$PCM" "$CARD" "$DEV" >"$LOG" 2>&1 &
+	echo $! >"$PIDFILE"
+}
+
+pcm_stop() {
+	if [ -f "$PIDFILE" ]; then
+		kill "$(cat "$PIDFILE")" 2>/dev/null || true
+		rm -f "$PIDFILE"
+	fi
+	if [ -f "$UPLINK_PIDFILE" ]; then
+		kill "$(cat "$UPLINK_PIDFILE")" 2>/dev/null || true
+		rm -f "$UPLINK_PIDFILE"
+	fi
+}
+
+call_state() {
+	mmcli -m "$MODEM" --voice-list-calls 2>/dev/null |
+		grep -oE '\((active|dialing|ringing-out|waiting|held)\)' |
+		tr -d '()'
+}
+
+monitor() {
+	trap 'pcm_stop; exit 0' INT TERM
+	while true; do
+		if call_state | grep -qE 'active|dialing|ringing-out|waiting|held'; then
+			pcm_start
+		else
+			pcm_stop
+		fi
+		sleep 1
+	done
+}
+
+create_call() {
+	local out path
+	out=$(mmcli -m "$MODEM" --voice-create-call="number=$1" 2>&1)
+	echo "$out"
+	path=$(echo "$out" | grep -o '/org/freedesktop/ModemManager1/Call/[0-9]*' | head -1)
+	if [ -n "$path" ]; then
+		mmcli -m "$MODEM" --call="$path" --start
+	fi
+}
+
+answer_call() {
+	local path
+	path=$(mmcli -m "$MODEM" --voice-list-calls 2>/dev/null | grep -o '/org/freedesktop/ModemManager1/Call/[0-9]*' | head -1)
+	if [ -n "$path" ]; then
+		mmcli -m "$MODEM" --call="$path" --accept
+	fi
+}
+
+case "${1:-}" in
+prepare) prepare ;;
+monitor) monitor ;;
+dial)
+	[ -n "${2:-}" ] || { echo "usage: $0 dial <number>" >&2; exit 2; }
+	prepare
+	create_call "$2"
+	monitor
+	;;
+answer) prepare; answer_call ;;
+hangup) mmcli -m "$MODEM" --voice-hangup-all ;;
+status) mmcli -m "$MODEM" --voice-list-calls ;;
+*)
+	cat >&2 <<EOF
+usage: $0 {prepare|monitor|dial <number>|answer|hangup|status}
+EOF
+	exit 2
+	;;
+esac

@@ -252,12 +252,22 @@
 - **`gnss-keepalive` — обязателен (2026-10-11)**: `gnss-share` **глушит приёмник, когда отключается последний клиент** — поэтому `mmcli -m 0 --location-get` после первого чтения отдаёт пустоту (NMEA перестаёт поступать), и фикс, которому нужны минуты непрерывного трекинга, не может состояться. `gnss-keepalive.service` (`/usr/local/sbin/gnss-keepalive`) держит сокет открытым постоянно и пишет NMEA в `/var/log/gnss-nmea.log`. Проверено: с ним MM отдаёт NMEA непрерывно. Фикса всё равно нет: после 5 мин непрерывного трекинга `$GPGSA` пустой (ни одного SV), `$GPGSV` без PRN (только SNR 37–41) → движок в acquisition и не захватывает спутники. Остаётся либо условия приёма (стекло), либо созвездия: `Set GNSS Constellation` в libqmi **не реализован** (ни в .so, ни в заголовках), нужен сырой QMI.
 - Известные мелочи: `hci0 Frame reassembly failed` — безвредный шум; `fastboot`+`upower`+`fake-hwclock` поставлены в rootfs.
 
-- **q6voice / голосовые звонки (2026-12-03):** порт стека из `pulpoff/linux-surya` (7.2.10) в 7.3.5: `q6cvp/q6cvs/q6mvm/q6voice-common/q6voice/q6voice-dai` +
-  `CONFIG_SND_SOC_QDSP6_Q6VOICE(_DAI)=y`. DT: APR-сервисы `0x09/0x0A/0x0B`
-  (`q6mvm/cvs/cvp`), `q6voicedai`/`dai@1=VOICEMMODE1`, hostless линк
-  `VoiceMMode1`. Собралось, PCM `hw:0,4` есть. Осталось: `q6voiced`
-  (tinyalsa+libdbus), q6voice-микшеры/UCM (earpiece/mic), живой вызов через
-  MM/QMI Voice. SIM для порта не нужна; для звонка нужна.
+- **q6voice / голосовые звонки (2026-12-04):** стек из
+  `pulpoff/linux-surya` (7.2.10) в 7.3.5: `q6cvp/q6cvs/q6mvm/`
+  `q6voice-common/q6voice/q6voice-dai`, APR-сервисы `0x09/0x0A/0x0B`,
+  hostless `VoiceMMode1`, PCM `hw:0,4`. **Downlink проверен живым
+  звонком** (собеседник слышен в динамике). **Uplink был молчаливым**:
+  как на surya, нужен реальный **1-канальный capture на AFE-порту
+  микрофона** (`TX_CODEC_DMA_TX_3`), иначе дальний конец ничего не
+  слышит; 2-канальный/только prepare не работают. Добавлены
+  `/usr/local/bin/voice_pcm` (hw:0,4 IN+OUT), `/usr/local/bin/voice_uplink`
+  (hw:0,0 IN, 1 ch) и `raincall prepare|monitor|dial|answer|hangup|
+  status` (rootfs overlay, исходники `tools/call/`). `raincall`
+  запускает uplink **до** voice PCM и гасит оба после вызова. MM:
+  опция **`--call=...`**, не `--voice-call` (иначе `no actions
+  specified`); состояния в `--voice-list-calls` в скобках. PulseAudio
+  на время звонка останавливать. Повторный живой тест uplink ещё
+  не делали. Подробно: `docs/CALL.md`.
 
 ## Грабли (важно)
 

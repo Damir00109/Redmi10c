@@ -69,6 +69,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 | **SAR (ADUX1050)** | libssc не отдаёт данные |
 | **ISP (AE/AWB/цвет/LSC)** | Камеры отдают RAW Bayer; AE/AWB — userspace ISP-стек, не драйвер |
 | **AF/VCM (GT9764)** | В Android чип отвечает на 0x0c (CCI-лог: 0 NACK), в mainline — NACK при всех проверенных питаниях/последовательностях. Осталась электрика VDD/VDDIO/load-switch — нужен мультиметр/схема. См. `docs/CAMERA.md` |
+| **Голос (q6voice)** | Downlink проверен живым звонком; uplink был молчаливым — добавлен 1-канальный capture `hw:0,0` (`voice_uplink`), повторный тест нужен. См. `docs/CALL.md` |
 | **CDSP** | Нет DT-узла и `cdsp.mdt` |
 | **Suspend при BT** | Работает через userspace-шим (unbind serdev перед сном); в ядре механизма нет |
 | **RTC** | PMIC RTC физически read-only; время живёт в `rtc-clock` + `fake-hwclock` |
@@ -78,7 +79,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 | Компонент | Причина |
 |---|---|
 | Сканер отпечатка | Драйвера нет |
-| Голос/SMS | Не тестировались; аудио звонка требует `q6voice` (в mainline отсутствует) |
+| SMS | Не тестировались; голосовой стек q6voice уже поднят (см. выше) |
 | HFP-звонки | Нужна BT-гарнитура |
 | GPS-фикс | Нужен обзор неба |
 
