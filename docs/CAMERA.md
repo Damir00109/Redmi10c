@@ -44,12 +44,13 @@ tools/camera/camshot.sh front [out.png] [frames]
 tools/camera/camshot.sh depth [out.png] [frames]
 ```
 
-`camshot.sh` пушит `raincam`, забирает RAW и конвертирует его
-`tools/camera/raw2png.py` (numpy + scipy + Pillow): распаковка RAW10,
-**полноразмерный bilinear demosaic**, gray-world WB, auto-levels, gamma.
-Это превью, а не colour-managed ISP. Примеры:
-`docs/camera/rear-linux-full.jpg`, `front-linux-full.jpg`,
-`depth-linux-full.jpg`.
+`camshot.sh` пушит `raincam`, делает **AE-пробу** (один кадр, оценка
+среднего, при необходимости поднимает exposure/gain), забирает RAW и
+конвертирует его `tools/camera/raw2png.py` (numpy + scipy + Pillow):
+распаковка RAW10, **полноразмерный bilinear demosaic**, gray-world WB,
+auto-levels, gamma. Это превью, а не colour-managed ISP. `AUTO=0`
+отключает AE-пробу. Примеры: `docs/camera/rear-linux-full.jpg`,
+`front-linux-full.jpg`, `depth-linux-full.jpg`.
 
 ## Форматы и порядок Байера
 
@@ -79,11 +80,16 @@ tools/camera/camshot.sh depth [out.png] [frames]
 ## Автоэкспозиция/баланс белого
 
 Ядерных AE/AWB нет: сенсоры отдают RAW Bayer. Контролы V4L2
-(`exposure`, `analogue_gain`, `vertical_blanking`) доступны через
-subdev-узлы (`media-ctl -e "s5kjn1 0-0010"` и т.п.). Для нормальной
-картинки нужен userspace ISP; `raw2png.py` — минимальный вариант
-(полноразмерный bilinear demosaic, gray-world, auto-levels, gamma).
-Калиброванные CCM/LSC/AWB из EEPROM модуля пока не применяются.
+(`exposure`, `analogue_gain`, `digital_gain`, `vertical_blanking`)
+доступны через subdev-узлы (`media-ctl -e "s5kjn1 0-0010"` и т.п.).
+`camshot.sh` делает простой AE: снимает пробный кадр, считает среднее
+после чёрного уровня и при необходимости поднимает gain/exposure
+(rear: 4000/32 → до 4266/64; front: 2066/64 → gain до 240; depth:
+768/124 → gain до 248), затем снимает финальный кадр. `AUTO=0`
+отключает пробу. Для нормальной картинки нужен userspace ISP;
+`raw2png.py` — минимальный вариант (полноразмерный bilinear demosaic,
+gray-world, auto-levels, gamma). Калиброванные CCM/LSC/AWB из EEPROM
+модуля пока не применяются.
 
 ## VCM GT9764 (автофокус) — чип живой, но mainline его не видит
 

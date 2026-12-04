@@ -1,12 +1,13 @@
 #!/bin/sh
-# camshot.sh — capture one frame from a Redmi 10C camera over ADB and turn it
-# into a preview PNG on the host.
+# camshot.sh — capture one frame from a Redmi 10C camera over ADB, run a
+# simple auto-exposure pass and turn it into a preview PNG on the host.
 #
 #   tools/camera/camshot.sh rear  [out.png] [frames]
 #   tools/camera/camshot.sh front [out.png] [frames]
 #   tools/camera/camshot.sh depth [out.png] [frames]
 #
-# The device must be running mainline Linux with ADB up.
+# Set AUTO=0 to skip the probe pass, or EXPOSURE/GAIN/DGAIN to force
+# controls.  The device must be running mainline Linux with ADB up.
 
 set -eu
 
@@ -23,13 +24,20 @@ usage() {
 
 case "$CAM" in
 rear)
-	# The sensor streams as SGRBG10/pgAA on the V4L2 side, but the raw
-	# pixel order is BGGR (SBGGR10); using SGRBG10 here gives a green cast.
-	W=4080; H=3072; PAT=SBGGR10; STRIDE=5104 ;;
+	W=4080; H=3072; PAT=SBGGR10; STRIDE=5104
+	SENSOR="s5kjn1 0-0010"
+	EXP=4000; GAIN=32; DGAIN=; GAIN_MAX=64; EXP_MIN=8; EXP_MAX=4266
+	;;
 front)
-	W=2592; H=1944; PAT=SGRBG10; STRIDE=0 ;;
+	W=2592; H=1944; PAT=SGRBG10; STRIDE=0
+	SENSOR="hi556 1-0028"
+	EXP=2066; GAIN=64; DGAIN=256; GAIN_MAX=240; EXP_MIN=6; EXP_MAX=2066
+	;;
 depth)
-	W=1600; H=1200; PAT=Y10; STRIDE=0 ;;
+	W=1600; H=1200; PAT=Y10; STRIDE=0
+	SENSOR="ov02b1b 1-003c"
+	EXP=768; GAIN=124; DGAIN=; GAIN_MAX=248; EXP_MIN=4; EXP_MAX=1231
+	;;
 *)
 	usage ;;
 esac
@@ -44,9 +52,48 @@ RAW="$TMP/raincam-$CAM.raw"
 [ -n "$OUT" ] || OUT="./${CAM}-$(date +%Y%m%d-%H%M%S).png"
 
 adb push "$ROOT/rootfs/tools/rain-overlay/usr/local/sbin/raincam" /tmp/raincam >/dev/null
-adb shell "chmod 755 /tmp/raincam; /tmp/raincam $CAM $FRAMES /tmp/raincam-$CAM.raw"
-adb pull "/tmp/raincam-$CAM.raw" "$RAW" >/dev/null
+NODE=$(adb shell "media-ctl -d /dev/media0 -e \"$SENSOR\"" 2>/dev/null | tr -d '\r')
 
+setctrl() {
+	# $1 exposure, $2 analogue gain, $3 optional digital gain
+	if [ -n "${3:-}" ]; then
+		adb shell "v4l2-ctl -d \"$NODE\" --set-ctrl=exposure=$1,analogue_gain=$2,digital_gain=$3" >/dev/null 2>&1 || true
+	else
+		adb shell "v4l2-ctl -d \"$NODE\" --set-ctrl=exposure=$1,analogue_gain=$2" >/dev/null 2>&1 || true
+	fi
+}
+
+capture() {
+	adb shell "raincam $CAM $FRAMES /tmp/raincam-$CAM.raw" >/dev/null
+	adb pull "/tmp/raincam-$CAM.raw" "$RAW" >/dev/null
+}
+
+AUTO=${AUTO:-1}
+if [ "$AUTO" = "1" ]; then
+	setctrl "$EXP" "$GAIN" "$DGAIN"
+	capture
+	STATS=$(python3 "$ROOT/tools/camera/rawstat.py" "$RAW" \
+		--width "$W" --height "$H" --stride "$STRIDE" 2>/dev/null || true)
+	MEAN=$(echo "$STATS" | sed -n 's/.*mean=\([0-9.]*\).*/\1/p')
+	if [ -n "$MEAN" ]; then
+		M=${MEAN%%.*}
+		if [ "$M" -lt 150 ] 2>/dev/null; then
+			GAIN=$((GAIN * 2))
+			[ "$GAIN" -gt "$GAIN_MAX" ] && GAIN=$GAIN_MAX
+			if [ "$GAIN" -eq "$GAIN_MAX" ]; then
+				EXP=$((EXP * 2))
+				[ "$EXP" -gt "$EXP_MAX" ] && EXP=$EXP_MAX
+			fi
+		elif [ "$M" -gt 700 ] 2>/dev/null; then
+			EXP=$((EXP / 2))
+			[ "$EXP" -lt "$EXP_MIN" ] && EXP=$EXP_MIN
+		fi
+		echo "auto-exposure: $STATS -> exposure=$EXP gain=$GAIN"
+		setctrl "$EXP" "$GAIN" "$DGAIN"
+	fi
+fi
+
+capture
 python3 "$ROOT/tools/camera/raw2png.py" "$RAW" "$OUT" \
 	--width "$W" --height "$H" --pattern "$PAT" --stride "$STRIDE" --frame 0
 

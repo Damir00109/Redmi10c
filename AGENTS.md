@@ -282,8 +282,9 @@
   передняя Hi556 2592×1944, depth OV02B1B 1600×1200 — все RAW10, каждая
   на своём маршруте (csiphy0/csid0/vfe0, csiphy2/csid1/vfe1,
   csiphy1/csid2/vfe2). Переключение без ребута: `raincam rear|front|depth`.
-  С хоста — `tools/camera/camshot.sh rear|front|depth out.png` (RAW→PNG,
-  полноразмерный bilinear demosaic + gray-world + auto-levels).
+  С хоста — `tools/camera/camshot.sh rear|front|depth out.png` (AE-проба
+  через `rawstat.py`, затем RAW→PNG: полноразмерный bilinear demosaic +
+  gray-world + auto-levels; `AUTO=0` отключает AE).
   **Задняя реально отдаёт BGGR** (`SBGGR10`), хотя V4L2-формат помечен
   SGRBG10; иначе превью зелёное. **Задняя: stride 5104 Б/строка**
   (packed 5100) — при непрерывной распаковке каждый 5-й ряд ломается;
