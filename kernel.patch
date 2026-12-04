@@ -12155,10 +12155,10 @@ index de573cee4..58a7ce80c 100644
  	.probe = hi556_probe,
 diff --git a/drivers/media/i2c/ov02b1b.c b/drivers/media/i2c/ov02b1b.c
 new file mode 100644
-index 000000000..56851a93c
+index 000000000..11582e3a6
 --- /dev/null
 +++ b/drivers/media/i2c/ov02b1b.c
-@@ -0,0 +1,1063 @@
+@@ -0,0 +1,1086 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Omnivision OV02B1B Camera Sensor driver
@@ -12298,6 +12298,12 @@ index 000000000..56851a93c
 +	{ CCI_REG8(0x30), 0x01 },
 +	{ CCI_REG8(0x33), 0x01 },
 +	{ CCI_REG8(0x31), 0x0a },
++	/*
++	 * P2 pixel timing (vendor value).  Without it the analog readout is
++	 * broken for the first half of the array: those rows read back as a
++	 * fixed 0x3ff, independent of exposure and light.
++	 */
++	{ CCI_REG8(0x32), 0x09 },
 +	{ CCI_REG8(0x38), 0x01 },
 +	{ CCI_REG8(0x4f), 0x04 },
 +	{ CCI_REG8(0x4e), 0x05 },
@@ -12306,6 +12312,16 @@ index 000000000..56851a93c
 +	{ CCI_REG8(0x45), 0x2a },
 +	{ CCI_REG8(0x4a), 0x2c },
 +	{ CCI_REG8(0x56), 0x3a },
++	/*
++	 * P32..P36 pixel timing (vendor values).  Together with P2 above
++	 * these keep the second half of the array out of the black rail;
++	 * with the reset defaults rows 600..1199 stayed at code 0.
++	 */
++	{ CCI_REG8(0x57), 0x0a },
++	{ CCI_REG8(0x58), 0x24 },
++	{ CCI_REG8(0x59), 0x20 },
++	{ CCI_REG8(0x5a), 0x0a },
++	{ CCI_REG8(0x5b), 0xff },
 +	{ CCI_REG8(0x37), 0x0a },
 +	{ CCI_REG8(0x42), 0x0e },
 +	{ CCI_REG8(0x68), 0x90 },
@@ -12347,8 +12363,15 @@ index 000000000..56851a93c
 +};
 +
 +static const struct cci_reg_sequence ov02b1b_1600x1200_regs[] = {
-+	/* Vendor mode/acquire block is only the page-3 select; the window
-+	 * and PLL are already programmed by the init block. */
++	/*
++	 * The sensor powers up with vertical binning enabled, so the analog
++	 * readout is only 600 of the 1200 active rows even though VSIZE says
++	 * 1200 (the digital test pattern still uses the full frame).  Clear
++	 * P1:0x6C (vbinning_en) to get the full 1600x1200 readout; the window
++	 * and PLL are already programmed by the init block.
++	 */
++	{ CCI_REG8(0xfd), 0x01 },
++	{ CCI_REG8(0x6c), 0x00 },
 +	{ CCI_REG8(0xfd), 0x03 },
 +};
 +

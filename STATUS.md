@@ -54,7 +54,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 | APN | `mobile-broadband-provider-info` + `rain-apn.py` + `rain-cellular.timer`; lookup Tele2/MTS/Мегафон/Билайн |
 | GNSS-стек | движок в модеме (QMI LOC/PDS) → MM Location → `gnss-share`; A-GPS-бандл `rain-loc-tool` |
 | NFC | SN100U: `nfc0`, детект + активация, полный дамп MIFARE Classic 1K |
-| Камеры | S5KJN1 (4080×3072 RAW10) и Hi556 (2592×1944 RAW10), CAMSS/CSIPHY/CSID/TFE, EEPROM ×3 |
+| Камеры | S5KJN1 (4080×3072 RAW10), Hi556 (2592×1944 RAW10), OV02B1B depth (1600×1200 RAW10), CAMSS/CSIPHY/CSID/TFE, EEPROM ×3 |
 | Мелочи | фонарик/вспышка (gpio68/85), RTC-компенсация, `qbootctl`, авто-восстановление модема |
 
 ## Частично / известные ограничения
@@ -66,7 +66,6 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 | **Операторы, кроме Tele2** | APN подставляется по MCC/MNC, но живая регистрация/data на MTS/Мегафон/Билайн не проверялись (нужна SIM). Для них нет конфига в PDC store |
 | **USB-C role/PD** | data/charge работают; смена role/PD через WUSB3801 применяется не полностью |
 | **NFC-метка** | Чтение MIFARE проверено на одной метке; писать/эмулировать не тестировали |
-| **Depth-камера OV02B1B** | Пайплайн стартует, кадров нет (CSID/PHY, combo DPHY 1+1) — отложено |
 | **SAR (ADUX1050)** | libssc не отдаёт данные |
 | **ISP (AE/AWB/цвет/LSC)** | Камеры отдают RAW Bayer; AE/AWB — userspace ISP-стек, не драйвер |
 | **AF/VCM (GT9764)** | `0x18` не ACK'ает — питание/адрес/железо |
