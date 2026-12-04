@@ -1,0 +1,103 @@
+#!/bin/sh
+# raincam — capture from one of the Redmi 10C cameras on mainline Linux.
+#
+#   raincam rear  [frames] [output.raw]
+#   raincam front [frames] [output.raw]
+#   raincam depth [frames] [output.raw]
+#
+# The three sensors share CAMSS but sit on different CSIPHY/CSID/VFE paths,
+# so switching between them only needs link/format reconfiguration.  No
+# reboot is required.  Output is packed RAW10:
+#   rear/front: V4L2_PIX_FMT_SGRBG10P ('pgAA'), 4080x3072 / 2592x1944
+#   depth:      V4L2_PIX_FMT_Y10P,              1600x1200
+#
+# Run as root (or a user in the video group).
+
+set -eu
+
+MEDIA=${MEDIA:-/dev/media0}
+CAM=${1:-}
+FRAMES=${2:-1}
+OUT=${3:-}
+
+usage() {
+	echo "usage: $0 {rear|front|depth} [frames] [output.raw]" >&2
+	exit 2
+}
+
+[ -n "$CAM" ] || usage
+
+case "$CAM" in
+rear)
+	SENSOR="s5kjn1 0-0010"
+	W=4080; H=3072
+	FMT="SGRBG10_1X10/${W}x${H}"
+	PIX=pgAA
+	PHY="msm_csiphy0"; CSID="msm_csid0"; VFE="msm_vfe0_rdi0"; VIDEO=/dev/video0
+	;;
+front)
+	SENSOR="hi556 1-0028"
+	W=2592; H=1944
+	FMT="SGRBG10_1X10/${W}x${H}"
+	PIX=pgAA
+	PHY="msm_csiphy2"; CSID="msm_csid1"; VFE="msm_vfe1_rdi0"; VIDEO=/dev/video4
+	;;
+depth)
+	SENSOR="ov02b1b 1-003c"
+	W=1600; H=1200
+	FMT="Y10_1X10/${W}x${H}"
+	PIX=Y10P
+	PHY="msm_csiphy1"; CSID="msm_csid2"; VFE="msm_vfe2_rdi0"; VIDEO=/dev/video8
+	;;
+*)
+	usage
+	;;
+esac
+
+[ -n "$OUT" ] || OUT="/tmp/${CAM}-$(date +%Y%m%d-%H%M%S).raw"
+
+# Disable every camera pipeline first; the media graph refuses overlapping
+# routes and stale links are the usual cause of a failed switch.
+for link in \
+	'"msm_csiphy0":1 -> "msm_csid0":0' \
+	'"msm_csiphy0":1 -> "msm_csid1":0' \
+	'"msm_csiphy0":1 -> "msm_csid2":0' \
+	'"msm_csiphy1":1 -> "msm_csid0":0' \
+	'"msm_csiphy1":1 -> "msm_csid1":0' \
+	'"msm_csiphy1":1 -> "msm_csid2":0' \
+	'"msm_csiphy2":1 -> "msm_csid0":0' \
+	'"msm_csiphy2":1 -> "msm_csid1":0' \
+	'"msm_csiphy2":1 -> "msm_csid2":0' \
+	'"msm_csid0":1 -> "msm_vfe0_rdi0":0' \
+	'"msm_csid0":1 -> "msm_vfe1_rdi0":0' \
+	'"msm_csid0":1 -> "msm_vfe2_rdi0":0' \
+	'"msm_csid1":1 -> "msm_vfe0_rdi0":0' \
+	'"msm_csid1":1 -> "msm_vfe1_rdi0":0' \
+	'"msm_csid1":1 -> "msm_vfe2_rdi0":0' \
+	'"msm_csid2":1 -> "msm_vfe0_rdi0":0' \
+	'"msm_csid2":1 -> "msm_vfe1_rdi0":0' \
+	'"msm_csid2":1 -> "msm_vfe2_rdi0":0'
+do
+	media-ctl -d "$MEDIA" -l "$link [0]" >/dev/null 2>&1 || true
+done
+
+media-ctl -d "$MEDIA" -l "\"$PHY\":1 -> \"$CSID\":0 [1]"
+media-ctl -d "$MEDIA" -l "\"$CSID\":1 -> \"$VFE\":0 [1]"
+
+# Program the format on every pad of the path.  media-ctl accepts the
+# sensor entity name with a space when it is quoted as a whole.
+for pad in \
+	"\"$SENSOR\":0" \
+	"\"$PHY\":0" "\"$PHY\":1" \
+	"\"$CSID\":0" "\"$CSID\":1" \
+	"\"$VFE\":0" "\"$VFE\":1"
+do
+	media-ctl -d "$MEDIA" --set-v4l2 "$pad [fmt:$FMT]"
+done
+
+v4l2-ctl -d "$VIDEO" \
+	--set-fmt-video=width="$W",height="$H",pixelformat="$PIX" \
+	--stream-mmap=2 --stream-count="$FRAMES" --stream-to="$OUT"
+
+bytes=$(wc -c < "$OUT")
+echo "$CAM: $FRAMES frame(s), $bytes bytes -> $OUT"

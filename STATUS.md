@@ -54,7 +54,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 | APN | `mobile-broadband-provider-info` + `rain-apn.py` + `rain-cellular.timer`; lookup Tele2/MTS/Мегафон/Билайн |
 | GNSS-стек | движок в модеме (QMI LOC/PDS) → MM Location → `gnss-share`; A-GPS-бандл `rain-loc-tool` |
 | NFC | SN100U: `nfc0`, детект + активация, полный дамп MIFARE Classic 1K |
-| Камеры | S5KJN1 (4080×3072 RAW10), Hi556 (2592×1944 RAW10), OV02B1B depth (1600×1200 RAW10), CAMSS/CSIPHY/CSID/TFE, EEPROM ×3 |
+| Камеры | S5KJN1 (4080×3072 RAW10), Hi556 (2592×1944 RAW10), OV02B1B depth (1600×1200 RAW10), CAMSS/CSIPHY/CSID/TFE, EEPROM ×3; переключение `raincam` без ребута, превью `tools/camera/camshot.sh` |
 | Мелочи | фонарик/вспышка (gpio68/85), RTC-компенсация, `qbootctl`, авто-восстановление модема |
 
 ## Частично / известные ограничения
@@ -68,7 +68,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 | **NFC-метка** | Чтение MIFARE проверено на одной метке; писать/эмулировать не тестировали |
 | **SAR (ADUX1050)** | libssc не отдаёт данные |
 | **ISP (AE/AWB/цвет/LSC)** | Камеры отдают RAW Bayer; AE/AWB — userspace ISP-стек, не драйвер |
-| **AF/VCM (GT9764)** | `0x18` не ACK'ает — питание/адрес/железо |
+| **AF/VCM (GT9764)** | Адрес 0x0c верный (Android CCI + Chromatix), но чип не ACK'ает на обоих CCI при включённом VAF/WL2866D — похоже на питание/железо модуля. См. `docs/CAMERA.md` |
 | **CDSP** | Нет DT-узла и `cdsp.mdt` |
 | **Suspend при BT** | Работает через userspace-шим (unbind serdev перед сном); в ядре механизма нет |
 | **RTC** | PMIC RTC физически read-only; время живёт в `rtc-clock` + `fake-hwclock` |

@@ -278,15 +278,30 @@
 - `qcom,auto-hibern8-us` — мёртвое свойство, драйвером не парсится.
 - Reserved-memory carveouts в sm6225.dtsi (pil_modem/adsp/ipa/gpu/…) обязательны — без них page cache коллидирует с памятью remoteproc'ов (исторический UFS-corruption баг, ветка fix/sm6225-ufs-memory-stability на main).
 
-- **AF/VCM GT9764 — правильный адрес и статус (2026-12-03):** 7-битный
-  адрес **0x0c** (0x18 — 8-битная запись, поэтому старые тесты «0x18 NACK»
-  были мимо). Узел `actuator@c` на `cci0_i2c0`, `dw9768` bound
-  (`0-000c`), entity `dw9768 0-000c` / `/dev/v4l-subdev19` (Lens).
-  `cam_vaf` (gpio102) проверен с `regulator-always-on`: rail enabled,
-  `gpio102 out high`, но open subdev всё равно `ENXIO` даже при активном
-  стриме 30 fps → VCM не ACK'ает. Android AF работает. Осталось:
-  VDDIO/последовательность питания/адрес; `focus_absolute` пока не
-  проверить.
+- **Все три камеры снимают (2026-12-04):** задняя S5KJN1 4080×3072,
+  передняя Hi556 2592×1944, depth OV02B1B 1600×1200 — все RAW10, каждая
+  на своём маршруте (csiphy0/csid0/vfe0, csiphy2/csid1/vfe1,
+  csiphy1/csid2/vfe2). Переключение без ребута: `raincam rear|front|depth`.
+  С хоста — `tools/camera/camshot.sh rear|front|depth out.png` (RAW→PNG,
+  превью с 2×2 demosaic + gray-world). **Задняя реально отдаёт BGGR**
+  (`SBGGR10`), хотя V4L2-формат помечен SGRBG10; иначе превью зелёное.
+  Подробно: `docs/CAMERA.md`.
+
+- **AF/VCM GT9764 — адрес верный, но чип не ACK'ает (2026-12-04):**
+  7-битный адрес **0x0c** (8-битный 0x18) подтверждён Chromatix-бином и
+  живым Android CCI-логом (`set param sid 0xc`, записи DAC 0x02/0x03).
+  Узел `actuator@c` на `cci0_i2c0`, `dw9768` bound
+  (`dw9768 0-000c` / `/dev/v4l-subdev19`). Проверено: `cam_vaf`
+  (gpio102) high, WL2866D все выходы (`0x0e=0x0f`) и задние (`0x0a`),
+  MCLK/reset задней камеры, low→high VAF, `regulator-always-on`; полный
+  скан 0x08..0x77 на `/dev/i2c-0` и `/dev/i2c-1` — отвечают только
+  сенсор 0x10 и EEPROM 0x51, 0x0c — NACK. `ro.boot.dtbo_idx=58`:
+  реальный DTBO (e58) питает VAF только через gpio102, WL2866D
+  `inits=<0x04 0x4b 0x0e 0x0f>`; PM8008 в e58 отсутствует. Похоже на
+  аппаратную особенность модуля/питания VCM. Модель DT поправлена:
+  `vdd-supply=cam_vaf` (2.8 В), `vin-supply=vcm_vin` (1.8 В always-on).
+  Android AF пишет DAC, но физическое движение линзы не подтверждено.
+  Подробно: `docs/CAMERA.md`.
 
 - **Задняя камера: AE/AWB (2026-12-03):** S5KJN1 RAW 4080x3072; контролы
   `exposure` 0..4266 и `analogue_gain` 1..64. Дефолт (gain 6, exp 3840)
