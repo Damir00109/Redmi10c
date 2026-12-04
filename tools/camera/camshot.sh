@@ -25,11 +25,11 @@ case "$CAM" in
 rear)
 	# The sensor streams as SGRBG10/pgAA on the V4L2 side, but the raw
 	# pixel order is BGGR (SBGGR10); using SGRBG10 here gives a green cast.
-	W=4080; H=3072; PAT=SBGGR10 ;;
+	W=4080; H=3072; PAT=SBGGR10; STRIDE=5104 ;;
 front)
-	W=2592; H=1944; PAT=SGRBG10 ;;
+	W=2592; H=1944; PAT=SGRBG10; STRIDE=0 ;;
 depth)
-	W=1600; H=1200; PAT=Y10 ;;
+	W=1600; H=1200; PAT=Y10; STRIDE=0 ;;
 *)
 	usage ;;
 esac
@@ -48,6 +48,6 @@ adb shell "chmod 755 /tmp/raincam; /tmp/raincam $CAM $FRAMES /tmp/raincam-$CAM.r
 adb pull "/tmp/raincam-$CAM.raw" "$RAW" >/dev/null
 
 python3 "$ROOT/tools/camera/raw2png.py" "$RAW" "$OUT" \
-	--width "$W" --height "$H" --pattern "$PAT" --frame 0
+	--width "$W" --height "$H" --pattern "$PAT" --stride "$STRIDE" --frame 0
 
 echo "raw: $RAW"

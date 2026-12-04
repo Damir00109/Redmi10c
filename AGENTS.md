@@ -283,8 +283,11 @@
   на своём маршруте (csiphy0/csid0/vfe0, csiphy2/csid1/vfe1,
   csiphy1/csid2/vfe2). Переключение без ребута: `raincam rear|front|depth`.
   С хоста — `tools/camera/camshot.sh rear|front|depth out.png` (RAW→PNG,
-  превью с 2×2 demosaic + gray-world). **Задняя реально отдаёт BGGR**
-  (`SBGGR10`), хотя V4L2-формат помечен SGRBG10; иначе превью зелёное.
+  полноразмерный bilinear demosaic + gray-world + auto-levels).
+  **Задняя реально отдаёт BGGR** (`SBGGR10`), хотя V4L2-формат помечен
+  SGRBG10; иначе превью зелёное. **Задняя: stride 5104 Б/строка**
+  (packed 5100) — при непрерывной распаковке каждый 5-й ряд ломается;
+  `raw2png.py` принимает `--stride 5104`, `camshot.sh` передаёт его.
   Подробно: `docs/CAMERA.md`.
 
 - **AF/VCM GT9764 — чип живой, mainline не видит (2026-12-04):**

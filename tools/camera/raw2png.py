@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Convert packed RAW10 frames from raincam into a preview PNG.
 
-Supports the two packed formats used by the Redmi 10C cameras:
+RAW10 layout: 5 bytes -> 4 pixels (four high bytes followed by four 2-bit
+low fields), which is what V4L2_PIX_FMT_SGRBG10P/Y10P use.
 
-  SGRBG10P  rear (S5KJN1) and front (Hi556) Bayer
-  Y10P      depth (OV02B1B) mono
-
-The Bayer path does a 2x2 box demosaic (half resolution), gray-world
-white balance and gamma; it is a preview, not a colour-managed ISP.
+Bayer path: black-level subtraction, bilinear demosaic (scipy), gray-world
+white balance, mild saturation, auto-levels and gamma.  It is a preview,
+not a calibrated ISP; the sensor EEPROM calibration is not applied yet.
 """
 
 import argparse
@@ -15,6 +14,7 @@ import sys
 
 import numpy as np
 from PIL import Image
+from scipy.ndimage import convolve
 
 # top-left, top-right, bottom-left, bottom-right colour of the 2x2 block
 BAYER_PHASES = {
@@ -26,7 +26,6 @@ BAYER_PHASES = {
 
 
 def unpack_raw10(buf: bytes) -> np.ndarray:
-    """5 bytes -> 4 pixels; low 2 bits packed in the fifth byte."""
     a = np.frombuffer(buf, dtype=np.uint8)
     a = a[: (len(a) // 5) * 5].reshape(-1, 5).astype(np.uint32)
     p = np.empty((len(a), 4), dtype=np.uint32)
@@ -37,53 +36,75 @@ def unpack_raw10(buf: bytes) -> np.ndarray:
     return p.reshape(-1)
 
 
-def normalise(im: np.ndarray, lo_pct: float = 0.5, hi_pct: float = 99.5,
-              gamma: float = 0.7) -> np.ndarray:
-    lo, hi = np.percentile(im, [lo_pct, hi_pct])
+def _box3(a: np.ndarray) -> np.ndarray:
+    return convolve(a, np.ones((3, 3), dtype=np.float32), mode="mirror")
+
+
+def demosaic(im: np.ndarray, pattern: str) -> np.ndarray:
+    """Bilinear demosaic; returns HxWx3 float32 in raw units."""
+    h, w = im.shape
+    phases = np.empty((h, w), dtype="U1")
+    tl, tr, bl, br = BAYER_PHASES[pattern]
+    phases[0::2, 0::2] = tl
+    phases[0::2, 1::2] = tr
+    phases[1::2, 0::2] = bl
+    phases[1::2, 1::2] = br
+
+    out = np.empty((h, w, 3), dtype=np.float32)
+    for idx, colour in enumerate("RGB"):
+        known = (phases == colour).astype(np.float32)
+        # A 3x3 box over the known samples is the classic bilinear
+        # interpolation stencil for a Bayer CFA.
+        out[..., idx] = _box3(im * known) / np.maximum(_box3(known), 1e-6)
+    return out
+
+
+def auto_levels(rgb: np.ndarray, lo_pct=0.5, hi_pct=99.5) -> np.ndarray:
+    luma = rgb.mean(axis=2)
+    lo, hi = np.percentile(luma, [lo_pct, hi_pct])
     if hi <= lo:
         hi = lo + 1
-    out = np.clip((im.astype(np.float32) - lo) / (hi - lo), 0, 1)
-    out = out ** gamma
-    return (out * 255).astype(np.uint8)
+    return np.clip((rgb - lo) / (hi - lo), 0, 1)
+
+
+def bayer_preview(px: np.ndarray, width: int, height: int, pattern: str,
+                  black: float, wb: str, sat: float, levels: bool) -> np.ndarray:
+    im = px[: width * height].reshape(height, width).astype(np.float32)
+    rgb = demosaic(im, pattern)
+
+    # Black level (sensor pedestal is around 64 in 10-bit units).
+    rgb = np.maximum(rgb - black, 0.0)
+
+    # White balance: gray-world by default, optional explicit R,G,B gains.
+    if wb == "gray":
+        means = rgb.reshape(-1, 3).mean(axis=0)
+        gains = means[1] / np.maximum(means, 1e-6)
+    else:
+        gains = np.array([float(x) for x in wb.split(",")], dtype=np.float32)
+    gains = np.clip(gains, 0.25, 6.0)
+    rgb *= gains
+
+    if levels:
+        rgb = auto_levels(rgb)
+    else:
+        rgb = np.clip(rgb / 1023.0, 0, 1)
+
+    # Mild saturation around luma; no calibrated CCM yet.
+    luma = rgb.mean(axis=2, keepdims=True)
+    rgb = np.clip(luma + sat * (rgb - luma), 0, 1)
+
+    # Display gamma.
+    rgb = np.power(rgb, 1.0 / 2.2)
+    return (rgb * 255.0 + 0.5).astype(np.uint8)
 
 
 def mono_preview(px: np.ndarray, width: int, height: int) -> np.ndarray:
     im = px[: width * height].reshape(height, width).astype(np.float32)
-    return normalise(im)
-
-
-def bayer_preview(px: np.ndarray, width: int, height: int,
-                  pattern: str) -> np.ndarray:
-    if pattern not in BAYER_PHASES:
-        raise SystemExit(f"unsupported Bayer pattern {pattern!r}")
-    im = px[: width * height].reshape(height, width).astype(np.float32)
-
-    # 2x2 box demosaic.
-    h2, w2 = height // 2, width // 2
-    im = im[: h2 * 2, : w2 * 2]
-    blocks = im.reshape(h2, 2, w2, 2)
-    tl, tr = blocks[:, 0, :, 0], blocks[:, 0, :, 1]
-    bl, br = blocks[:, 1, :, 0], blocks[:, 1, :, 1]
-
-    rgb = {}
-    for colour, plane in zip(BAYER_PHASES[pattern], (tl, tr, bl, br)):
-        rgb.setdefault(colour, []).append(plane)
-    r = sum(rgb["R"]) / len(rgb["R"]) if rgb.get("R") else np.zeros_like(tl)
-    g = sum(rgb["G"]) / len(rgb["G"]) if rgb.get("G") else np.zeros_like(tl)
-    b = sum(rgb["B"]) / len(rgb["B"]) if rgb.get("B") else np.zeros_like(tl)
-
-    # Black level from the darkest percentile, then gray-world WB.
-    black = min(np.percentile(c, 0.5) for c in (r, g, b))
-    r, g, b = (np.maximum(c - black, 1e-3) for c in (r, g, b))
-    rm, gm, bm = r.mean(), g.mean(), b.mean()
-    if rm > 0 and bm > 0:
-        r *= gm / rm
-        b *= gm / bm
-
-    out = np.stack([normalise(r, gamma=0.45),
-                    normalise(g, gamma=0.45),
-                    normalise(b, gamma=0.45)], axis=-1)
-    return out
+    lo, hi = np.percentile(im, [0.5, 99.5])
+    if hi <= lo:
+        hi = lo + 1
+    out = np.clip((im - lo) / (hi - lo), 0, 1) ** 0.7
+    return (out * 255.0 + 0.5).astype(np.uint8)
 
 
 def main() -> int:
@@ -94,23 +115,38 @@ def main() -> int:
     ap.add_argument("--height", type=int, required=True)
     ap.add_argument("--pattern", default="SGRBG10",
                     choices=sorted(BAYER_PHASES) + ["Y10"])
-    ap.add_argument("--frame", type=int, default=0,
-                    help="frame index for multi-frame raw files")
+    ap.add_argument("--frame", type=int, default=0)
+    ap.add_argument("--stride", type=int, default=0,
+                    help="bytes per line in the file (0 = packed width)")
+    ap.add_argument("--black", type=float, default=64.0)
+    ap.add_argument("--wb", default="gray",
+                    help="'gray' or manual 'r,g,b' gains")
+    ap.add_argument("--sat", type=float, default=1.15)
+    ap.add_argument("--no-levels", action="store_true")
     args = ap.parse_args()
 
     data = open(args.input, "rb").read()
-    frame_bytes = args.width * args.height * 10 // 8
+    packed_line = args.width * 10 // 8
+    stride = args.stride or packed_line
+    frame_bytes = stride * args.height
     if len(data) < frame_bytes:
         raise SystemExit(f"short file: {len(data)} < {frame_bytes}")
     off = args.frame * frame_bytes
     if off + frame_bytes > len(data):
         raise SystemExit(f"frame {args.frame} out of range")
-    px = unpack_raw10(data[off:off + frame_bytes])
+    frame = data[off:off + frame_bytes]
+    if stride != packed_line:
+        # VFE pads each line to a 32/64-bit boundary (rear S5KJN1 has
+        # 5104-byte lines for 4080 pixels).  Unpack line by line.
+        rows = np.frombuffer(frame, dtype=np.uint8).reshape(args.height, stride)
+        frame = rows[:, :packed_line].tobytes()
+    px = unpack_raw10(frame)
 
     if args.pattern == "Y10":
         out = mono_preview(px, args.width, args.height)
     else:
-        out = bayer_preview(px, args.width, args.height, args.pattern)
+        out = bayer_preview(px, args.width, args.height, args.pattern,
+                            args.black, args.wb, args.sat, not args.no_levels)
 
     Image.fromarray(out).save(args.output)
     print(f"{args.output}: {out.shape[1]}x{out.shape[0]} "

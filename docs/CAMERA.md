@@ -45,8 +45,11 @@ tools/camera/camshot.sh depth [out.png] [frames]
 ```
 
 `camshot.sh` пушит `raincam`, забирает RAW и конвертирует его
-`tools/camera/raw2png.py` (numpy + Pillow): распаковка RAW10, 2×2 box
-demosaic, gray-world WB, gamma. Это превью, а не colour-managed ISP.
+`tools/camera/raw2png.py` (numpy + scipy + Pillow): распаковка RAW10,
+**полноразмерный bilinear demosaic**, gray-world WB, auto-levels, gamma.
+Это превью, а не colour-managed ISP. Примеры:
+`docs/camera/rear-linux-full.jpg`, `front-linux-full.jpg`,
+`depth-linux-full.jpg`.
 
 ## Форматы и порядок Байера
 
@@ -64,13 +67,23 @@ demosaic, gray-world WB, gamma. Это превью, а не colour-managed ISP.
 - Передняя: 6 298 560 Б.
 - Depth: 2 400 000 Б (проверено счётчиком CSID2 `0x00249f00`).
 
+### Line stride (важно для rear)
+
+У задней камеры VFE паддит каждую строку до **5104 Б**, а «полезная»
+ширина RAW10 — 5100 Б (4080 px). Если распаковывать файл как сплошной
+поток 5-байтовых групп, сдвиг на 4 Б каждой строки ломает фазу и даёт
+горизонтальные полосы (видно как «каждый 5-й ряд»). `raw2png.py`
+принимает `--stride 5104` и распаковывает построчно; `camshot.sh`
+передаёт это для rear. У front/depth паддинга нет.
+
 ## Автоэкспозиция/баланс белого
 
 Ядерных AE/AWB нет: сенсоры отдают RAW Bayer. Контролы V4L2
 (`exposure`, `analogue_gain`, `vertical_blanking`) доступны через
 subdev-узлы (`media-ctl -e "s5kjn1 0-0010"` и т.п.). Для нормальной
 картинки нужен userspace ISP; `raw2png.py` — минимальный вариант
-(2×2 binning, gray-world, gamma).
+(полноразмерный bilinear demosaic, gray-world, auto-levels, gamma).
+Калиброванные CCM/LSC/AWB из EEPROM модуля пока не применяются.
 
 ## VCM GT9764 (автофокус) — чип живой, но mainline его не видит
 
