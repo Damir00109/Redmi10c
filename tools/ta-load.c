@@ -2384,6 +2384,215 @@ authsnap_done:
 
 		power_cycle();
 		send_mod(fd, req.app_id, cmd, arg);
+	} else if (argc > 3 && !strcmp(argv[3], "enroll")) {
+		static uint8_t key_data[256];
+		uint32_t key_len = 0;
+		uint8_t *tpl = calloc(1, 0x1000);
+		int round, cap, st;
+
+		if (!tpl) return 1;
+		km_get_key_data(fd, key_data, sizeof(key_data), &key_len);
+		power_cycle();
+		send_mod2(fd, req.app_id, 0x59, 8, 0x1003);
+		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
+		send_mod(fd, req.app_id, 0x20, 14);
+		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
+		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
+		send_mod(fd, req.app_id, 0x1b, 9);
+		if (key_len) {
+			g_data_in = key_data;
+			g_data_in_len = key_len;
+		}
+		send_mod(fd, req.app_id, 0x30, 152);
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		g_dlen = 0x1000;
+		send_cmd(fd, req.app_id, 0x50, 0, 0, 0, 0);
+		send_mod2(fd, req.app_id, 0x59, 4, 0x1013);
+		send_cmd(fd, req.app_id, 0x39, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x0d, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
+		send_mod2(fd, req.app_id, 0x36, 4, 2);
+		send_cmd(fd, req.app_id, 0x37, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x60, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x10, 0, 0xfdca, 0, 0);
+		send_cmd(fd, req.app_id, 0x13, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x07, 0, 0, 0, 0);
+		printf("ENROLL: start status %d\n", (int32_t)g_last_rx[4]);
+
+		/* NAV arm, then one IRQ from the user; try both capture modes
+		 * and the retry flag, and step on any valid frame. */
+		fp_disable_irq();
+		fp_reset(0);
+		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x0a, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x01, 2, 0, 0, 0);
+		fp_irq_enable();
+		fp_clr_irq();
+		printf("ENROLL: touch and HOLD the sensor (one touch)...\n");
+		fflush(stdout);
+		if (fp_wait_irq()) {
+			printf("ENROLL: IRQ timeout\n");
+			free(tpl);
+			close(fd);
+			return 1;
+		}
+		printf("ENROLL: IRQ seen, trying capture modes\n");
+		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x01, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x38, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x01, 1, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x38, 0, 0, 0, 0);
+		{
+			static const int modes[4][2] = {
+				{ 1, 0 }, { 0, 0 }, { 1, 1 }, { 0, 1 },
+			};
+			int m, r, done = 0;
+
+			for (r = 0; r < 10 && !done; r++) {
+				for (m = 0; m < 4 && !done; m++) {
+					uint8_t frame[0x1000] = { 0 };
+					uint32_t fsum = 0;
+					int k;
+
+					send_cmd(fd, req.app_id, 0x02,
+						 modes[m][0], modes[m][1], 0, 0);
+					cap = (int32_t)g_last_rx[4];
+					printf("ENROLL r%d m%d: capture=%d\n",
+					       r, m, cap);
+					fflush(stdout);
+					if (cap != -1018 && cap != 0) {
+						sleep_ms(80);
+						continue;
+					}
+
+					/* Grab the 64x64 frame, then feed it to ENROLL_STEP. */
+					g_dlen = sizeof(frame);
+					g_data_in = NULL;
+					g_data_in_len = 0;
+					g_frame_out = frame;
+					send_mod4(fd, req.app_id, 0x52, 0x1000,
+						  0, 0, 3);
+					g_frame_out = NULL;
+					g_dlen = 0x1000;
+					for (k = 0; k < 0x1000; k++)
+						fsum += frame[k];
+					printf("ENROLL r%d m%d: frame sum=0x%08x\n",
+					       r, m, fsum);
+					fflush(stdout);
+
+					g_dlen = sizeof(frame);
+					g_data_in = frame;
+					g_data_in_len = sizeof(frame);
+					g_frame_out = frame;
+					send_mod2(fd, req.app_id, 0x08, 0,
+						  sizeof(frame));
+					g_data_in = NULL;
+					g_data_in_len = 0;
+					g_frame_out = NULL;
+					g_dlen = 0x1000;
+					st = (int32_t)g_last_rx[4];
+					printf("ENROLL r%d m%d: step=%d result=0x%08x\n",
+					       r, m, st, (uint32_t)g_last_rx[0]);
+					fflush(stdout);
+					if (!st && !g_last_rx[0]) {
+						done = 1;
+						break;
+					}
+					sleep_ms(80);
+				}
+			}
+		}
+
+		send_cmd(fd, req.app_id, 0x09, 0, 0, 0, 0);
+		printf("ENROLL: end status %d\n", (int32_t)g_last_rx[4]);
+		g_dlen = 0x1000;
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		g_frame_out = tpl;
+		send_mod2(fd, req.app_id, 0x09, 0, 0x1000);
+		g_frame_out = NULL;
+		send_cmd(fd, req.app_id, 0x1c, 0, 0, 0, 0);
+		{
+			uint32_t sum = 0;
+			int i;
+
+			for (i = 0; i < 0x1000; i++)
+				sum += tpl[i];
+			printf("ENROLL: template buffer sum=0x%08x\n", sum);
+			if (sum) {
+				FILE *f = fopen("/tmp/silead-enroll.tpl", "wb");
+
+				if (f) {
+					fwrite(tpl, 1, 0x1000, f);
+					fclose(f);
+					printf("ENROLL: saved /tmp/silead-enroll.tpl\n");
+				}
+			}
+		}
+		free(tpl);
+	} else if (argc > 3 && !strcmp(argv[3], "stepfile")) {
+		static uint8_t key_data[256];
+		uint32_t key_len = 0;
+		uint8_t *frame;
+		size_t flen = 0;
+
+		km_get_key_data(fd, key_data, sizeof(key_data), &key_len);
+		power_cycle();
+		send_mod2(fd, req.app_id, 0x59, 8, 0x1003);
+		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
+		send_mod(fd, req.app_id, 0x20, 14);
+		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
+		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
+		send_mod(fd, req.app_id, 0x1b, 9);
+		if (key_len) {
+			g_data_in = key_data;
+			g_data_in_len = key_len;
+		}
+		send_mod(fd, req.app_id, 0x30, 152);
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		g_dlen = 0x1000;
+		send_cmd(fd, req.app_id, 0x50, 0, 0, 0, 0);
+		send_mod2(fd, req.app_id, 0x59, 4, 0x1013);
+		send_cmd(fd, req.app_id, 0x39, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x0d, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
+		send_mod2(fd, req.app_id, 0x36, 4, 2);
+		send_cmd(fd, req.app_id, 0x37, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x60, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x10, 0, 0xfdca, 0, 0);
+		send_cmd(fd, req.app_id, 0x13, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x07, 0, 0, 0, 0);
+
+		frame = read_file("/tmp/silead-auth-frame.raw", &flen);
+		if (!frame || flen != 0x1000) {
+			printf("STEPFILE: no /tmp/silead-auth-frame.raw (len %zu)\n", flen);
+			free(frame);
+			return 1;
+		}
+		printf("STEPFILE: frame len %zu sum %u\n", flen,
+		       (unsigned)(frame[0] + frame[1] + frame[2] + frame[3]));
+		g_dlen = 4;
+		g_data_in = frame;
+		g_data_in_len = 4;
+		g_frame_out = frame;
+		send_mod2(fd, req.app_id, 0x08, 0, 4);
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		g_frame_out = NULL;
+		g_dlen = 0x1000;
+		printf("STEPFILE: step status %d result=0x%08x\n",
+		       (int32_t)g_last_rx[4], (uint32_t)g_last_rx[0]);
+		printf("STEPFILE: data %08x %08x %08x %08x\n",
+		       ((uint32_t *)frame)[0], ((uint32_t *)frame)[1],
+		       ((uint32_t *)frame)[2], ((uint32_t *)frame)[3]);
+		send_cmd(fd, req.app_id, 0x09, 0, 0, 0, 0);
+		printf("STEPFILE: end status %d\n",
+		       (int32_t)g_last_rx[4]);
+		free(frame);
 	} else if (argc > 3 && !strcmp(argv[3], "enrollprobe")) {
 		static uint8_t key_data[256];
 		uint32_t key_len = 0;
