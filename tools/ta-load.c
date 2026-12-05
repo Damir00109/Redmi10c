@@ -850,11 +850,14 @@ static void send_init2(int fd, uint32_t app_id, const char *ta_name)
  * ("silead_spi"), then INIT (0x0e) gets delay/speed/dev_id/reg from
  * SIFP_IOC_INIT (the PoC's hardcoded 0x80064/0x493e00/0x64000 were
  * wrong and can leave the TA in a broken state). */
-static void __attribute__((unused))
-send_devinfo(int fd, uint32_t app_id)
+static void send_devinfo(int fd, uint32_t app_id)
 {
 	const char *dev = g_init.dev[0] ? g_init.dev : "silead_spi";
 	size_t n = strlen(dev);
+	uint32_t a0 = (uint32_t)g_init.delay |
+		((uint32_t)((g_init.bits | (g_init.mode << 8)) & 0xffff) << 16);
+	uint32_t a2 = (uint32_t)g_init.reserve |
+		((uint32_t)g_init.dev_id << 16);
 
 	g_data_in = (const uint8_t *)dev;
 	g_data_in_len = n;
@@ -863,10 +866,9 @@ send_devinfo(int fd, uint32_t app_id)
 	g_data_in = NULL;
 	g_data_in_len = 0;
 	g_dlen = 0x1000;
-	send_cmd(fd, app_id, 0x0e, g_init.delay, g_init.speed,
-		 g_init.dev_id, g_init.reg);
-	printf("dev_init dev=%s delay=%u speed=%u dev_id=%u reg=0x%x status=%d\n",
-	       dev, g_init.delay, g_init.speed, g_init.dev_id, g_init.reg,
+	send_cmd(fd, app_id, 0x0e, a0, g_init.speed, a2, g_init.reg);
+	printf("dev_init dev=%s a0=0x%x speed=%u a2=0x%x reg=0x%x status=%d\n",
+	       dev, a0, g_init.speed, a2, g_init.reg,
 	       (int32_t)g_last_rx[4]);
 	fflush(stdout);
 }
@@ -1830,8 +1832,7 @@ int main(int argc, char **argv)
 		power_cycle();
 		send_mod2(fd, req.app_id, 0x59, 8, 0x1003);
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
-		send_mod(fd, req.app_id, 0x20, 14);
-		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
+		send_devinfo(fd, req.app_id);
 		send_cfg(fd, req.app_id);
 		/* vendor order: key blob lands before INIT2, which is
 		 * where the TA decides the storage style. */
