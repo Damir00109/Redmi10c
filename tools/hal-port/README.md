@@ -69,3 +69,46 @@ adb shell 'chroot /tmp/bionicroot /system/bin/linker64 /initcall'
   `(0x80064, 4800000, 0x64000, 0)`.
 
 Storage-флаг от этого не меняется (REE/keymaster).
+
+## QSEECom ABI, найденный в vendor-библиотеках
+
+`qsee_open_handle` (`libsl_fp_impl.so` @0x457f0) делает
+`dlopen("libQSEEComAPI.so")` и `dlsym` (смещения в его ctx):
+
+| +off | функция |
+|---|---|
+| 8  | QSEECom_start_app |
+| 16 | QSEECom_shutdown_app |
+| 24 | QSEECom_load_external_elf |
+| 32 | QSEECom_unload_external_elf |
+| 40 | QSEECom_register_listener |
+| 48 | QSEECom_unregister_listener |
+| 56 | QSEECom_send_cmd |
+| 64 | QSEECom_send_modified_cmd |
+| 72 | QSEECom_receive_req |
+| 80 | QSEECom_send_resp |
+| 88 | QSEECom_set_bandwidth |
+| 96 | QSEECom_app_load_query |
+| 104| QSEECom_get_app_info |
+| 112| QSEECom_send_modified_cmd_64 |
+| 120| QSEECom_start_app_V2 |
+
+`struct QSEECom_handle` (0x28 Б, из `libQSEEComAPI.so`):
+
+```
++0   void *sb_vaddr
++8   u32   sb_size
++16  int   qseecom_fd
++28  u32   version
+```
+
+Offset 0/8 используются в `QSEECom_send_cmd` (@0x6924) для проверки
+диапазона и в `__QSEECom_send_modified_cmd` (@0x6b84).
+
+Modified-op HAL: `silfp_qsee_send_modified_command_to_tz_with_ion`
+@0x451e4; использует `[ctx+136]` (alloc) и `[ctx+152]` (send callback),
+а send callback — это как раз resolved `QSEECom_send_modified_cmd` /
+`silfp_ext_qsee_*`. Поэтому шим должен либо реализовать публичный API
+целиком (с ION/mm), либо (предпочтительно) дать kernel `/dev/qseecom`
+с downstream ioctl'ами, чтобы vendor `libQSEEComAPI.so` работал
+без изменений.
