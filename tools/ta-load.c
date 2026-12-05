@@ -2448,7 +2448,7 @@ authsnap_done:
 		{
 			uint8_t frame[0x1000];
 			int r, done = 0, good = 0;
-			const int target = 12;
+			const int target = 1;
 
 			for (r = 0; r < 30 && !done; r++) {
 				uint32_t fsum = 0;
@@ -2529,16 +2529,19 @@ authsnap_done:
 		}
 
 		printf("ENROLL: accepted %d/%d\n", good, target);
+		if (good >= 1) {
+			/* vendor order: SAVE_TEMPLATE, then ENROLL_END */
+			g_dlen = 980;
+			g_data_in = NULL;
+			g_data_in_len = 0;
+			g_frame_out = tpl;
+			send_mod2(fd, req.app_id, 0x1d, 0, 980);
+			g_frame_out = NULL;
+			printf("ENROLL: save_template status %d\n",
+			       (int32_t)g_last_rx[4]);
+		}
 		send_cmd(fd, req.app_id, 0x09, 0, 0, 0, 0);
 		printf("ENROLL: end status %d\n", (int32_t)g_last_rx[4]);
-		g_dlen = 980;
-		g_data_in = NULL;
-		g_data_in_len = 0;
-		g_frame_out = tpl;
-		send_mod2(fd, req.app_id, 0x1d, 0, 980);
-		g_frame_out = NULL;
-		printf("ENROLL: save_template status %d\n",
-		       (int32_t)g_last_rx[4]);
 		send_cmd(fd, req.app_id, 0x1c, 0, 0, 0, 0);
 		{
 			uint32_t sum = 0;
