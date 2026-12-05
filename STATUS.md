@@ -72,7 +72,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 | **Голос (q6voice)** | Downlink проверен живым звонком; uplink был молчаливым. Найдены и исправлены три причины: CVD 2.3 (`qcom,cvd-v2.3`), TX topology 0x10F70 (вместо EC/NS 0x10F71) и uplink-capture 48 кГц/1 канал до старта PCM. Нужен повторный живой тест. См. `docs/CALL.md` |
 | **CDSP** | Нет DT-узла и `cdsp.mdt` |
 | **Suspend при BT** | Работает через userspace-шим (unbind serdev перед сном); в ядре механизма нет |
-| **RTC** | PMIC RTC физически read-only; время живёт в `rtc-clock` + `fake-hwclock` |
+| **RTC** | Не PMIC, а SPMI APID ownership: RTC time-APID принадлежит другому EE (`write_ee != AP`), AP писать не может. Android и Ubuntu ведут одинаковый offset (`/data/vendor/time/ats_*` и `/var/lib/rtc-clock/state`), raw-счётчик общий. Менять RTC нельзя без рассинхронизации Android |
 
 ## Не работает / не проверено
 
@@ -140,4 +140,5 @@ tools/pdc-coverage.py --list /tmp/pdc.txt
 | `docs/NFC.md` | SN100U, proprietary iface, MIFARE |
 | `docs/GPIO-PIN-MAP.md` | карта всех пинов, включая LPI-киллеры |
 | `docs/SENSORS-SSC.md` | hexagonrpcd/SSC и публикация сенсоров |
+| `docs/RTC.md` | RTC PM6125: SPMI ownership, offset `ats_*`/`rtc-clock`, почему RTC не пишется |
 | `AGENTS.md` | грабли, находки, правила тестирования |

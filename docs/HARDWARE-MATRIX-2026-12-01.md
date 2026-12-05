@@ -67,7 +67,7 @@
 | 40 | **100 %** | Передняя камера | Hi556 5 МП | CCI1/CSIPHY2 | front | 1 кадр 6 298 560 Б | AE/AWB/ISP |
 | 41 | **100 %** | iio-sensor-proxy | SSC-бэкенд | D-Bus | sensors HAL | HasAccelerometer=true; light/prox; tilt face-down | — (компаса нет) |
 | 42 | **100 %** | Earpiece | WCD937x EAR | SoundWire | audio HAL | rain-ucm earpiece on/off (EAR_RDAC/RX_EAR) | — |
-| 43 | **100 %** | RTC | PM6125 RTC | SPMI | Android time | rtc-clock save/restore; reboot verified | hardware RTC read-only (compensated) |
+| 43 | **100 %** | RTC | PM6125 RTC | SPMI | Android time | rtc-clock save/restore; reboot verified | SPMI APID owned by another EE (`write_ee != AP`); rtc-clock offset, same as Android `ats_*` |
 | 44 | **100 %** | UCM2-конфиг | ALSA UCM | userspace | — | rain-ucm (alsaucm -b) speaker/earpiece/mic/voicecall | — |
 | 45 | **100 %** | USB-C data/charge | DWC3 + SMB1351 | USB | typec/ADB | ADB 18d1:4ee7, charging 500 mA | — |
 | 46 | **100 %** | Suspend/resume | `s2idle` | — | — | systemctl suspend + WoWLAN + RTC fallback; success=2 fail=0 | — |
@@ -139,7 +139,7 @@
 | 37 | ALS + proximity | **TMD2755** | SSC/ADSP | `tmd2755` | `ssccli`/iio-sensor-proxy | 114.7 лк; proximity FAR | **FULL** |
 | 38 | SAR | **ADUX1050** | SSC/ADSP | `SAR ADUX1050` | libssc не отдаёт | — | **LOW** |
 | 39 | Сканер отпечатка | **Silead** (SPI `4a80000`, gpio83 IRQ) | SPI/GPIO | FingerprintProvider (`ro.boot.fpsensor=fpc` — проп чужой) | `silead_fp` + `/dev/qseecom-fp`, TA грузится | init/OTP/keymaster/IRQ OK; capture требует палец | **LOW** (auth/enroll) |
-| 40 | RTC | PM6125 RTC | SPMI | Android time | `rtc-pm8xxx` | `hwclock` = 1970 (read-only) | **FULL** (rtc-clock; hardware read-only) |
+| 40 | RTC | PM6125 RTC | SPMI | Android time | `rtc-pm8xxx` | raw counter 1970; AP write denied by SPMI APID ownership | **FULL** (rtc-clock offset; same as Android `ats_*`) |
 | 41 | Thermal | TSENS | `4410000.tsens` | 40+ зон | 5 зон + cooling devices | battery 31.4, cpu 35.2, cpuss 36, gpu 34.5 °C | **FULL** |
 | 42 | USB3 | **DWC3** | `4e00000.usb` | `4e00000.dwc3`, adb | UDC, ADB/ACM | ADB работает, гаджет стабилен | **FULL** |
 | 43 | Сенсорный стек | SSC / hexagonrpcd | ADSP fastrpc | sensors HAL 2.1 | `hexagonrpcd` ×2 + `iio-sensor-proxy` | сервисы active, accel/light/prox | **FULL** |
@@ -220,7 +220,7 @@
 - **Depth-камера** — работает: RAW10 1600×1200, реальная сцена, 2 400 000 Б/кадр; см. `docs/CAMERA-DEPTH.md`.
 - **GT9764 AF** — адрес 0x0c верный, но чип не ACK'ает на обоих CCI при включённых VAF/WL2866D (питание/модуль); см. `docs/CAMERA.md`.
 - **UCM**: это не баг конфига, а CLI-баг `alsaucm 1.2.15.2` — non-interactive `-c ... set` падает, batch `alsaucm -b -` работает. Добавлен `rain-ucm speaker|earpiece|mic|voicecall on|off`; проверено: UCM-маршрут открывает PCM и играет.
-- **RTC**: железный PM6125 RTC read-only (1970), но `rtc-clock` сохраняет epoch+счётчик и восстанавливает время; проверено реальным ребутом.
+- **RTC**: AP не может писать time-APID PM6125 — не из-за PMIC, а из-за SPMI arbiter ownership (`write_ee != AP`, `-EPERM`). Alarm-APID пишется, поэтому `wakealarm` работает. Android (`time_daemon`) и Ubuntu (`rtc-clock`) ведут **одинаковый offset** от общего raw-счётчика: проверено, `ats_1` = 1 772 096 089 297 мс и `1 796 415 083 − 24 318 994` = 1 772 096 089 с. Менять RTC нельзя без рассинхронизации Android; current offset — правильное решение.
 - **iio-sensor-proxy**: после перезагрузки `HasAccelerometer=true`, акселерометр/свет/приближение публикуются; компаса в железе нет.
 - **Suspend/resume**: проверено `systemctl suspend` + WoWLAN + RTC fallback: `success=2 fail=0`, тот же `boot_id`; ADB, сенсоры и BT восстанавливаются. BT после resume дополнительно требует `rfkill unblock + hciconfig up` — добавлено в `rain-bt-resume` (`rain-bt-suspend.sh rebind`).
 - **RTC alarm**: `/sys/class/rtc/rtc0/wakealarm` **пишется** (`echo +45`), хотя `rtcwake` падает с `write error`; для wake-тестов использовать sysfs.

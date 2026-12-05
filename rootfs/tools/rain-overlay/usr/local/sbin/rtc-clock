@@ -1,0 +1,51 @@
+#!/bin/bash
+# rtc-clock — compensate for the PM6125 RTC time registers being read-only
+# for the AP.
+#
+# The RTC counter keeps running while the phone is off, but the SPMI PMIC
+# arbiter does not give the AP write access to the RTC time APID
+# (write_ee != AP; spmi-pmic-arb rejects the write with -EPERM).  Android's
+# time_daemon hits exactly the same wall and keeps the same offset in
+# /data/vendor/time/ats_* (8-byte milliseconds).  We store a pair
+# (system epoch, RTC counter) and, on the next boot, restore system time as:
+#
+#   new_epoch = saved_epoch + (rtc_now - rtc_saved)
+#
+# The RTC counter itself is exposed by the kernel as
+# /sys/class/rtc/rtc0/since_epoch (seconds since 1970-01-01).
+set -euo pipefail
+
+STATE=/var/lib/rtc-clock/state
+RTC=/sys/class/rtc/rtc0/since_epoch
+
+usage() {
+	echo "usage: $0 save|restore" >&2
+	exit 2
+}
+
+save() {
+	[ -r "$RTC" ] || exit 0
+	mkdir -p "$(dirname "$STATE")"
+	printf '%s %s\n' "$(date +%s)" "$(cat "$RTC")" > "$STATE"
+}
+
+restore() {
+	[ -r "$RTC" ] || exit 0
+	[ -r "$STATE" ] || exit 0
+	read -r saved_epoch saved_rtc < "$STATE" || exit 0
+	rtc_now=$(cat "$RTC")
+	# RTC counter must not go backwards (e.g. after a full power cycle).
+	[ "$rtc_now" -ge "$saved_rtc" ] || exit 0
+	new_epoch=$((saved_epoch + rtc_now - saved_rtc))
+	# Sanity: refuse absurd jumps (more than 10 years).
+	now=$(date +%s)
+	[ "$new_epoch" -gt $((now - 315360000)) ] || exit 0
+	[ "$new_epoch" -lt $((now + 315360000)) ] || exit 0
+	date -u -s "@$new_epoch" >/dev/null
+}
+
+case "${1:-}" in
+save) save ;;
+restore) restore ;;
+*) usage ;;
+esac

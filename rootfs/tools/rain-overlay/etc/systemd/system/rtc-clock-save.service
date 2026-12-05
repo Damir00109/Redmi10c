@@ -1,0 +1,6 @@
+[Unit]
+Description=Save system epoch + PMIC RTC counter
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rtc-clock save

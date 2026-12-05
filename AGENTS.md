@@ -67,7 +67,7 @@
 - **networkd-dispatcher**: гонка с dbus → `Restart=on-failure` drop-in.
 - **Маскирован балласт**: snapd, cloud-init*, apport, lvm2, iscsi, lxd-installer, ua-*, secureboot-db, vgauth, motd-news, update-notifier-*, xfs_scrub, mdcheck/mdmonitor, fwupd-refresh, sysstat, NM-wait-online, wpa_supplicant.service, systemd-networkd(.socket). Список — в mask-цикле build-rootfs.sh.
 - **Ядро**: `CONFIG_BT_RFCOMM=y`( +TTY), `CONFIG_BT_BNEP=y` — иначе bluetoothd не поднимает RFCOMM-профили. `USB_CONFIGFS_F_FS=y` — ADB.
-- **RTC**: rtc-pm8xxx читает, запись в регистры — EPERM (PMIC write-protect). **На стоке то же самое** — Android тоже читает 1970 и не пишет: `time_daemon` хранит время в `/data/vendor/time/ats_*` (8-байт ms-эпоха). Стоковый DT: без sdam/nvram/time_genoff. UEFI-путь: `xiaomi,fog` добавлен в `qcom_scm_qseecom_allowlist` → qseecom/uefisecapp поднимаются, efivars читается (15 переменных, `mount -t efivarfs efivarfs <mnt>`). Запись НОВЫХ переменных трастлет отбрасывает → `qcom,uefi-rtc-info` НЕ включать (probe падает -ENOENT). Компенсация: `fake-hwclock` (~6с в буте). Стоковый DTB: `/mnt/128/fdt-stock-fog.dtb`+`.dts`.
+- **RTC — не «hardware write-protect», а SPMI APID ownership (2026-12-05, разобрано по `kernel_sm6225`):** vendor `pm6125_rtc` (`qcom,pm8941-rtc`) без `allow-set-time`, vendor `rtc-pm8xxx.c` тогда возвращает `-EACCES`; но главное — `spmi-pmic-arb.c` при `write_ee != pmic_arb->ee` (AP = EE0) отклоняет запись в APID с `-EPERM` (`disallowed SPMI write to sid=..., addr=...`). RTC time-APID принадлежит другому EE, alarm-APID — AP, поэтому `wakealarm` пишется. **Android/сток делает то же самое**: `/vendor/bin/time_daemon` (`capabilities SYS_TIME`) читает `/dev/rtc0`, но хранит **offset** в `/data/vendor/time/ats_*` (8-байт ms). Проверено: RTC counter `24 382 732`, epoch `1 796 478 819`, `ats_1` = `1 772 096 089 297 ms` → `rtc + ats/1000 ≈ now` (±2 с). Ubuntu `rtc-clock` (`/var/lib/rtc-clock/state` = `epoch counter`) даёт тот же offset: `1 796 415 083 − 24 318 994 = 1 772 096 089`. Менять RTC нельзя — рассинхронизирует Android; `allow-set-time` бесполезен (SPMI вернёт `-EPERM`). Стоковый DT: без sdam/nvram/time_genoff. UEFI-путь: `xiaomi,fog` добавлен в `qcom_scm_qseecom_allowlist` → qseecom/uefisecapp поднимаются, efivars читается (15 переменных, `mount -t efivarfs efivarfs <mnt>`). Запись НОВЫХ переменных трастлет отбрасывает → `qcom,uefi-rtc-info` НЕ включать (probe падает -ENOENT). Компенсация: `rtc-clock` + `fake-hwclock` (~6с в буте). Стоковый DTB: `/mnt/128/fdt-stock-fog.dtb`+`.dts`. Подробно: `docs/RTC.md`.
 - **Переключение слотов без fastboot**: из Ubuntu `qbootctl -s a|b`; из Android `setprop sys.powerctl reboot,bootloader` → fastboot.
 - **Ubuntu → fastboot (проверено 2026-10-17)**: `reboot bootloader` РАБОТАТЕТ из коробки — `qcom-pon` (CONFIG_POWER_RESET_QCOM_PON=y) регистрирует reboot-mode, `pm6125.dtsi` `pon@800` имеет `mode-bootloader=<0x2>`/`mode-recovery=<0x1>`. ~6с до fastboot. Никакой IMEM/syscon магии не нужно. Sysrq/EDL не трогать.
 - **fastboot flash sparse — сломан на хосте**: fastboot 34.0.5-debian падает `Error reading sparse file` на чанке 2/3 детерминированно (файл валиден — simg_dump парсит). Обход — шить через Android+Magisk: `adb push img /sdcard/ && adb shell 'su -c "dd if=/sdcard/img of=/dev/block/by-name/XXX bs=4M"'` (cust=sda8, boot_b=sde33, ~103 МБ/с). Проверка: ext4 magic `53 ef` @1080, `ANDROID!` @0.
@@ -488,10 +488,13 @@
   форма падает `No such file or directory`, хотя UCM-конфиг валиден. Batch
   `alsaucm -b -` и интерактивный `-i` работают. Использовать
   `rain-ucm speaker|earpiece|mic|voicecall on|off` — обёртку над batch-режимом.
-- **RTC PM6125 read-only** (2026-12-01): железное время не пишется (1970).
-  `rtc-clock` сохраняет `(epoch, RTC counter)` и восстанавливает системное
-  время при загрузке (+ таймер каждые 5 мин); проверка —
-  `journalctl -b -u rtc-clock-restore`, состояние `/var/lib/rtc-clock/state`.
+- **RTC PM6125 — AP не может писать time-APID** (2026-12-01, уточнено
+  2026-12-05): время не пишется не из-за PMIC, а из-за SPMI APID ownership
+  (`write_ee != AP`, см. выше). `rtc-clock` сохраняет `(epoch, RTC counter)`
+  и восстанавливает системное время при загрузке (+ таймер каждые 5 мин);
+  проверка — `journalctl -b -u rtc-clock-restore`, состояние
+  `/var/lib/rtc-clock/state`. Android ведёт тот же offset в
+  `/data/vendor/time/ats_*`.
 - **SIM hot-swap (2026-12-01):** физический вынул/вставил в слоте 1 —
   `uim-hotplug` ловит slot status, `uim-provision` видит
   `Primary GW 'none' / app 'detected' != SIM slot 1`, делает power-off/on +

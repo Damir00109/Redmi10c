@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodically save system epoch + PMIC RTC counter
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
