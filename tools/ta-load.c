@@ -2384,6 +2384,72 @@ authsnap_done:
 
 		power_cycle();
 		send_mod(fd, req.app_id, cmd, arg);
+	} else if (argc > 3 && !strcmp(argv[3], "enrollprobe")) {
+		static uint8_t key_data[256];
+		uint32_t key_len = 0;
+		uint8_t dummy[0x1000];
+		int i;
+
+		memset(dummy, 0, sizeof(dummy));
+		km_get_key_data(fd, key_data, sizeof(key_data), &key_len);
+		power_cycle();
+		send_mod2(fd, req.app_id, 0x59, 8, 0x1003);
+		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
+		send_mod(fd, req.app_id, 0x20, 14);
+		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
+		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
+		send_mod(fd, req.app_id, 0x1b, 9);
+		if (key_len) {
+			g_data_in = key_data;
+			g_data_in_len = key_len;
+		}
+		send_mod(fd, req.app_id, 0x30, 152);
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		g_dlen = 0x1000;
+		send_cmd(fd, req.app_id, 0x50, 0, 0, 0, 0);
+		send_mod2(fd, req.app_id, 0x59, 4, 0x1013);
+		send_cmd(fd, req.app_id, 0x39, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x0d, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
+		send_mod2(fd, req.app_id, 0x36, 4, 2);
+		send_cmd(fd, req.app_id, 0x37, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x60, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x10, 0, 0xfdca, 0, 0);
+		send_cmd(fd, req.app_id, 0x13, 0, 0, 0, 0);
+
+		printf("== enroll start args\n");
+		for (i = 0; i < 4; i++) {
+			send_cmd(fd, req.app_id, 0x07, i, 0, 0, 0);
+			printf("  0x07 arg %d -> status %d rx0 0x%08x\n",
+			       i, (int32_t)g_last_rx[4], (uint32_t)g_last_rx[0]);
+			send_cmd(fd, req.app_id, 0x09, 0, 0, 0, 0);
+		}
+		printf("== enroll step args\n");
+		send_cmd(fd, req.app_id, 0x07, 0, 0, 0, 0);
+		for (i = 0; i < 4; i++) {
+			g_dlen = 0x100;
+			g_data_in = dummy;
+			g_data_in_len = 0x100;
+			send_mod2(fd, req.app_id, 0x08, i, 0x100);
+			g_data_in = NULL;
+			g_data_in_len = 0;
+			g_dlen = 0x1000;
+			printf("  0x08 arg %d -> status %d rx0 0x%08x\n",
+			       i, (int32_t)g_last_rx[4], (uint32_t)g_last_rx[0]);
+		}
+		send_cmd(fd, req.app_id, 0x09, 0, 0, 0, 0);
+		printf("== save/load/challenge probe\n");
+		g_dlen = 0x1000;
+		g_data_in = dummy;
+		g_data_in_len = 0x1000;
+		send_mod2(fd, req.app_id, 0x1d, 0, 0x1000);
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		g_dlen = 0x1000;
+		send_cmd(fd, req.app_id, 0x1c, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x12, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x14, 0, 0, 0, 0);
 	} else if (argc > 3) {
 		uint32_t cmd = strtoul(argv[3], NULL, 0);
 
