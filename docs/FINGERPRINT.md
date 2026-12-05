@@ -459,3 +459,18 @@ fallback — сам кадр). Когда будет палец — один п�
 Итог: в tap-прогоне `step=100/result=0` уже был успехом; нужно было
 сразу сохранить шаблон. Следующий tap-тест: первый же принятый шаг →
 `0x1d` → `/tmp/silead-enroll.tpl` → auth.
+
+### 2026-12-05: `enroll_end` = SAVE_TEMPLATE(980) → ENROLL_END
+
+`silfp_impl_enroll_end` (0x3b774) делает:
+
+1. `w21 = imax_template_size` (глобал; Android `silead.tpl` = 980 Б);
+2. `malloc(w21)`, `memset(0)`;
+3. `silfp_cmd_save_template(buffer, &len)` → wire `0x1d`, data — шаблон;
+4. `silfp_storage_save(buffer, len, name, path)` — запись в БД;
+5. `silfp_cmd_enroll_end(result, ctx)` → wire `0x09`, `a0` = 0/-1.
+
+Значит, после **одного** `0x08 step=100/result=0` нужно сразу:
+`0x1d` (data 980, `a1=980`) → сохранить буфер → `0x09`.
+`ta-load` уже делает это в таком порядке; шаблон пишется в
+`/tmp/silead-enroll.tpl`.
