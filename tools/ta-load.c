@@ -74,6 +74,8 @@ struct fp_dev_init_t {
 	char ta[16];
 };
 
+static struct fp_dev_init_t g_init;
+
 #define SIFP_IOC_RESET		_IOW('s', 10, uint8_t)
 #define SIFP_IOC_ENABLE_IRQ	_IO('s', 11)
 #define SIFP_IOC_DISABLE_IRQ	_IO('s', 12)
@@ -112,10 +114,11 @@ static int fp_open(void)
 	}
 	memset(&init, 0, sizeof(init));
 	r = ioctl(fp_fd, SIFP_IOC_INIT, &init);
-	printf("silead_fp INIT ret=%d dev_id=%u speed=%u ta=%s\n",
-	       r, init.dev_id, init.speed, init.ta);
+	printf("silead_fp INIT ret=%d dev_id=%u speed=%u ta=%s dev=%s\n",
+	       r, init.dev_id, init.speed, init.ta, init.dev);
 	if (r)
 		return -1;
+	g_init = init;
 	return 0;
 }
 
@@ -750,6 +753,231 @@ static int wait_irq_storm(unsigned int timeout_ms)
 	return -1;
 }
 
+static void send_cfg(int fd, uint32_t app_id)
+{
+	static uint8_t cfg[0xf000];
+	static int loaded;
+
+	if (!loaded) {
+		FILE *f = fopen("/lib/firmware/fp/silead.cfg", "rb");
+
+		if (f) {
+			size_t n = fread(cfg, 1, sizeof(cfg), f);
+
+			fclose(f);
+			fprintf(stderr, "silead.cfg loaded: %zu bytes\n", n);
+		}
+		loaded = 1;
+	}
+	g_dlen = 0xf000;
+	g_data_in = cfg;
+	g_data_in_len = 0xf000;
+	send_mod2(fd, app_id, 0x59, 0xf000, 0x1004);
+	/* vendor also writes the second config bank */
+	send_mod2(fd, app_id, 0x59, 0xf000, 0x8004);
+	g_data_in = NULL;
+	g_data_in_len = 0;
+	g_dlen = 0x1000;
+}
+
+/*
+ * silead.tpl is a flat array of 96-byte records (no header):
+ *   +0x08 u32 id          +0x0c u32 size
+ *   +0x10 char name[32]   +0x58 u64 sec_id
+ * The vendor HAL (silfp_impl_load_user_db) loads each <name> from the db
+ * directory and prepends that record's sec_id before TA cmd 0x1c.  The TA
+ * decrypts the .dat with it, so a stale sec_id makes the template unusable
+ * (AUTH_STEP -> -1023 QUALITY_COVERAREA_FAILED).  It also sends the record
+ * id in request arg a1 (req[20]); the TA ignores it for the load itself.
+ */
+/*
+ * 0x1b INIT2 is a modified command whose data is the TA name string
+ * (the vendor passes strlen(name), i.e. 8 for "sileadta").  The TA stores
+ * it and returns the implementation flags in rsp[0]; bit 0 means the
+ * storage plugin is "normal", which is what makes 0x1c/0x1d real instead
+ * of silent no-ops.
+ */
+/* 0x1a UPDATE_CFG: vendor sends the stored config to the TA before
+ * INIT2.  The TA then reports the storage/extern flags in INIT2. */
+static void __attribute__((unused))
+send_update_cfg(int fd, uint32_t app_id, const char *path)
+{
+	static uint8_t cfg[0x10000];
+	FILE *f = fopen(path, "rb");
+	size_t n;
+
+	if (!f) {
+		printf("update_cfg: %s missing\n", path);
+		return;
+	}
+	n = fread(cfg, 1, sizeof(cfg), f);
+	fclose(f);
+	if (!n)
+		return;
+	g_dlen = (uint32_t)n;
+	g_data_in = cfg;
+	g_data_in_len = n;
+	send_mod4(fd, app_id, 0x1a, (uint32_t)n, 0, 0, 0);
+	g_data_in = NULL;
+	g_data_in_len = 0;
+	g_dlen = 0x1000;
+	printf("update_cfg(%zu) status=%d rsp0=0x%08x\n", n,
+	       (int32_t)g_last_rx[4], (uint32_t)g_last_rx[0]);
+	fflush(stdout);
+}
+
+static void send_init2(int fd, uint32_t app_id, const char *ta_name)
+{
+	/* The vendor passes "silead@fp" (the storage namespace name),
+	 * not the TA name.  strlen() of that is 9. */
+	static const char ns[] = "silead@fp";
+	size_t n = sizeof(ns) - 1;
+
+	(void)ta_name;
+	g_data_in = (const uint8_t *)ns;
+	g_data_in_len = n;
+	g_dlen = n;
+	send_mod4(fd, app_id, 0x1b, (uint32_t)n, 0, 0, 0);
+	g_data_in = NULL;
+	g_data_in_len = 0;
+	g_dlen = 0x1000;
+	printf("init2(%s) flags=0x%08x status=%d\n",
+	       ns, (uint32_t)g_last_rx[0], (int32_t)g_last_rx[4]);
+	fflush(stdout);
+}
+
+/* Vendor init: SET_SPI_DEV (0x20) carries the SPI device *string*
+ * ("silead_spi"), then INIT (0x0e) gets delay/speed/dev_id/reg from
+ * SIFP_IOC_INIT (the PoC's hardcoded 0x80064/0x493e00/0x64000 were
+ * wrong and can leave the TA in a broken state). */
+static void __attribute__((unused))
+send_devinfo(int fd, uint32_t app_id)
+{
+	const char *dev = g_init.dev[0] ? g_init.dev : "silead_spi";
+	size_t n = strlen(dev);
+
+	g_data_in = (const uint8_t *)dev;
+	g_data_in_len = n;
+	g_dlen = n;
+	send_mod4(fd, app_id, 0x20, (uint32_t)n, 0, 0, 0);
+	g_data_in = NULL;
+	g_data_in_len = 0;
+	g_dlen = 0x1000;
+	send_cmd(fd, app_id, 0x0e, g_init.delay, g_init.speed,
+		 g_init.dev_id, g_init.reg);
+	printf("dev_init dev=%s delay=%u speed=%u dev_id=%u reg=0x%x status=%d\n",
+	       dev, g_init.delay, g_init.speed, g_init.dev_id, g_init.reg,
+	       (int32_t)g_last_rx[4]);
+	fflush(stdout);
+}
+
+static int push_tpl_from_db(int fd, uint32_t app_id, const char *dir,
+			    const char *fallback, const uint8_t *fb_sec,
+			    int raw)
+{
+	char path[256];
+	FILE *f;
+	uint8_t rec[0x60];
+	int pushed = 0;
+
+	snprintf(path, sizeof(path), "%s/silead.tpl", dir);
+	f = fopen(path, "rb");
+	if (f) {
+		while (fread(rec, 1, sizeof(rec), f) == sizeof(rec)) {
+			uint32_t id, sz;
+			char name[33];
+			uint8_t *tp, *buf;
+			size_t tl;
+
+			memcpy(&id, rec + 0x08, 4);
+			memcpy(&sz, rec + 0x0c, 4);
+			if (!sz || sz > 0x200000 || !rec[0x10])
+				continue;
+			memset(name, 0, sizeof(name));
+			memcpy(name, rec + 0x10, 32);
+			snprintf(path, sizeof(path), "%s/%s", dir, name);
+			tp = read_file(path, &tl);
+			if (!tp) {
+				printf("tpl missing: %s\n", path);
+				continue;
+			}
+			if (raw) {
+				buf = tp;
+				g_data_in_len = tl;
+				g_dlen = tl;
+				g_size8 = tl;
+				printf("push tpl %s id=0x%08x RAW %zu\n",
+				       name, id, tl);
+			} else {
+				buf = malloc(tl + 8);
+				if (!buf) {
+					free(tp);
+					break;
+				}
+				memcpy(buf, rec + 0x58, 8);
+				memcpy(buf + 8, tp, tl);
+				free(tp);
+				g_data_in_len = tl + 8;
+				g_dlen = tl + 8;
+				g_size8 = tl + 8;
+				printf("push tpl %s id=0x%08x sec="
+				       "%02x%02x%02x%02x%02x%02x%02x%02x (%zu+8)\n",
+				       name, id, rec[0x58], rec[0x59], rec[0x5a],
+				       rec[0x5b], rec[0x5c], rec[0x5d], rec[0x5e],
+				       rec[0x5f], tl);
+			}
+			g_data_in = buf;
+			/* req[12]=len, req[16]=id: the TA passes that
+			 * word as fp_impl_load_template's first arg to
+			 * silfp_algo_auth_add_tpl(), which rejects 0. */
+			send_mod4(fd, app_id, 0x1c,
+				  (uint32_t)g_data_in_len, id, 0, 0);
+			g_data_in = NULL;
+			g_data_in_len = 0;
+			free(buf);
+			pushed++;
+		}
+		fclose(f);
+	}
+	if (!pushed && fallback) {
+		size_t tl;
+		uint8_t *tp = read_file(fallback, &tl);
+		uint8_t *buf;
+
+		if (!tp) {
+			printf("tpl missing: %s\n", fallback);
+			return 0;
+		}
+		if (raw) {
+			buf = tp;
+			g_data_in_len = tl;
+			g_dlen = tl;
+			g_size8 = tl;
+			printf("push tpl %s RAW %zu\n", fallback, tl);
+		} else {
+			buf = malloc(tl + 8);
+			if (!buf) {
+				free(tp);
+				return 0;
+			}
+			memcpy(buf, fb_sec, 8);
+			memcpy(buf + 8, tp, tl);
+			free(tp);
+			g_data_in_len = tl + 8;
+			g_dlen = tl + 8;
+			g_size8 = tl + 8;
+			printf("push tpl %s (legacy %zu+8)\n", fallback, tl);
+		}
+		g_data_in = buf;
+		send_mod4(fd, app_id, 0x1c, (uint32_t)g_data_in_len, 0, 0, 0);
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		free(buf);
+		pushed++;
+	}
+	return pushed;
+}
+
 int main(int argc, char **argv)
 {
 	const char *dir, *name;
@@ -1001,8 +1229,8 @@ int main(int argc, char **argv)
 			send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 			send_mod(fd, req.app_id, 0x20, 14);
 			send_cmd(fd, req.app_id, 0x0e, 0x80064, speeds[k], 0x64000, 0);
-			{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-			send_mod(fd, req.app_id, 0x1b, 9);
+			send_cfg(fd, req.app_id);
+			send_init2(fd, req.app_id, name);
 			send_mod(fd, req.app_id, 0x30, 152);
 			send_cmd(fd, req.app_id, 0x0d, 0, 0, 0, 0);
 			send_cmd(fd, req.app_id, 0x39, 0, 0, 0, 0);
@@ -1035,8 +1263,8 @@ int main(int argc, char **argv)
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		g_dlen = 152;
 		send_mod(fd, req.app_id, 0x30, 152);
 		g_dlen = 0x1000;
@@ -1115,8 +1343,8 @@ int main(int argc, char **argv)
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		if (key_len) {
 			g_data_in = key_data;
 			g_data_in_len = key_len;
@@ -1439,8 +1667,8 @@ int main(int argc, char **argv)
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		send_mod(fd, req.app_id, 0x30, 152);
 		send_cmd(fd, req.app_id, 0x50, 0, 0, 0, 0);
 		send_mod2(fd, req.app_id, 0x59, 4, 0x1013);
@@ -1511,8 +1739,8 @@ int main(int argc, char **argv)
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		if (key_len) {
 			g_data_in = key_data;
 			g_data_in_len = key_len;
@@ -1586,8 +1814,15 @@ int main(int argc, char **argv)
 		uint8_t term[2] = { 0xff, 0xff };
 		static uint8_t key_data[256];
 		uint32_t key_len = 0;
-		size_t tl;
-		int round;
+		uint64_t auth_id = 0;
+		int round, raw5 = 0, ai, tiny_test = 0;
+
+		for (ai = 1; ai < argc; ai++) {
+			if (!strcmp(argv[ai], "--raw"))
+				raw5 = 1;
+			if (!strcmp(argv[ai], "--tiny"))
+				tiny_test = 1;
+		}
 		int debug_frame = argc > 4 &&
 			!strcmp(argv[4], "--debug-frame");
 
@@ -1597,8 +1832,9 @@ int main(int argc, char **argv)
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		/* vendor order: key blob lands before INIT2, which is
+		 * where the TA decides the storage style. */
 		if (key_len) {
 			g_data_in = key_data;
 			g_data_in_len = key_len;
@@ -1608,6 +1844,7 @@ int main(int argc, char **argv)
 		g_data_in = NULL;
 		g_data_in_len = 0;
 		g_dlen = 0x1000;
+		send_init2(fd, req.app_id, name);
 		send_cmd(fd, req.app_id, 0x50, 0, 0, 0, 0);
 		send_mod2(fd, req.app_id, 0x59, 4, 0x1013);
 		send_cmd(fd, req.app_id, 0x39, 0, 0, 0, 0);
@@ -1632,31 +1869,33 @@ int main(int argc, char **argv)
 			g_dlen = 0x100;
 			g_size8 = 0;
 		}
+		if (tiny_test) {
+			uint8_t tb[40];
+			int st;
+
+			memset(tb, 0xaa, sizeof(tb));
+			g_data_in = tb;
+			g_data_in_len = sizeof(tb);
+			g_dlen = sizeof(tb);
+			g_size8 = sizeof(tb);
+			send_mod4(fd, req.app_id, 0x1c,
+				  sizeof(tb), 1, 0, 0);
+			st = (int32_t)g_last_rx[4];
+			printf("tiny 0x1c after 0x11: status=%d%s\n", st,
+			       st ? " (decrypt path active)" :
+				    " (silent no-op: storage still off)");
+			fflush(stdout);
+			g_data_in = NULL;
+			g_data_in_len = 0;
+			g_dlen = 0x1000;
+			return 0;
+		}
 		{
-			int t;
-
-			for (t = 0; t < 2; t++) {
-				uint8_t *tp = read_file(tpls[t], &tl);
-				uint8_t *buf;
-
-				if (!tp || !tl) {
-					printf("tpl missing: %s\n", tpls[t]);
-					continue;
-				}
-				buf = malloc(tl + 8);
-				memcpy(buf, sec_id, 8);
-				memcpy(buf + 8, tp, tl);
-				free(tp);
-				g_data_in = buf;
-				g_data_in_len = tl + 8;
-				g_dlen = tl + 8;
-				g_size8 = g_data_in_len;
-				printf("push tpl %s (%zu bytes)\n", tpls[t], tl);
-				send_mod2(fd, req.app_id, 0x1c, tl + 8, 0);
-				g_data_in = NULL;
-				g_data_in_len = 0;
-				free(buf);
-			}
+			(void)raw5;
+			if (!push_tpl_from_db(fd, req.app_id,
+					      "/lib/firmware/fp",
+					      tpls[0], sec_id, raw5))
+				printf("tpl: database empty\n");
 			g_data_in = term;
 			g_data_in_len = 2;
 			g_dlen = 2;
@@ -1670,6 +1909,10 @@ int main(int argc, char **argv)
 		send_cmd(fd, req.app_id, 0x18, 0, 0, 0, 0);
 		printf("auth_id rsp: 0x%08x 0x%08x\n",
 		       (uint32_t)g_last_rx[0], (uint32_t)g_last_rx[1]);
+		/* AUTH_STEP wants this 64-bit auth id in a0/a1
+		 * (req[16]=hi, req[20]=lo), step index in a2. */
+		auth_id = (uint64_t)g_last_rx[0] |
+			((uint64_t)g_last_rx[1] << 32);
 
 		send_cmd(fd, req.app_id, 0x04, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x38, 0, 0, 0, 0);
@@ -1684,8 +1927,8 @@ int main(int argc, char **argv)
 		fflush(stdout);
 		fp_irq_enable();
 
-		for (round = 0; round < 6; round++) {
-			int attempt;
+		for (round = 0; round < 10; round++) {
+			int attempt, step = 0;
 
 			if (wait_irq_any(3600000)) {
 				printf("irq wait timed out (re-arming)\n");
@@ -1704,25 +1947,35 @@ int main(int argc, char **argv)
 			send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
 			send_cmd(fd, req.app_id, 0x01, 1, 0, 0, 0);
 			sleep_ms(90);
+			/* HG coverage + gain: the vendor customer layer
+			 * runs these before reading a verify frame. */
+			send_cmd(fd, req.app_id, 0x25, 0, 0, 0, 0);
+			printf("chk_finger -> %d\n", (int32_t)g_last_rx[4]);
+			send_cmd(fd, req.app_id, 0x26, 0, 0, 0, 0);
+			printf("adj_gain -> %d\n", (int32_t)g_last_rx[4]);
+			fflush(stdout);
 			for (attempt = 0; attempt < 8; attempt++) {
 				int cap, st;
 
-				if (esd_recover(fd, req.app_id)) {
-					printf("ESD recovery did not clear; stop "
-					       "retries for this touch\n");
-					break;
-				}
+				/* esd_recover disabled: it only interferes here */
 				send_cmd(fd, req.app_id, 0x02, 0,
-					 attempt ? 1 : 0, 0, 0);
+					 (uint32_t)attempt, 0, 0);
 				cap = (int32_t)g_last_rx[4];
 				printf("capture %d -> %d\n", attempt, cap);
-				if (cap)
+				if (cap) {
+					step++;
 					continue;
+				}
 				sleep_ms(120);
-				send_cmd(fd, req.app_id, 0x05, 0, 0,
-					 attempt ? 1 : 0, 0);
+				/* vendor op 0x05: a0=hi(auth_id),
+				 * a1=lo(auth_id), a2=step, a3=len */
+				send_cmd(fd, req.app_id, 0x05,
+					 (uint32_t)(auth_id >> 32),
+					 (uint32_t)auth_id,
+					 (uint32_t)step, 0);
 				st = (int32_t)g_last_rx[4];
 				printf("AUTH_STEP -> %d\n", st);
+				step++;
 				if (!st) {
 					uint32_t fid = g_last_rx[0];
 
@@ -1774,8 +2027,12 @@ int main(int argc, char **argv)
 		uint8_t *framebuf, *best;
 		uint64_t bestv = 0;
 		size_t tl3;
-		int t, i, got = -1, authed = 0;
+		int t, i, got = -1, authed = 0, raw3 = 0;
+		uint64_t auth_id3 = 0;
 
+		for (i = 1; i < argc; i++)
+			if (!strcmp(argv[i], "--raw"))
+				raw3 = 1;
 		fp_open();
 		fp_irq_enable();
 		km_get_key_data(fd, kb, sizeof(kb), &kb_len);
@@ -1793,10 +2050,8 @@ int main(int argc, char **argv)
 			send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00,
 				 0x64000, 0);
 		}
-		{ g_dlen = 0xf000;
-		  send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004);
-		  g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		g_data_in = kb;
 		g_data_in_len = kb_len;
 		g_dlen = kb_len ? kb_len : 152;
@@ -1835,26 +2090,14 @@ int main(int argc, char **argv)
 			g_dlen = 0x100;
 			g_size8 = 0;
 		}
-		for (t = 0; t < 2; t++) {
-			uint8_t *tp = read_file(tpls3[t], &tl3);
-			uint8_t *buf;
-
-			if (!tp || !tl3) {
-				printf("tpl missing: %s\n", tpls3[t]);
-				continue;
-			}
-			buf = malloc(tl3 + 8);
-			memcpy(buf, sec_id3, 8);
-			memcpy(buf + 8, tp, tl3);
-			free(tp);
-			g_data_in = buf;
-			g_data_in_len = tl3 + 8;
-			g_dlen = tl3 + 8;
-			g_size8 = g_data_in_len;
-			send_mod2(fd, req.app_id, 0x1c, tl3 + 8, 0);
-			g_data_in = NULL;
-			g_data_in_len = 0;
-			free(buf);
+		{
+			(void)raw3;
+			for (t = 0; t < 0; t++)
+				(void)tpls3[t];
+			if (!push_tpl_from_db(fd, req.app_id,
+					      "/lib/firmware/fp",
+					      tpls3[0], sec_id3, raw3))
+				printf("tpl: database empty\n");
 		}
 		g_data_in = term3;
 		g_data_in_len = 2;
@@ -1868,6 +2111,8 @@ int main(int argc, char **argv)
 		send_cmd(fd, req.app_id, 0x18, 0, 0, 0, 0);
 		printf("auth_id rsp: 0x%08x 0x%08x\n",
 		       (uint32_t)g_last_rx[0], (uint32_t)g_last_rx[1]);
+		auth_id3 = (uint64_t)g_last_rx[0] |
+			((uint64_t)g_last_rx[1] << 32);
 
 		/* arm NAV, then block on the real gpio83 edge.
 		 * Disable the IRQ across the reset: the reset edge otherwise
@@ -1902,11 +2147,13 @@ int main(int argc, char **argv)
 				int j, cap, st;
 
 				send_cmd(fd, req.app_id, 0x02, 0,
-					 i ? 1 : 0, 0, 0);
+					 (uint32_t)i, 0, 0);
 				cap = (int32_t)g_last_rx[4];
 				sleep_ms(120);
-				send_cmd(fd, req.app_id, 0x05, 0, 0,
-					 i ? 1 : 0, 0);
+				send_cmd(fd, req.app_id, 0x05,
+					 (uint32_t)(auth_id3 >> 32),
+					 (uint32_t)auth_id3,
+					 (uint32_t)i, 0);
 				st = (int32_t)g_last_rx[4];
 				printf("cap %d -> %d  AUTH_STEP -> %d\n",
 				       i, cap, st);
@@ -1961,9 +2208,9 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
+		send_cfg(fd, req.app_id);
 		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x8004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_init2(fd, req.app_id, name);
 		g_dlen = 152;
 		send_mod(fd, req.app_id, 0x30, 152);
 		g_dlen = 0x1000;
@@ -2007,8 +2254,8 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		send_mod(fd, req.app_id, 0x30, 152);
 		send_cmd(fd, req.app_id, 0x0d, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x39, 0, 0, 0, 0);
@@ -2033,9 +2280,9 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
+		send_cfg(fd, req.app_id);
 		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x8004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_init2(fd, req.app_id, name);
 		send_mod(fd, req.app_id, 0x30, 152);
 		send_cmd(fd, req.app_id, 0x50, 0, 0, 0, 0);
 		send_mod2(fd, req.app_id, 0x59, 4, 0x1013);
@@ -2077,11 +2324,11 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
 		printf("ESD after INIT\n");
 		send_cmd(fd, req.app_id, 0x38, 0, 0, 0, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
+		send_cfg(fd, req.app_id);
 		printf("ESD after config\n");
 		send_cmd(fd, req.app_id, 0x38, 0, 0, 0, 0);
 		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x8004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_init2(fd, req.app_id, name);
 		printf("ESD after INIT2\n");
 		send_cmd(fd, req.app_id, 0x38, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x50, 0, 0, 0, 0);
@@ -2104,8 +2351,8 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		send_mod(fd, req.app_id, 0x30, 152);
 		send_cmd(fd, req.app_id, 0x0d, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x39, 0, 0, 0, 0);
@@ -2134,8 +2381,8 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		send_mod(fd, req.app_id, 0x30, 152);
 		send_cmd(fd, req.app_id, 0x0d, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x39, 0, 0, 0, 0);
@@ -2161,8 +2408,8 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		send_mod(fd, req.app_id, 0x30, 152);
 		send_cmd(fd, req.app_id, 0x0d, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
@@ -2181,8 +2428,8 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		send_mod(fd, req.app_id, 0x30, 152);
 		send_cmd(fd, req.app_id, 0x50, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x39, 0, 0, 0, 0);
@@ -2208,8 +2455,8 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		send_mod(fd, req.app_id, 0x30, 152);
 		g_dlen = 0x10000;
 		g_dump = 1;
@@ -2238,8 +2485,8 @@ authsnap_done:
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00,
 			 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		if (key_len) {
 			g_data_in = key_data;
 			g_data_in_len = key_len;
@@ -2263,8 +2510,8 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		send_mod(fd, req.app_id, 0x30, 152);
 		send_cmd(fd, req.app_id, 0x56, 0, 0, 0, 0);   /* img info */
 		g_dlen = 0x10000;
@@ -2280,8 +2527,8 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		send_mod(fd, req.app_id, 0x30, 152);
 		for (id = 0; id <= 0x60; id++) {
 			if (id == 0x0e || id == 0x1b || id == 0x20 || id == 0x30 ||
@@ -2295,8 +2542,8 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		send_mod(fd, req.app_id, 0x30, 152);
 		send_cmd(fd, req.app_id, 0x0d, 0, 0, 0, 0);
 		printf("TOUCH_NOW\n");
@@ -2321,8 +2568,8 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		send_mod(fd, req.app_id, 0x30, 152);
 		send_cmd(fd, req.app_id, 0x0d, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x0a, 0, 0, 0, 0);
@@ -2339,9 +2586,9 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
+		send_cfg(fd, req.app_id);
 		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x8004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_init2(fd, req.app_id, name);
 		send_mod(fd, req.app_id, 0x30, 152);
 		send_cmd(fd, req.app_id, 0x50, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x39, 0, 0, 0, 0);
@@ -2387,8 +2634,9 @@ authsnap_done:
 	} else if (argc > 3 && !strcmp(argv[3], "enroll")) {
 		static uint8_t key_data[256];
 		uint32_t key_len = 0;
-		uint8_t *tpl = calloc(1, 0x1000);
+		uint8_t *tpl = calloc(1, 0x20000);
 		int round, cap, st;
+		int good = 0;
 
 		if (!tpl) return 1;
 		km_get_key_data(fd, key_data, sizeof(key_data), &key_len);
@@ -2397,8 +2645,8 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		if (key_len) {
 			g_data_in = key_data;
 			g_data_in_len = key_len;
@@ -2447,8 +2695,7 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x38, 0, 0, 0, 0);
 		{
 			uint8_t frame[0x1000];
-			int r, done = 0, good = 0;
-			const int target = 1;
+			int r, done = 0;
 
 			for (r = 0; r < 30 && !done; r++) {
 				uint32_t fsum = 0;
@@ -2480,7 +2727,7 @@ authsnap_done:
 				printf("ENROLL r%d: frame sum=0x%08x\n", r, fsum);
 				fflush(stdout);
 
-				/* high-level enroll_step(&result): 4-byte buffer */
+				/* one ENROLL_STEP per capture: 4-byte result */
 				g_dlen = 4;
 				g_data_in = res;
 				g_data_in_len = 4;
@@ -2491,75 +2738,55 @@ authsnap_done:
 				g_frame_out = NULL;
 				g_dlen = 0x1000;
 				st = (int32_t)g_last_rx[4];
-				printf("ENROLL r%d: step=%d result=0x%08x res=0x%08x\n",
-				       r, st, (uint32_t)g_last_rx[0],
-				       ((uint32_t)res[0]) | ((uint32_t)res[1] << 8) |
-				       ((uint32_t)res[2] << 16) | ((uint32_t)res[3] << 24));
-				fflush(stdout);
-				if (st > 0 && !g_last_rx[0]) {
-					good++;
-					printf("ENROLL: ACCEPTED %d/%d\n", good, target);
-					fflush(stdout);
-					if (good >= target) { done = 1; break; }
-					continue;
-				}
-
-				/* fallback: give the captured frame to 0x08 */
-				g_dlen = sizeof(frame);
-				g_data_in = frame;
-				g_data_in_len = sizeof(frame);
-				g_frame_out = frame;
-				send_mod2(fd, req.app_id, 0x08, 0, sizeof(frame));
-				g_data_in = NULL;
-				g_data_in_len = 0;
-				g_frame_out = NULL;
-				g_dlen = 0x1000;
-				st = (int32_t)g_last_rx[4];
-				printf("ENROLL r%d: step-frame=%d result=0x%08x\n",
+				printf("ENROLL r%d: step=%d remaining=%u\n",
 				       r, st, (uint32_t)g_last_rx[0]);
 				fflush(stdout);
 				if (st > 0 && !g_last_rx[0]) {
 					good++;
-					printf("ENROLL: ACCEPTED(frame) %d/%d\n", good, target);
-					fflush(stdout);
-					if (good >= target) { done = 1; break; }
+					printf("ENROLL: ACCEPTED final, remaining 0\n");
+					done = 1;
+					break;
+				}
+				if (st > 0) {
+					good++;
+					printf("ENROLL: accepted %d, remaining %u\n",
+					       good, (uint32_t)g_last_rx[0]);
 				}
 				sleep_ms(120);
 			}
 		}
 
-		printf("ENROLL: accepted %d/%d\n", good, target);
+		printf("ENROLL: accepted %d\n", good);
 		if (good >= 1) {
-			/* vendor order: SAVE_TEMPLATE, then ENROLL_END */
-			g_dlen = 980;
+			/* 0x1d SAVE_TEMPLATE: req[12] is the buffer capacity,
+			 * data comes back in the shared buffer and rsp[0] is
+			 * the real (encrypted) template length. */
+			int sst;
+			uint32_t sz;
+
+			g_dlen = 0x20000;
 			g_data_in = NULL;
 			g_data_in_len = 0;
 			g_frame_out = tpl;
-			send_mod2(fd, req.app_id, 0x1d, 0, 980);
+			send_mod4(fd, req.app_id, 0x1d, 0x20000, 0, 0, 0);
+			sst = (int32_t)g_last_rx[4];
+			sz = g_last_rx[0];
+			printf("ENROLL: save_template(cap=0x20000) status %d size %u\n",
+			       sst, sz);
 			g_frame_out = NULL;
-			printf("ENROLL: save_template status %d\n",
-			       (int32_t)g_last_rx[4]);
-		}
-		send_cmd(fd, req.app_id, 0x09, 0, 0, 0, 0);
-		printf("ENROLL: end status %d\n", (int32_t)g_last_rx[4]);
-		send_cmd(fd, req.app_id, 0x1c, 0, 0, 0, 0);
-		{
-			uint32_t sum = 0;
-			int i;
-
-			for (i = 0; i < 0x1000; i++)
-				sum += tpl[i];
-			printf("ENROLL: template buffer sum=0x%08x\n", sum);
-			if (sum) {
+			if (sst >= 0 && sz && sz <= 0x20000) {
 				FILE *f = fopen("/tmp/silead-enroll.tpl", "wb");
 
 				if (f) {
-					fwrite(tpl, 1, 0x1000, f);
+					fwrite(tpl, 1, sz, f);
 					fclose(f);
-					printf("ENROLL: saved /tmp/silead-enroll.tpl\n");
+					printf("ENROLL: saved /tmp/silead-enroll.tpl "
+					       "(%u bytes)\n", sz);
 				}
 			}
 		}
+		send_cmd(fd, req.app_id, 0x09, 0, 0, 0, 0);
+		printf("ENROLL: end status %d\n", (int32_t)g_last_rx[4]);
 		free(tpl);
 	} else if (argc > 3 && !strcmp(argv[3], "stepfile")) {
 		static uint8_t key_data[256];
@@ -2573,8 +2800,8 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		if (key_len) {
 			g_data_in = key_data;
 			g_data_in_len = key_len;
@@ -2634,8 +2861,8 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
 		send_mod(fd, req.app_id, 0x20, 14);
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
-		{ g_dlen = 0xf000; send_mod2(fd, req.app_id, 0x59, 0xf000, 0x1004); g_dlen = 0x1000; };
-		send_mod(fd, req.app_id, 0x1b, 9);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
 		if (key_len) {
 			g_data_in = key_data;
 			g_data_in_len = key_len;
