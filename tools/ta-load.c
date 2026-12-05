@@ -2446,63 +2446,79 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x01, 1, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x38, 0, 0, 0, 0);
 		{
-			static const int modes[4][2] = {
-				{ 1, 0 }, { 0, 0 }, { 1, 1 }, { 0, 1 },
-			};
-			int m, r, done = 0;
+			uint8_t frame[0x1000];
+			int r, done = 0;
 
-			for (r = 0; r < 10 && !done; r++) {
-				for (m = 0; m < 4 && !done; m++) {
-					uint8_t frame[0x1000] = { 0 };
-					uint32_t fsum = 0;
-					int k;
+			for (r = 0; r < 30 && !done; r++) {
+				uint32_t fsum = 0;
+				uint8_t res[4] = { 0 };
+				int k;
 
-					send_cmd(fd, req.app_id, 0x02,
-						 modes[m][0], modes[m][1], 0, 0);
-					cap = (int32_t)g_last_rx[4];
-					printf("ENROLL r%d m%d: capture=%d\n",
-					       r, m, cap);
-					fflush(stdout);
-					if (cap != -1018 && cap != 0) {
-						sleep_ms(80);
-						continue;
-					}
-
-					/* Grab the 64x64 frame, then feed it to ENROLL_STEP. */
-					g_dlen = sizeof(frame);
-					g_data_in = NULL;
-					g_data_in_len = 0;
-					g_frame_out = frame;
-					send_mod4(fd, req.app_id, 0x52, 0x1000,
-						  0, 0, 3);
-					g_frame_out = NULL;
-					g_dlen = 0x1000;
-					for (k = 0; k < 0x1000; k++)
-						fsum += frame[k];
-					printf("ENROLL r%d m%d: frame sum=0x%08x\n",
-					       r, m, fsum);
-					fflush(stdout);
-
-					g_dlen = sizeof(frame);
-					g_data_in = frame;
-					g_data_in_len = sizeof(frame);
-					g_frame_out = frame;
-					send_mod2(fd, req.app_id, 0x08, 0,
-						  sizeof(frame));
-					g_data_in = NULL;
-					g_data_in_len = 0;
-					g_frame_out = NULL;
-					g_dlen = 0x1000;
-					st = (int32_t)g_last_rx[4];
-					printf("ENROLL r%d m%d: step=%d result=0x%08x\n",
-					       r, m, st, (uint32_t)g_last_rx[0]);
-					fflush(stdout);
-					if (!st && !g_last_rx[0]) {
-						done = 1;
-						break;
-					}
-					sleep_ms(80);
+				send_cmd(fd, req.app_id, 0x02, 0, r ? 1 : 0, 0, 0);
+				cap = (int32_t)g_last_rx[4];
+				printf("ENROLL r%d: capture=%d\n", r, cap);
+				fflush(stdout);
+				if (cap != -1018 && cap != 0) {
+					sleep_ms(120);
+					continue;
 				}
+				sleep_ms(120);
+				send_cmd(fd, req.app_id, 0x05, 0, 0, r ? 1 : 0, 0);
+				printf("ENROLL r%d: auth_step=%d\n", r,
+				       (int32_t)g_last_rx[4]);
+				memset(frame, 0, sizeof(frame));
+				g_dlen = sizeof(frame);
+				g_data_in = NULL;
+				g_data_in_len = 0;
+				g_frame_out = frame;
+				send_mod4(fd, req.app_id, 0x52, 0x1000, 0, 0, 3);
+				g_frame_out = NULL;
+				g_dlen = 0x1000;
+				for (k = 0; k < 0x1000; k++)
+					fsum += frame[k];
+				printf("ENROLL r%d: frame sum=0x%08x\n", r, fsum);
+				fflush(stdout);
+
+				/* high-level enroll_step(&result): 4-byte buffer */
+				g_dlen = 4;
+				g_data_in = res;
+				g_data_in_len = 4;
+				g_frame_out = res;
+				send_mod2(fd, req.app_id, 0x08, 0, 4);
+				g_data_in = NULL;
+				g_data_in_len = 0;
+				g_frame_out = NULL;
+				g_dlen = 0x1000;
+				st = (int32_t)g_last_rx[4];
+				printf("ENROLL r%d: step=%d result=0x%08x res=0x%08x\n",
+				       r, st, (uint32_t)g_last_rx[0],
+				       ((uint32_t)res[0]) | ((uint32_t)res[1] << 8) |
+				       ((uint32_t)res[2] << 16) | ((uint32_t)res[3] << 24));
+				fflush(stdout);
+				if (!st && !g_last_rx[0]) {
+					done = 1;
+					break;
+				}
+
+				/* fallback: give the captured frame to 0x08 */
+				g_dlen = sizeof(frame);
+				g_data_in = frame;
+				g_data_in_len = sizeof(frame);
+				g_frame_out = frame;
+				send_mod2(fd, req.app_id, 0x08, 0, sizeof(frame));
+				g_data_in = NULL;
+				g_data_in_len = 0;
+				g_frame_out = NULL;
+				g_dlen = 0x1000;
+				st = (int32_t)g_last_rx[4];
+				printf("ENROLL r%d: step-frame=%d result=0x%08x\n",
+				       r, st, (uint32_t)g_last_rx[0]);
+				fflush(stdout);
+				if (!st && !g_last_rx[0]) {
+					done = 1;
+					break;
+				}
+				sleep_ms(120);
 			}
 		}
 
