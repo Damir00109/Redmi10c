@@ -369,3 +369,27 @@ data/аргумент, `-1015` = нет такой команды/режима, 
 `/data/silead/fp/silead.tpl`, `/data/silead/fp/f%d.dat`,
 `/data/vendor/silead/config/%08x-%08x-%08x.cfg`,
 `/vendor/etc/silead/sysparms`.
+
+### 2026-12-05: high-level enroll flow из `libsl_fp_impl.so`
+
+Дизассемблер `silfp_enroll_command` (0x33b1c) показывает вендорскую
+последовательность:
+
+1. `silfp_impl_get_enroll_num(&n)` — сколько ещё осталось.
+2. `silfp_impl_enroll_start()` — **без аргументов** (wire `0x07`).
+3. Цикл:
+   - `silfp_impl_capture_image(1, 0)` — захват (wire `0x02`, args 1,0);
+   - `silfp_impl_is_finger_down()`;
+   - `silfp_impl_enroll_step(&result)` — указатель на **4-байтовый
+     result**, не на кадр; кадр уже лежит в общем буфере после `0x02`;
+   - если `result == 0`, цикл завершён.
+4. `silfp_impl_enroll_end(&template)` — конец + `silfp_cmd_save_template`
+   + `silfp_storage_save` (wire `0x09`, затем `0x1d`/`0x1e`).
+
+Отсюда понятно, почему наш `enrollprobe` с dummy-буфером даёт
+`0x08 -> -1024` (`rx0=0x0c`) и `0x09 -> -1016`: нет реального кадра,
+`result` не заполнен, сохранять нечего.
+
+Следующий шаг без пальца — найти низкоуровневый обработчик
+`silfp_cmd_enroll_step`/таблицу `[0x640e8]` и точный формат
+`&result`/`&template`; функциональный тест всё равно потребует палец.
