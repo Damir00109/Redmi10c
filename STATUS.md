@@ -26,6 +26,25 @@ Linux: **7.3.0** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на раздел�
 - **hw-matrix**: добавлены проверки voice stack (PCM `hw:0,4`, TX topology
   `0x10F70`, `voice_pcm`/`voice_uplink`, `raincall-monitor`).
 
+## Прогон 2026-12-05 (Linux, без SIM)
+
+- `tools/hw-matrix.sh`: **34 OK, 0 FAIL, 1 skip** (SIM в обоих слотах
+  absent); таблица — [`docs/hw-matrix-2026-12-05.md`](docs/hw-matrix-2026-12-05.md).
+- Boot: **43.9 с** (kernel 9.9 + userspace 34.1), graphical.target через
+  28 с; failed units — 0.
+- Камеры: rear 4080×3072, front 2592×1944, depth 1600×1200 — все снимают;
+  AE-проба rear (mean 56 → exp 4266/gain 64) отработала.
+- Аудио: `speaker-test` OK; микрофон 48 кГц — RMS 112.9, peak 1410,
+  97.1 % ненулевых.
+- Suspend/resume: `success=1 fail=0`, тот же boot_id; BT `UP RUNNING`,
+  PA, `raincall-monitor`, сенсоры и Wi-Fi (CN, ping 0 %) вернулись.
+- Voice dry-run (фейковый `active` call через подменённый `mmcli`):
+  PA остановлен на время, uplink 48 кГц + `voice_pcm`, topology 69488;
+  после вызова PA восстановлен, helpers погашены.
+- SIM/SMS/voice live не тестировались — карты нет.
+- Базлайн: [`docs/baseline-2026-12-05.txt`](docs/baseline-2026-12-05.txt)
+  (+ `-dmesg.txt`).
+
 ## Свежий прогон (2026-12-02)
 
 `tools/hw-matrix.sh` на живом устройстве: **33 OK, 0 FAIL, 0 skip** (SIM Tele2, слот 2)

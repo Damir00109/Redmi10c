@@ -1,0 +1,188 @@
+
+##### DATE #####
+сб 05 дек 2026 14:22:59 UTC
+Sat Dec  5 14:22:59 UTC 2026
+ 14:22:59 up 8 min,  0 users,  load average: 0.38, 0.60, 0.37
+Linux rain-ubuntu 7.3.0-dirty #39 SMP PREEMPT Fri Dec  4 19:23:40 MSK 2026 aarch64 GNU/Linux
+
+##### CMDLINE #####
+console=tty0 console=ttyGS0,115200 console=ttyMSM0,115200n8 earlycon consoleblank=0 log_buf_len=2M pd_ignore_unused clk_ignore_unused fw_devlink=off deferred_probe_timeout=120 rcupdate.rcu_cpu_stall_timeout=20 rcupdate.rcu_cpu_stall_suppress=1
+
+##### SLOT #####
+Active slot: _b
+
+##### SYSTEMD #####
+running
+
+##### SERVICES_RUNNING #####
+ModemManager.service
+NetworkManager-dispatcher.service
+NetworkManager.service
+adbd.service
+bluetooth.service
+chrony.service
+dbus.service
+getty@tty1.service
+gnss-keepalive.service
+gnss-share.service
+hexagonrpcd-adsp-rootpd.service
+hexagonrpcd-adsp-sensorspd.service
+iio-sensor-proxy.service
+networkd-dispatcher.service
+polkit.service
+pulseaudio.service
+qrtr-ns.service
+raincall-monitor.service
+rmtfs.service
+rsyslog.service
+ssh.service
+systemd-journald.service
+systemd-logind.service
+systemd-resolved.service
+systemd-udevd.service
+tqftpserv.service
+udisks2.service
+uim-hotplug.service
+upower.service
+user@1000.service
+wpa_supplicant.service
+
+##### SERVICES_FAILED #####
+
+##### REMOTEPROC #####
+modem: running
+adsp: running
+
+##### POWER #####
+DEVTYPE=power_supply
+POWER_SUPPLY_NAME=bms
+POWER_SUPPLY_TYPE=Battery
+POWER_SUPPLY_STATUS=Full
+POWER_SUPPLY_HEALTH=Good
+POWER_SUPPLY_PRESENT=1
+POWER_SUPPLY_TECHNOLOGY=Li-ion
+POWER_SUPPLY_CYCLE_COUNT=46
+POWER_SUPPLY_VOLTAGE_NOW=4400000
+POWER_SUPPLY_VOLTAGE_OCV=4328000
+POWER_SUPPLY_CURRENT_NOW=216000
+POWER_SUPPLY_CHARGE_FULL_DESIGN=5096000
+POWER_SUPPLY_CHARGE_FULL=4569000
+POWER_SUPPLY_CHARGE_NOW=4569000
+POWER_SUPPLY_ENERGY_FULL=18854000
+POWER_SUPPLY_ENERGY_NOW=18854000
+POWER_SUPPLY_CAPACITY=100
+POWER_SUPPLY_TEMP=299
+POWER_SUPPLY_TEMP_AMBIENT=304
+POWER_SUPPLY_TYPE=Battery
+POWER_SUPPLY_MODEL_NAME=sh366101
+---
+DEVTYPE=power_supply
+OF_NAME=smb1351
+OF_FULLNAME=/soc/geniqup@4ac0000/i2c@4a88000/smb1351@55
+OF_COMPATIBLE_0=summit,smb1351
+OF_COMPATIBLE_N=1
+POWER_SUPPLY_NAME=battery
+POWER_SUPPLY_TYPE=Battery
+POWER_SUPPLY_STATUS=Charging
+POWER_SUPPLY_CHARGE_TYPE=Fast
+POWER_SUPPLY_HEALTH=Good
+POWER_SUPPLY_PRESENT=1
+POWER_SUPPLY_TECHNOLOGY=Li-ion
+
+##### NET #####
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+wlan0            UP             192.168.0.146/24 fe80::c583:bd2a:b0f1:f613/64 
+rmnet_ipa0       DOWN           
+---
+Connected to 50:fe:39:e3:93:13 (on wlan0)
+	SSID: Xiaomi_E4C4
+	freq: 5240.0
+	RX: 1198430 bytes (5127 packets)
+	TX: 9202 bytes (57 packets)
+	signal: -54 dBm
+
+##### STORAGE #####
+NAME        MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS
+sda           8:0    0 53.5G  0 disk 
+├─sda1        8:1    0    8K  0 part 
+├─sda2        8:2    0   32M  0 part /mnt/persist
+├─sda3        8:3    0    1M  0 part 
+├─sda4        8:4    0    2M  0 part 
+├─sda5        8:5    0  512K  0 part 
+├─sda6        8:6    0  512K  0 part 
+├─sda7        8:7    0  128M  0 part 
+├─sda8        8:8    0 19.1G  0 part /
+├─sda9        8:9    0  8.5G  0 part 
+├─sda10       8:10   0   64K  0 part 
+├─sda11       8:11   0   64K  0 part 
+├─sda12       8:12   0   16M  0 part 
+├─sda13       8:13   0  128M  0 part 
+├─sda14       8:14   0   16M  0 part 
+├─sda15       8:15   0    8M  0 part 
+└─sda16     259:0    0 23.6G  0 part 
+sdb           8:16   0    8M  0 disk 
+├─sdb1        8:17   0    7M  0 part 
+---
+SDINDDK4-64G    
+
+##### THERMAL #####
+battery: 29900
+bms: 29900
+cpu-thermal: 33700
+cpuss-thermal: 34100
+modem-thermal: 32100
+gpu-thermal: 32500
+
+##### AUDIO #####
+ 0 [XiaomiRedmi10C ]: qcm6490 - Xiaomi-Redmi10C
+                      Xiaomi-Redmi10C
+---
+0	alsa_output.platform-sound.HiFi__Speaker__sink	module-alsa-card.c	s16le 2ch 44100Hz	SUSPENDED
+
+##### SENSORS #####
+active
+active
+inactive
+d 0
+
+##### I2C #####
+0-000c: dw9768
+0-0010: s5kjn1
+0-0051: at24
+1-0028: hi556
+1-003c: ov02b1b
+1-0051: at24
+1-0059: at24
+2-0028: wl2866d
+2-0055: sh366101-fg
+2-0058: aw87xxx-mini
+3-002a: nxp-nci_i2c
+3-0055: smb1351-charger
+3-0060: wusb3801
+
+##### INPUT #####
+gpio-vibrator
+pm8941_pwrkey
+pm8941_resin
+Xiaomi-Redmi10C Headset Jack
+gpio-keys
+fts_ts
+
+##### DMESG_ERR_WARN_COUNT #####
+109
+---
+[  450.637181] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: DSP returned error[9]
+[  450.637308] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: q6asm_dai_prepare: q6asm_open_write failed
+[  450.637905] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: ASoC error (-22): at snd_soc_pcm_component_prepare() on ab00000.remoteproc:glink-edge:apr:service@7:dais
+[  450.666935] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: cmd = 0x10db4 returned error = 0x9
+[  450.667640] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: DSP returned error[9]
+[  450.668017] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: q6asm_dai_prepare: q6asm_open_write failed
+[  450.668893] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: ASoC error (-22): at snd_soc_pcm_component_prepare() on ab00000.remoteproc:glink-edge:apr:service@7:dais
+[  450.695064] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: cmd = 0x10db4 returned error = 0x9
+[  450.723042] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: DSP returned error[9]
+[  450.755833] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: q6asm_dai_prepare: q6asm_open_write failed
+[  450.762690] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: ASoC error (-22): at snd_soc_pcm_component_prepare() on ab00000.remoteproc:glink-edge:apr:service@7:dais
+[  450.790492] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: cmd = 0x10db4 returned error = 0x9
+[  450.818610] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: DSP returned error[9]
+[  450.835195] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: q6asm_dai_prepare: q6asm_open_write failed
+[  450.852112] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: ASoC error (-22): at snd_soc_pcm_component_prepare() on ab00000.remoteproc:glink-edge:apr:service@7:dais
