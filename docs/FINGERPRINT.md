@@ -260,3 +260,71 @@ stale completion), палец в момент `0x02` уже не на сенсо
 проверить auth, нужно либо заенроллить палец на Android и перехватить `.dat`
 до удаления (QSEECom-шим уже есть в ветке `origin/nfc`), либо реализовать
 `ENROLL_START/STEP/END` в mainline-клиенте.
+
+## 2026-12-05: карта TA-команд (`scanid`) и путь к enroll
+
+`ta-load /lib/firmware/fp sileadta scanid` (после полного init) даёт
+следующую карту. Статус — `rx[4]`; `0` = успех, `-1012` = нужен
+data/аргумент, `-1015` = нет такой команды/режима, `-1023` =
+`QUALITY_COVERAREA_FAILED`, `4` = `CHECK_ESD` OK.
+
+| cmd | имя (TA strings) | scanid |
+|---|---|---|
+| `0x00` | — | -1015 |
+| `0x01` | MODE | 0 |
+| `0x02` | CAPTURE_IMG | -1018 (без пальца) |
+| `0x03` | NAV_STEP | 0 |
+| `0x04` | NAV_END | 0 |
+| `0x05` | AUTH_STEP | -1023 (нет шаблона/кадра) |
+| `0x06` | AUTH_END | 0 |
+| `0x07` | **ENROLL_START** | **0** |
+| `0x08` | **ENROLL_STEP** | -1021, `rx[0]=0x0c` |
+| `0x09` | **ENROLL_END** | -1016 |
+| `0x0a` | NAV_START | 0 |
+| `0x0b` | NAV_CAPTURE_IMG | -1019 |
+| `0x0c` | NAV_END | 0 |
+| `0x0d` | NAV_SUPPORT | 0 (`rx[0]=2`) |
+| `0x10` | SET_GID | 0 (`rx[0]=2`) |
+| `0x11` | LOAD_USER_DB | -1012 (нужен path) |
+| `0x12` | LOAD_ENROLL_CHALLENGE? | -1016 |
+| `0x13` | SET_ENROLL_CHALLENGE? | 0 |
+| `0x14` | VERIFY_ENROLL_CHALLENGE? | -1012 |
+| `0x15/0x16` | challenge/auth-id | 0, два 32-бит значения |
+| `0x18` | LOAD_AUTH_ID | 0 (`0x3bf46d01 0x980c5fc3`) |
+| `0x19` | GET_AUTH_OBJ | -1012 (нужны args) |
+| `0x1c` | LOAD_TEMPLATE | -1012 (нужен blob) |
+| `0x1d` | SAVE_TEMPLATE | -1012 |
+| `0x1e` | UPDATE_TEMPLATE | -1012 |
+| `0x1f` | SET_LOG_MODE | 0 |
+| `0x20` | SET_SPI_DEV | dev 6/14 |
+| `0x21` | — | 0 |
+| `0x22..0x2f` | NAV/CAPTURE варианты | -1001/-1015 (нужны args) |
+| `0x30` | SET_KEY_DATA | -1013 (без blob) |
+| `0x36/0x37` | calibration | -1012 / 0 |
+| `0x38` | CHECK_ESD | 4 (OK) |
+| `0x39` | GET_OTP | (skipped) |
+| `0x50` | GET_VERSIONS | (skipped) |
+| `0x52` | TEST_IMAGE_CAPTURE | -1012 |
+| `0x54` | TEST_IMAGE_FINISH | 0 |
+| `0x56` | TEST_GET_IMG_INFO | 0 (`0x40×0x40`, `0x11001000`) |
+| `0x60` | CHECK_BROKEN | 0 |
+
+Вывод: **enroll-команды — 0x07/0x08/0x09**; шаблон сохраняется
+`0x1d`/`0x1e`, читается `0x1c`; БД — `0x10/0x11/0x13/0x18/0x19`.
+
+### Два пути к рабочему отпечатку
+
+1. **Быстрый (verify без reverse-enroll):** загрузиться в Android,
+   заенроллить палец в настройках (HAL сам сохранит шаблоны), скопировать
+   `/data/vendor_de/0/fpdata/silead.tpl` + `f*.dat` (или
+   `/data/silead/fp/`) в Ubuntu `/lib/firmware/fp/`, затем в mainline
+   прогнать `authsnap`/`authirq`. Это проверяет весь mainline auth-путь
+   на реальном шаблоне и не требует разбора enroll-протокола.
+2. **Полный mainline enroll:** реализовать в `ta-load.c` режим
+   `enroll` (0x07 → NAV arm → 0x02 capture → 0x08 step → 0x09 end →
+   0x1d save), снять шаблон в `/lib/firmware/fp/` и проверить auth.
+   Нужен палец на ~8–10 захватов; аргументы 0x08 подбираются по
+   статусам (`-1021`, `rx[0]=0x0c`).
+
+Шаблоны в Android сейчас пустые (`silead.tpl` — 16-байтный заголовок и
+нули), поэтому verify в mainline без enroll невозможен.
