@@ -23,6 +23,8 @@ Linux: **7.3.0** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на раздел�
   `networkd-dispatcher`/`NetworkManager-dispatcher` drop-in.
 - **Таймерные скрипты**: `timeout` на `mmcli`, `qmicli`, `nmcli`, чтобы
   зависший вызов не держал boot/timer job.
+- **hw-matrix**: добавлены проверки voice stack (PCM `hw:0,4`, TX topology
+  `0x10F70`, `voice_pcm`/`voice_uplink`, `raincall-monitor`).
 
 ## Свежий прогон (2026-12-02)
 

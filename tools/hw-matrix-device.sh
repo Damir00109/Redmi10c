@@ -163,8 +163,25 @@ fi
 n=$(ls /dev/video* 2>/dev/null | wc -l)
 [ "$n" -ge 10 ] && pass "camera pipeline" "$n video nodes" || fail "camera pipeline" "$n video nodes"
 
-[ -e /sys/class/rtc/rtc0 ] && pass "RTC" "rtc0 $(cat /sys/class/rtc/rtc0/date 2>/dev/null) (PMIC read-only, rtc-clock compensates)" \
+[ -e /sys/class/rtc/rtc0 ] && pass "RTC" "rtc0 raw $(cat /sys/class/rtc/rtc0/date 2>/dev/null) (SPMI APID owner != AP; rtc-clock offset)" \
 	|| fail "RTC" "no rtc0"
+
+# --- voice (q6voice) ------------------------------------------------------
+if grep -q "VoiceMMode1" /proc/asound/pcm 2>/dev/null; then
+	topo=$(amixer -c 0 cget name='VoiceMMode1 TX Topology' 2>/dev/null | sed -n 's/.*values=//p' | tail -1)
+	[ "$topo" = "69488" ] && pass "voice stack" "hw:0,4, TX topology 0x10F70" \
+		|| fail "voice stack" "hw:0,4, TX topology ${topo:-unknown}"
+	if [ -x /usr/local/bin/voice_pcm ] && [ -x /usr/local/bin/voice_uplink ]; then
+		pass "voice helpers" "voice_pcm + voice_uplink"
+	else
+		fail "voice helpers" "missing /usr/local/bin/voice_*"
+	fi
+	systemctl is-active --quiet raincall-monitor.service \
+		&& pass "voice monitor" "raincall-monitor active" \
+		|| fail "voice monitor" "raincall-monitor inactive"
+else
+	fail "voice stack" "no VoiceMMode1 PCM"
+fi
 
 if [ -e /sys/class/typec/port0 ]; then
 	pass "USB-C" "$(cat /sys/class/typec/port0/data_role 2>/dev/null | tr '\n' ' ') $(cat /sys/class/typec/port0/power_role 2>/dev/null | tr '\n' ' ')"
