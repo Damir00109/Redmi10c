@@ -2447,7 +2447,8 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x38, 0, 0, 0, 0);
 		{
 			uint8_t frame[0x1000];
-			int r, done = 0;
+			int r, done = 0, good = 0;
+			const int target = 12;
 
 			for (r = 0; r < 30 && !done; r++) {
 				uint32_t fsum = 0;
@@ -2495,9 +2496,12 @@ authsnap_done:
 				       ((uint32_t)res[0]) | ((uint32_t)res[1] << 8) |
 				       ((uint32_t)res[2] << 16) | ((uint32_t)res[3] << 24));
 				fflush(stdout);
-				if (!st && !g_last_rx[0]) {
-					done = 1;
-					break;
+				if (st > 0 && !g_last_rx[0]) {
+					good++;
+					printf("ENROLL: ACCEPTED %d/%d\n", good, target);
+					fflush(stdout);
+					if (good >= target) { done = 1; break; }
+					continue;
 				}
 
 				/* fallback: give the captured frame to 0x08 */
@@ -2514,22 +2518,27 @@ authsnap_done:
 				printf("ENROLL r%d: step-frame=%d result=0x%08x\n",
 				       r, st, (uint32_t)g_last_rx[0]);
 				fflush(stdout);
-				if (!st && !g_last_rx[0]) {
-					done = 1;
-					break;
+				if (st > 0 && !g_last_rx[0]) {
+					good++;
+					printf("ENROLL: ACCEPTED(frame) %d/%d\n", good, target);
+					fflush(stdout);
+					if (good >= target) { done = 1; break; }
 				}
 				sleep_ms(120);
 			}
 		}
 
+		printf("ENROLL: accepted %d/%d\n", good, target);
 		send_cmd(fd, req.app_id, 0x09, 0, 0, 0, 0);
 		printf("ENROLL: end status %d\n", (int32_t)g_last_rx[4]);
-		g_dlen = 0x1000;
+		g_dlen = 980;
 		g_data_in = NULL;
 		g_data_in_len = 0;
 		g_frame_out = tpl;
-		send_mod2(fd, req.app_id, 0x09, 0, 0x1000);
+		send_mod2(fd, req.app_id, 0x1d, 0, 980);
 		g_frame_out = NULL;
+		printf("ENROLL: save_template status %d\n",
+		       (int32_t)g_last_rx[4]);
 		send_cmd(fd, req.app_id, 0x1c, 0, 0, 0, 0);
 		{
 			uint32_t sum = 0;
