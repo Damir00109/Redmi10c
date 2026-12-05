@@ -112,3 +112,48 @@ Modified-op HAL: `silfp_qsee_send_modified_command_to_tz_with_ion`
 целиком (с ION/mm), либо (предпочтительно) дать kernel `/dev/qseecom`
 с downstream ioctl'ами, чтобы vendor `libQSEEComAPI.so` работал
 без изменений.
+
+## Статус 2026-12-06 (продолжение)
+
+Собраны userspace-шимы:
+
+- `ion_shim.c` → `libion.so` (memfd вместо `/dev/ion`);
+- `qseecom_shim.c` → `libQSEEComAPI.so` (start_app/LOAD, SEND, SEND_MOD на
+  `/dev/qseecom-fp`, handle layout +0 sb_vaddr/+8 sb_size/+16 fd);
+- `ioctl_shim.c` — попытка перехватить ION ioctl (в bionic не сработала
+  из-за версионирования; см. ниже);
+- `liblog_shim.c` — WIP: печать HAL-логов в stderr (нужны все
+  `__android_log_*` символы `libbase`, не закончено).
+
+Результат `initcall` в chroot:
+
+```
+start_app ... app_id=NNN
+SEND_MOD 0x59 (init op, dlen 8)
+SEND     0x1f
+SEND_MOD 0x20 (dev string "silead_spi", dlen 10)
+SEND     0x0e (INIT, rsp: 6135a080 6135a080 80000000 1)
+SEND_MOD 0x59 (cfg, dlen 61440)
+SEND_MOD 0x1b (INIT2, dlen 9, rsp: 00200038 ...)
+SEND     0x50 (GET_VERSIONS, rsp: 000f4638 000001ff)
+silfp_finger_init() = -1013 (TA_OP_FAILED)
+```
+
+То есть HAL реально общается с TA через шим; остаётся HAL-side проверка
+`-1013`. Команды `0x1013`/`0x1005`/`0x39`/`0x0d` после `0x50` ещё не
+доходят.
+
+### Обязательный хак в chroot
+
+`libsl_fp_impl.so` в своей внутренней ION-аллокации делает
+`ioctl(fd, 0x62004008, ...)` на memfd. В bionic `ioctl@LIBC` не
+перехватывается пользовательским `ioctl@@LIBC` из executable. Обход:
+пропатчить вызов `bl ioctl@plt` по **file offset 0x3f6c4** (vaddr
+0x466c4) на `mov w0,#0` (`00 00 80 52`). После этого init-команды
+идут (до этого был `-1011 SHARED_ALLOC_FAILED`).
+
+### Дальше
+
+Найти источник `-1013`: вероятно, `silfp_impl_init`/`silfp_cmd_init2`
+после `0x50` (keymaster/статус), либо следующий шаг
+`silfp_cmd_send_cmd_with_buf_and_get(0x1013)`.
