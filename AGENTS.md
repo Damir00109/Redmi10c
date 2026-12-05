@@ -38,11 +38,19 @@
 - Загрузка на устройство: `fastboot set_active b && fastboot reboot bootloader`, затем `fastboot boot out/boot-display-console-rescue.img` (слот B, ничего не прошивается; Android цел на слоте A; rootfs — Ubuntu на разделе `cust`). Лимит `fastboot boot` ~57.5 МиБ.
 - Консоль на устройстве: USB gadget ACM → `screen /dev/ttyACM0 115200` (иногда нужен Ctrl-C для prompt'а), плюс shell на экране.
 
-## Статус железа (STATUS.md, обновление 2026-10-06)
+## Статус железа (актуально: STATUS.md, 2026-12-05)
 
-Работает: экран DSI, USB gadget, UFS+SD, Wi-Fi (ath10k/WCN3990), BT+A2DP, тачскрин FT8006S (SPI), LTE через IPA v4.2/QMAP (~9 Мбит/с), модем+QMI/ModemManager, зарядка SMB1351 + fuel gauge, thermal, cpufreq, GPU Adreno 610 (SMMU/GMU/ZAP, devfreq), сенсоры через SSC/hexagonrpcd, Plasma Mobile + Firefox, вибратор, фонарик, RTC.
+Работает: DSI/тач/подсветка, USB gadget, UFS+microSD, Wi-Fi,
+BT+A2DP, LTE data (IPA/QMAP), модем+MM/QMI, оба слота SIM, зарядка
+SMB1351 + fuel gauge, thermal/cpufreq, GPU Adreno 610, сенсоры SSC,
+NFC (чтение/запись), все три камеры RAW10, фонарик/вспышка,
+suspend/resume, аудио (динамик/earpiece/микрофон), голос (downlink;
+uplink fix ждёт живого теста), RTC через offset `rtc-clock`.
 
-Работает также задняя камера S5KJN1 (полный CAMSS-пайплайн, RAW10 4080x3072). В разработке: GPS, iio-sensor-proxy, ACDB, голос/SMS, AE/AWB для камеры (ISP-уровень), передняя камера Hi556. Не работает: сканер отпечатков.
+В разработке: GPS-фикс (environment/глушилки), ACDB/ECNS, SMS,
+HFP, AE/AWB/LSC/CCM для камер, AF/VCM (нужно железо), fingerprint
+(auth/enroll), CDSP. Не работает: сканер отпечатков (auth/enroll),
+AF/VCM без доступа к питанию.
 
 ## Соседняя папка: /mnt/128/rootfs-ubuntu
 

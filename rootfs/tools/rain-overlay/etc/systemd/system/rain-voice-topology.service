@@ -1,0 +1,18 @@
+[Unit]
+Description=Set q6voice VoiceMMode1 TX topology to pass-through
+After=sound.target
+Wants=sound.target
+ConditionPathExists=/dev/snd/controlC0
+
+[Service]
+Type=oneshot
+# The kernel default (0x10F71, single-mic EC/NS) needs Xiaomi's ACDB
+# calibration; without it the DSP sends the far end silence.  0x10F70
+# (69488) is the pass-through topology.  Also select the internal mic's
+# AFE port; raincall re-applies both before each call.
+ExecStart=-/usr/bin/amixer -c 0 cset name='VoiceMMode1 TX Topology' 69488
+ExecStart=-/usr/bin/amixer -c 0 sset 'VoiceMMode1 Capture Mixer TX_CODEC_DMA_TX_3' on
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

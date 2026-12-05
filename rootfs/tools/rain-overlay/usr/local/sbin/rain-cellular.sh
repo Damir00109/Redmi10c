@@ -13,7 +13,7 @@ log() { echo "$(date -Is) $*" >> "$LOG"; }
 # Netplan persists NetworkManager profiles as /etc/netplan/90-NM-<uuid>.yaml;
 # earlier runs could leave several rain-cellular profiles with different UUIDs.
 # Keep one (prefer the active one) so nmcli modify/up are unambiguous.
-mapfile -t _rain_profiles < <(nmcli -t -f NAME,UUID,ACTIVE connection show 2>/dev/null \
+mapfile -t _rain_profiles < <(timeout 10 nmcli -t -f NAME,UUID,ACTIVE connection show 2>/dev/null \
 	| awk -F: '$1=="rain-cellular"{print $3":"$2}')
 if [ "${#_rain_profiles[@]}" -gt 1 ]; then
 	keep=
@@ -23,7 +23,7 @@ if [ "${#_rain_profiles[@]}" -gt 1 ]; then
 	[ -n "$keep" ] || keep=${_rain_profiles[0]#*:}
 	for _e in "${_rain_profiles[@]}"; do
 		_u=${_e#*:}
-		[ "$_u" = "$keep" ] || nmcli connection delete uuid "$_u" >/dev/null 2>&1
+		[ "$_u" = "$keep" ] || timeout 10 nmcli connection delete uuid "$_u" >/dev/null 2>&1
 	done
 	log "removed duplicate rain-cellular profiles (kept $keep)"
 fi
@@ -46,19 +46,19 @@ fi
 
 # Own profile (netplan-created profiles are not reliably modifiable).
 con=rain-cellular
-if ! nmcli -t -f NAME connection show 2>/dev/null | grep -qx "$con"; then
-	nmcli connection add type gsm ifname qrtr0 con-name "$con" apn "$apn" \
+if ! timeout 10 nmcli -t -f NAME connection show 2>/dev/null | grep -qx "$con"; then
+	timeout 10 nmcli connection add type gsm ifname qrtr0 con-name "$con" apn "$apn" \
 		ipv4.method auto ipv6.method disabled connection.autoconnect yes \
 		gsm.mtu 1496 >/dev/null 2>&1
 	log "created profile $con (apn $apn)"
 fi
 # The old netplan tele2 profile must not race with us.
-nmcli connection modify tele2 connection.autoconnect no >/dev/null 2>&1
+timeout 10 nmcli connection modify tele2 connection.autoconnect no >/dev/null 2>&1
 
-cur_apn=$(nmcli -t -f gsm.apn connection show "$con" 2>/dev/null | sed 's/^gsm.apn://' | head -1)
+cur_apn=$(timeout 10 nmcli -t -f gsm.apn connection show "$con" 2>/dev/null | sed 's/^gsm.apn://' | head -1)
 changed=0
 if [ "$cur_apn" != "$apn" ]; then
-	nmcli connection modify "$con" gsm.apn "$apn" connection.autoconnect yes \
+	timeout 10 nmcli connection modify "$con" gsm.apn "$apn" connection.autoconnect yes \
 		ipv4.method auto ipv6.method disabled gsm.mtu 1496 >/dev/null 2>&1
 	changed=1
 	log "operator $op: APN '$cur_apn' -> '$apn' on $con"
@@ -68,10 +68,10 @@ have_ip() {
 	ip -4 -br addr show 2>/dev/null | awk '$1 ~ /^qmap/ && $3 ~ /\// {found=1} END{exit !found}'
 }
 
-state=$(nmcli -t -f NAME,STATE connection show 2>/dev/null | awk -F: -v c="$con" '$1==c{print $2}')
+state=$(timeout 10 nmcli -t -f NAME,STATE connection show 2>/dev/null | awk -F: -v c="$con" '$1==c{print $2}')
 if [ "$changed" = "1" ] || [ "$state" != "activated" ] || ! have_ip; then
 	for attempt in 1 2; do
-		nmcli connection up "$con" >/dev/null 2>&1
+		timeout 30 nmcli connection up "$con" >/dev/null 2>&1
 		sleep 5
 		if have_ip; then
 			log "connected $con (apn $apn)"

@@ -11,8 +11,8 @@ QRTR_NODE=${QRTR_NODE:-0}
 QRTR=qrtr://$QRTR_NODE
 log() { echo "[uim-provision] $*" >&2; }
 
-card_status() { qmicli -d "$QRTR" --uim-get-card-status 2>/dev/null; }
-slot_status() { qmicli -d "$QRTR" --uim-get-slot-status 2>/dev/null; }
+card_status() { timeout 10 qmicli -d "$QRTR" --uim-get-card-status 2>/dev/null; }
+slot_status() { timeout 10 qmicli -d "$QRTR" --uim-get-slot-status 2>/dev/null; }
 
 # --- wait for UIM; power on both slots (the card may be in either) ---
 for i in $(seq 1 60); do
@@ -21,8 +21,8 @@ for i in $(seq 1 60); do
 done
 # The old version powered slot 2 off.  Power both slots so a card in either
 # position is detected; an empty slot just NAKs, which is harmless.
-qmicli -d "$QRTR" --uim-sim-power-on=1 >/dev/null 2>&1 || true
-qmicli -d "$QRTR" --uim-sim-power-on=2 >/dev/null 2>&1 || true
+timeout 10 qmicli -d "$QRTR" --uim-sim-power-on=1 >/dev/null 2>&1 || true
+timeout 10 qmicli -d "$QRTR" --uim-sim-power-on=2 >/dev/null 2>&1 || true
 sleep 2
 SLOTS=$(slot_status)
 # Nothing in either slot -> nothing to provision; exit before the unit's timeout.
@@ -70,16 +70,16 @@ log "primary GW slot '${PRIM_SLOT:-none}' / app '${APP_STATE:-unknown}' != SIM s
 if [ -n "$PRIM_SLOT" ] || [ "$APP_STATE" != "ready" ]; then
     # A session on another slot (or a stuck app) needs a power-cycle/reset
     # before change-provisioning, otherwise it fails with 'Internal'.
-    qmicli -d "$QRTR" --uim-sim-power-off="$SLOT" >/dev/null 2>&1 \
+    timeout 10 qmicli -d "$QRTR" --uim-sim-power-off="$SLOT" >/dev/null 2>&1 \
         && log "SIM slot $SLOT powered off"
     sleep 2
-    qmicli -d "$QRTR" --uim-sim-power-on="$SLOT" >/dev/null 2>&1 \
+    timeout 10 qmicli -d "$QRTR" --uim-sim-power-on="$SLOT" >/dev/null 2>&1 \
         && log "SIM slot $SLOT powered on"
     sleep 2
-    qmicli -d "$QRTR" --uim-reset >/dev/null 2>&1 && log "UIM reset"
+    timeout 10 qmicli -d "$QRTR" --uim-reset >/dev/null 2>&1 && log "UIM reset"
     sleep 2
 fi
 
-qmicli -d "$QRTR" --uim-change-provisioning-session \
+timeout 20 qmicli -d "$QRTR" --uim-change-provisioning-session \
     "session-type=primary-gw-provisioning,activate=yes,slot=$SLOT,aid=$AID" \
     && log "USIM bound (slot $SLOT)" || log "bind failed"

@@ -23,11 +23,26 @@ UPLINK=/usr/local/bin/voice_uplink
 UPLINK_PIDFILE=/tmp/raincall-uplink.pid
 UPLINK_LOG=/tmp/raincall-uplink.log
 CVP_DIR=/sys/module/q6cvp/parameters
+PA_FLAG=/tmp/raincall-pa-was-active
+
+# PulseAudio owns the card's UCM profile and can undo the voice mixers when
+# it opens/closes the card.  Stop it for the call, then bring it back so
+# media/ringtone keep working between calls.
+pa_stop() {
+	if systemctl is-active --quiet pulseaudio.service; then
+		touch "$PA_FLAG"
+	fi
+	systemctl stop pulseaudio.service pulseaudio.socket >/dev/null 2>&1 || true
+}
+
+pa_restore() {
+	if [ -f "$PA_FLAG" ]; then
+		rm -f "$PA_FLAG"
+		systemctl start pulseaudio.service pulseaudio.socket >/dev/null 2>&1 || true
+	fi
+}
 
 prepare() {
-	# PulseAudio owns the card's UCM profile and can undo the voice
-	# mixers when it opens/closes the card.  Calls do not need it.
-	systemctl stop pulseaudio.service pulseaudio.socket >/dev/null 2>&1 || true
 	# Speaker (AUX/AW87xxx) and internal mic (SWR_MIC0/TX3).
 	rain-ucm speaker on >/dev/null 2>&1 || true
 	rain-ucm mic on >/dev/null 2>&1 || true
@@ -44,6 +59,7 @@ pcm_start() {
 	if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
 		return
 	fi
+	pa_stop
 	prepare
 	# Start the AFE uplink first: SM6225/SM7150 keeps the far end silent
 	# until a real 1-channel capture runs on TX_CODEC_DMA_TX_3, and the
@@ -75,10 +91,11 @@ pcm_stop() {
 		kill "$(cat "$UPLINK_PIDFILE")" 2>/dev/null || true
 		rm -f "$UPLINK_PIDFILE"
 	fi
+	pa_restore
 }
 
 call_state() {
-	mmcli -m "$MODEM" --voice-list-calls 2>/dev/null |
+	timeout 3 mmcli -m "$MODEM" --voice-list-calls 2>/dev/null |
 		grep -oE '\((active|dialing|ringing-out|waiting|held)\)' |
 		tr -d '()'
 }
@@ -97,19 +114,19 @@ monitor() {
 
 create_call() {
 	local out path
-	out=$(mmcli -m "$MODEM" --voice-create-call="number=$1" 2>&1)
+	out=$(timeout 10 mmcli -m "$MODEM" --voice-create-call="number=$1" 2>&1)
 	echo "$out"
 	path=$(echo "$out" | grep -o '/org/freedesktop/ModemManager1/Call/[0-9]*' | head -1)
 	if [ -n "$path" ]; then
-		mmcli -m "$MODEM" --call="$path" --start
+		timeout 10 mmcli -m "$MODEM" --call="$path" --start
 	fi
 }
 
 answer_call() {
 	local path
-	path=$(mmcli -m "$MODEM" --voice-list-calls 2>/dev/null | grep -o '/org/freedesktop/ModemManager1/Call/[0-9]*' | head -1)
+	path=$(timeout 3 mmcli -m "$MODEM" --voice-list-calls 2>/dev/null | grep -o '/org/freedesktop/ModemManager1/Call/[0-9]*' | head -1)
 	if [ -n "$path" ]; then
-		mmcli -m "$MODEM" --call="$path" --accept
+		timeout 10 mmcli -m "$MODEM" --call="$path" --accept
 	fi
 }
 
@@ -123,8 +140,8 @@ dial)
 	monitor
 	;;
 answer) prepare; answer_call ;;
-hangup) mmcli -m "$MODEM" --voice-hangup-all ;;
-status) mmcli -m "$MODEM" --voice-list-calls ;;
+hangup) timeout 10 mmcli -m "$MODEM" --voice-hangup-all ;;
+status) timeout 10 mmcli -m "$MODEM" --voice-list-calls ;;
 *)
 	cat >&2 <<EOF
 usage: $0 {prepare|monitor|dial <number>|answer|hangup|status}

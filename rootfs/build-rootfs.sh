@@ -226,6 +226,16 @@ sudo mkdir -p "$RF/usr/local/sbin" "$RF/usr/local/bin"
 [ -x "$REDMI/initramfs/qrtr-lookup" ] && sudo cp -a "$REDMI/initramfs/qrtr-lookup" "$RF/usr/local/sbin/qrtr-lookup"
 [ -x "$REDMI/out/build/busybox" ] && sudo cp -a "$REDMI/out/build/busybox" "$RF/usr/local/bin/busybox"
 
+# q6voice call helpers: static tinyalsa binaries built on the host from
+# $REDMI/tools/call and staged through the overlay below.
+if [ -n "$REDMI" ] && [ -x "$REDMI/tools/call/build.sh" ]; then
+  TINYALSA_DIR="${TINYALSA_DIR:-$REDMI/cache/tinyalsa}" \
+    bash "$REDMI/tools/call/build.sh" >/dev/null 2>&1 || \
+    echo "WARN: tools/call/build.sh failed — q6voice helpers not staged" >&2
+else
+  echo "WARN: no $REDMI/tools/call/build.sh — q6voice helpers not built" >&2
+fi
+
 # wifi / serial / stable-boot overlay (canonical copies under tools/rain-overlay)
 OVER="$ROOT/tools/rain-overlay"
 if [ -d "$OVER" ]; then
@@ -304,9 +314,15 @@ sudo rm -f "$RF/etc/systemd/system/multi-user.target.wants/rain-wifi-nm.service"
 
 sudo chroot "$RF" bash -c '
 systemctl enable rain-stable-boot.service usb-adb-gadget.service usb-adb-resume.service rain-sensor-resume.service rain-sensor-suspend.service rain-bt-suspend.service rain-bt-resume.service rain-bt-recover.timer rain-modem-enable.timer rain-cellular.timer rain-wifi-regdom.service rain-wifi-regdom-save.timer rain-nfc-unblock.service adbd.service getty@tty1.service 2>/dev/null || true
-# RTC is read-only on PM6125; rtc-clock restores system time from the running
-# RTC counter and saves (epoch, counter) every 5 min.
+# RTC time registers are not writable by the AP (SPMI APID owner != AP);
+# rtc-clock restores system time from the running RTC counter and saves
+# (epoch, counter) every 5 min.
 systemctl enable rtc-clock-restore.service rtc-clock-save.timer 2>/dev/null || true
+# q6voice: wait for a call and open hw:0,4 (raincall), and set the
+# pass-through TX topology at boot so any call client gets a live uplink.
+systemctl enable raincall-monitor.service rain-voice-topology.service 2>/dev/null || true
+# The flashed image is smaller than cust; grow the root filesystem once.
+systemctl enable rain-grow-rootfs.service 2>/dev/null || true
 # hci0 comes up by itself (hci_uart built-in + bluetoothd); PulseAudio is a
 # separate unit now — rain-bt used to be the only thing starting it.
 systemctl enable bluetooth pulseaudio.service rain-serial-console.service 2>/dev/null || true

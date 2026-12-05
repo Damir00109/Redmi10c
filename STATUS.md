@@ -1,11 +1,28 @@
 # Статус bring-up
 
-Обновлено: **2026-12-02**  
+Обновлено: **2026-12-05**  
 Устройство: **Xiaomi Redmi 10C `rain`/`fog`** (SM6225 «Khaje», вариант 3/64).  
 Linux: **7.3.0** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на разделе `cust`
 (слот `b`), Android сохранён на слоте `a`, загрузка эксперимента — `fastboot boot`.
 Полная матрица по компонентам: [`docs/HARDWARE-MATRIX-2026-12-01.md`](docs/HARDWARE-MATRIX-2026-12-01.md).
 Автопроверка железа: `tools/hw-matrix.sh`.
+
+## Свежие правки (2026-12-05)
+
+- **RTC**: разобрано по стоку — AP не может писать time-APID из-за SPMI
+  ownership (`write_ee != AP`), а не «PMIC read-only»; Android и Ubuntu
+  ведут одинаковый offset. `rtc-clock` добавлен в overlay, описание —
+  `docs/RTC.md`.
+- **Голос**: CVD 2.3 (`qcom,cvd-v2.3`), TX topology `0x10F70`, uplink
+  48 кГц/1 канал до старта voice PCM; `raincall` останавливает и
+  возвращает PulseAudio; добавлен `rain-voice-topology.service`.
+- **rootfs**: `raincall-monitor.service` и `rain-voice-topology.service`
+  включаются при сборке, `tools/call/build.sh` вызывается из
+  `build-rootfs.sh`, добавлен `rain-grow-rootfs.service` (resize2fs на
+  `cust` при первом буте), исправлены placement ключей в
+  `networkd-dispatcher`/`NetworkManager-dispatcher` drop-in.
+- **Таймерные скрипты**: `timeout` на `mmcli`, `qmicli`, `nmcli`, чтобы
+  зависший вызов не держал boot/timer job.
 
 ## Свежий прогон (2026-12-02)
 

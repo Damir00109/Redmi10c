@@ -18,7 +18,7 @@ while :; do
                 # The modem can emit the same indication every few seconds when
                 # the tray is empty.  Only act when the actual state changes,
                 # otherwise we would restart ModemManager in a loop.
-                sig=$(qmicli -d "$QRTR" --uim-get-slot-status 2>/dev/null \
+                sig=$(timeout 5 qmicli -d "$QRTR" --uim-get-slot-status 2>/dev/null \
                     | grep -E "Physical slot|Card status" \
                     | sed 's/[[:space:]]\{1,\}/ /g' | tr '\n' ';')
                 [ -n "$sig" ] || sig=unknown
@@ -28,7 +28,7 @@ while :; do
                 echo "$sig" > "$LAST"
                 log "slot state: $sig"
                 sleep 3
-                /usr/local/sbin/uim-provision.sh
+                timeout 240 /usr/local/sbin/uim-provision.sh
                 case "$sig" in
                     *"Card status: present"*)
                         systemctl --no-block try-restart ModemManager.service

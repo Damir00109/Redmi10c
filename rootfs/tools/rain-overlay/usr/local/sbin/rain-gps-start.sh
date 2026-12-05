@@ -40,7 +40,7 @@ SUPL_PORT="${SUPL_PORT:-7275}"
 
 wait_modem() {
     for i in $(seq 1 60); do
-        mmcli -L 2>/dev/null | grep -q Modem && return 0
+        timeout 5 mmcli -L 2>/dev/null | grep -q Modem && return 0
         sleep 2
     done
     return 1
@@ -48,10 +48,10 @@ wait_modem() {
 
 enable_location() {
     for f in gps-nmea gps-raw 3gpp; do
-        mmcli -m 0 --location-enable-"$f" >/dev/null 2>&1 && log "enabled $f"
+        timeout 10 mmcli -m 0 --location-enable-"$f" >/dev/null 2>&1 && log "enabled $f"
     done
     for f in agps-msa agps-msb; do
-        mmcli -m 0 --location-enable-"$f" >/dev/null 2>&1 \
+        timeout 10 mmcli -m 0 --location-enable-"$f" >/dev/null 2>&1 \
             || log "$f refused by MM (firmware does not send the indication)"
     done
 }
@@ -59,9 +59,9 @@ enable_location() {
 wait_modem || { log "no modem in ModemManager"; exit 0; }
 
 # The Location interface can only be configured on an enabled modem.
-state=$(mmcli -m 0 2>/dev/null | sed -n 's/.*state: *//p' | head -1)
+state=$(timeout 5 mmcli -m 0 2>/dev/null | sed -n 's/.*state: *//p' | head -1)
 case "$state" in
-    disabled|"") mmcli -m 0 --enable >/dev/null 2>&1 && log "modem enabled (was: ${state:-unknown})" ;;
+    disabled|"") timeout 10 mmcli -m 0 --enable >/dev/null 2>&1 && log "modem enabled (was: ${state:-unknown})" ;;
 esac
 
 # --- A-GPS configuration (the HAL's job on Android) ---
@@ -86,7 +86,7 @@ fi
 # re-enabled after the LOC calls.  Restarting MM here used to hold back
 # multi-user.target and reset the cellular bearer during boot.
 enable_location
-mmcli -m 0 --location-status 2>/dev/null | grep -E "capabilities|enabled" | sed 's/^/  /' >&2
+timeout 10 mmcli -m 0 --location-status 2>/dev/null | grep -E "capabilities|enabled" | sed 's/^/  /' >&2
 
 # Держим сессию открытой (иначе движок глохнет без клиента). Поднимается
 # здесь, а не из загрузки: он ждёт этот провижининг, и в multi-user.target

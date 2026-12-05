@@ -63,6 +63,9 @@ running` и лишь затем открывает `hw:0,4`.
   - `/usr/local/bin/voice_uplink` — 1-канальный capture `hw:0,0` на
     частоте q6cvp, держит AFE-порт микрофона `TX_CODEC_DMA_TX_3`
     активным.
+  - `rain-voice-topology.service` — при boot ставит TX topology
+    `0x10F70` и выбирает TX3, чтобы voice-путь был готов даже без
+    `raincall` (если voice PCM откроет другой клиент).
 - Источники: `tools/call/`, сборка: `tools/call/build.sh [--push]`.
 
 ## Параметры q6cvp
@@ -88,15 +91,16 @@ raincall hangup           # сбросить все
 raincall status           # список вызовов
 ```
 
-`monitor` можно держать в фоне:
+`monitor` можно держать в фоне (обычно это делает
+`raincall-monitor.service`):
 
 ```sh
-systemctl stop pulseaudio.service pulseaudio.socket
 nohup raincall monitor >/tmp/raincall-monitor.log 2>&1 &
 ```
 
-PulseAudio лучше остановить: он держит UCM/микшеры и может перебить
-voice-маршруты.
+PulseAudio `raincall` останавливает сам на время звонка и возвращает
+после него: PA держит UCM-профиль карты и может перебить voice-маршруты,
+но между звонками он нужен для медиа и рингтона.
 
 ## Call control через ModemManager
 
