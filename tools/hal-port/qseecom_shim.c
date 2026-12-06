@@ -301,12 +301,23 @@ int QSEECom_start_app(struct QSEECom_handle **handle, const char *path,
 	h = calloc(1, sizeof(*h));
 	if (!h)
 		return -1;
-	h->sb_vaddr = calloc(1, sb_size ? sb_size : 0x1000);
+	/*
+	 * Vendor libQSEEComAPI: __QSEECom_get_handle() keeps
+	 * sb_size = requested + 0x80 for TZ version >= 0x14, while the
+	 * kernel maps a page-rounded buffer.  The HAL relies on the
+	 * extra room (it keeps its response at sb + 0x500).
+	 */
+	{
+		uint32_t req = sb_size ? sb_size : 0x400;
+		uint32_t mapped = (req + 0x80 + 0xfff) & ~0xfffU;
+
+		h->sb_vaddr = calloc(1, mapped);
+		h->sb_size = req + 0x80;
+	}
 	if (!h->sb_vaddr) {
 		free(h);
 		return -1;
 	}
-	h->sb_size = sb_size ? sb_size : 0x1000;
 	h->fd = g_fp_fd;
 	h->version = 0x14;
 	*handle = h;
@@ -322,6 +333,13 @@ int QSEECom_start_app_V2(struct QSEECom_handle **handle, const char *path,
 {
 	(void)app_arch;
 	return QSEECom_start_app(handle, path, app_name, sb_size);
+}
+
+/* Vendor libQSEEComAPI zeroes the shared buffer after every command. */
+static void zero_sb(struct QSEECom_handle *handle)
+{
+	if (handle && handle->sb_vaddr && handle->sb_size)
+		memset(handle->sb_vaddr, 0, handle->sb_size);
 }
 
 __attribute__((visibility("default")))
@@ -363,6 +381,7 @@ int QSEECom_send_cmd(struct QSEECom_handle *handle, void *send_buf,
 		rcv_buf ? ((uint32_t *)rcv_buf)[5] : 0,
 		rcv_buf ? ((uint32_t *)rcv_buf)[6] : 0,
 		rcv_buf ? ((uint32_t *)rcv_buf)[7] : 0);
+	zero_sb(handle);
 	return 0;
 }
 
@@ -376,7 +395,6 @@ int QSEECom_send_modified_cmd(struct QSEECom_handle *handle, void *send_buf,
 	void *data = NULL;
 	int fd = -1;
 
-	(void)handle;
 	if (send_buf)
 		dlen = ((uint32_t *)send_buf)[3];	/* req[12] */
 	if (ihandle) {
@@ -420,8 +438,18 @@ int QSEECom_send_modified_cmd(struct QSEECom_handle *handle, void *send_buf,
 		rcv_buf ? ((uint32_t *)rcv_buf)[5] : 0,
 		rcv_buf ? ((uint32_t *)rcv_buf)[6] : 0,
 		rcv_buf ? ((uint32_t *)rcv_buf)[7] : 0);
+	fprintf(stderr, "  sb=%08x %08x %08x %08x %08x %08x %08x %08x\n",
+		send_buf ? ((uint32_t *)send_buf)[0] : 0,
+		send_buf ? ((uint32_t *)send_buf)[1] : 0,
+		send_buf ? ((uint32_t *)send_buf)[2] : 0,
+		send_buf ? ((uint32_t *)send_buf)[3] : 0,
+		send_buf ? ((uint32_t *)send_buf)[4] : 0,
+		send_buf ? ((uint32_t *)send_buf)[5] : 0,
+		send_buf ? ((uint32_t *)send_buf)[6] : 0,
+		send_buf ? ((uint32_t *)send_buf)[7] : 0);
 	if (data)
 		munmap(data, dlen);
+	zero_sb(handle);
 	return 0;
 }
 
