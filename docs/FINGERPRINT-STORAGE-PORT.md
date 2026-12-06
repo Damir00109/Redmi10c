@@ -104,3 +104,50 @@ TA-internal REE-слой, которому нужен **AP-side сервис/п�
 
 `tools/`-скрипт не нужен: `.mdt` — ELF32 ARM, `.b00..b07` — сегменты по
 `p_offset` из program headers. См. `cache`/`/tmp/opencode/ta` этой сессии.
+
+## 2026-12-06: vendor HAL доведён до TA-auth (`-1023`), storage всё ещё блокер
+
+Собран и запущен vendor HAL (`libsl_fp_impl.so`) в bionic-chroot поверх
+`/dev/qseecom-fp`. `silfp_finger_init()` возвращает **0**, HAL проходит
+весь init (cfg/INIT/INIT2/versions/OTP/keymaster) и переходит в worker.
+
+Что было исправлено на этом шаге:
+
+1. `libQSEEComAPI`-шим: вендорская библиотека **обнуляет shared buffer
+   после каждой команды** и держит `sb_size = requested + 0x80`. HAL
+   проверяет `sb[1]` после `send_modified`; наш leftover физ.адрес давал
+   `-1013`. Теперь sb обнуляется, `sb_size`/маппинг как у вендора.
+2. `app_id` стал полем `QSEECom_handle` (HAL параллельно грузит
+   `keymaster64`/`keymaster`; глобальный id перетирался).
+3. mainline `silead_fp.c`: добавлен poll-mode контракт вендорского
+   драйвера — очередь событий и `read()` (1 байт; IRQ кладёт
+   `SIFP_NETLINK_IRQ=1`), `write()` для инъекции события, плюс ioctl'ы
+   `ACQ/RLS_SPI`, `WAKELOCK`, `PROC_NODE`, `GET_VER`, `PKG_SIZE`,
+   `SCR_STATUS`, `SET_FEATURE`, `DBG_LEVEL`, `KEY_EVENT`, `DEBUG`.
+
+Проверено живым тапом (клиент `tools/hal-port/authcall.c`, chroot,
+`set_active_group(0, "/data/vendor_de/0/fpdata")`):
+
+```
+0x11 LOAD_USER_DB(path)        rsp[4]=0
+0x1c LOAD_TEMPLATE(id, 2 Б)    rsp[4]=0     (no-op, как в ta-load)
+0x38                            rsp[4]=4
+0x02 CAPTURE                    rsp[4]=0     (кадр снят)
+0x05 AUTH_STEP                  rsp[4]=-1023 (QUALITY_COVERAREA_FAILED)
+```
+
+Вывод: **весь AP/HAL-слой теперь исправен** — QSEECom-ABI, ION,
+dev-контракт, worker/notify, захват кадра. Оставшийся блокер тот же и
+лежит в TA: в этой сессии `fp_storage_normal_style()==0`, поэтому
+`0x1c` ничего не добавляет в auth-DB, а `0x1d` невозможен. HAL грузит
+шаблон по id (2 байта в `0x1c`) и ожидает, что TA читает его из своей
+secure-БД, а не из AP-файла.
+
+Следующие шаги (когда будет отдельная сессия):
+- понять, что включает storage-плагин TA (какой TZ-сервис/флаг), сравнить
+  последовательность init с Android-логом qseecom;
+- либо патчить TA на extern-template путь и заставить HAL присылать
+  полный `.dat` в `0x1c`/`0x05`;
+- файлы AP-стороны уже готовы: `silead.tpl` (id `0x7f98b44f`,
+  93184 Б) + `f7f98b44f.dat` в `/lib/firmware/fp`, HAL-пути
+  `/data/vendor_de/0/fpdata`, `/data/silead/fp`, `/data/system/silead`.

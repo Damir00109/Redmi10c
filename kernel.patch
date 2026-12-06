@@ -15191,10 +15191,10 @@ index 000000000..7561bb249
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/misc/silead_fp.c b/drivers/misc/silead_fp.c
 new file mode 100644
-index 000000000..504481821
+index 000000000..cc4b9932f
 --- /dev/null
 +++ b/drivers/misc/silead_fp.c
-@@ -0,0 +1,366 @@
+@@ -0,0 +1,508 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * silead_fp - minimal AP-side driver for the Silead fingerprint sensor
@@ -15224,7 +15224,9 @@ index 000000000..504481821
 + *  - WAIT_IRQ uses a 120 s timeout instead of an infinite wait so a
 + *    missed edge cannot hang the tool forever; the u8 result reports
 + *    whether an edge was seen.
-+ *  - No netlink/uinput sideband: userspace polls WAIT_IRQ directly.
++ *  - No netlink sideband: the vendor HAL in poll mode (nl_id = 0) reads
++ *    one-byte events from /dev/silead_fp, so the IRQ handler queues
++ *    SIFP_NETLINK_IRQ and read() blocks until one is available.
 + */
 +#include <linux/completion.h>
 +#include <linux/delay.h>
@@ -15266,6 +15268,30 @@ index 000000000..504481821
 +#define SIFP_IOC_DEINIT		_IO(SIFP_IOC_MAGIC, 17)
 +#define SIFP_IOC_IRQ_STATUS	_IOR(SIFP_IOC_MAGIC, 18, __u8)
 +#define SIFP_IOC_PWDN		_IOW(SIFP_IOC_MAGIC, 28, __u8)
++#define SIFP_IOC_KEY_EVENT	_IOW(SIFP_IOC_MAGIC, 15, struct fp_dev_key_t)
++#define SIFP_IOC_DEBUG		_IOR(SIFP_IOC_MAGIC, 19, struct fp_dev_debug_t)
++#define SIFP_IOC_SCR_STATUS	_IOR(SIFP_IOC_MAGIC, 20, __u8)
++#define SIFP_IOC_GET_VER	_IOR(SIFP_IOC_MAGIC, 21, char[10])
++#define SIFP_IOC_SET_KMAP	_IOW(SIFP_IOC_MAGIC, 22, __u16[7])
++#define SIFP_IOC_ACQ_SPI	_IO(SIFP_IOC_MAGIC, 23)
++#define SIFP_IOC_RLS_SPI	_IO(SIFP_IOC_MAGIC, 24)
++#define SIFP_IOC_PKG_SIZE	_IOR(SIFP_IOC_MAGIC, 25, __u8)
++#define SIFP_IOC_DBG_LEVEL	_IOWR(SIFP_IOC_MAGIC, 26, __u8)
++#define SIFP_IOC_WAKELOCK	_IOW(SIFP_IOC_MAGIC, 27, __u8)
++#define SIFP_IOC_PROC_NODE	_IOW(SIFP_IOC_MAGIC, 29, char[32])
++#define SIFP_IOC_SET_FEATURE	_IOW(SIFP_IOC_MAGIC, 30, __u8)
++
++/* vendor poll-mode events read from /dev/silead_fp */
++#define SIFP_NETLINK_IRQ	1
++
++struct fp_dev_key_t {
++	__s32 value;
++	__u32 flag;
++};
++
++struct fp_dev_debug_t {
++	__u8 cmd[4];
++};
 +
 +/* vendor SIFP_PWDN_* flags */
 +#define SIFP_PWDN_NONE		0
@@ -15292,7 +15318,29 @@ index 000000000..504481821
 +	bool powered;
 +	bool irq_armed;
 +	bool irq_ignore;
++
++	struct list_head msg_q;
++	wait_queue_head_t readq;
++	spinlock_t read_lock;
 +};
++
++struct silead_fp_msg {
++	struct list_head list;
++	u8 msg;
++};
++
++static void silead_fp_queue_msg(struct silead_fp *fp, u8 msg, gfp_t gfp)
++{
++	struct silead_fp_msg *m = kmalloc(sizeof(*m), gfp);
++
++	if (!m)
++		return;
++	m->msg = msg;
++	spin_lock(&fp->read_lock);
++	list_add_tail(&m->list, &fp->msg_q);
++	spin_unlock(&fp->read_lock);
++	wake_up_interruptible(&fp->readq);
++}
 +
 +static irqreturn_t silead_fp_irq(int irq, void *data)
 +{
@@ -15300,6 +15348,7 @@ index 000000000..504481821
 +
 +	if (fp->irq_ignore)
 +		return IRQ_HANDLED;
++	silead_fp_queue_msg(fp, SIFP_NETLINK_IRQ, GFP_ATOMIC);
 +	complete(&fp->done);
 +	return IRQ_HANDLED;
 +}
@@ -15447,6 +15496,46 @@ index 000000000..504481821
 +		silead_fp_pwdn(fp, flag);
 +		break;
 +	}
++	case SIFP_IOC_KEY_EVENT:
++	case SIFP_IOC_SET_KMAP:
++	case SIFP_IOC_PROC_NODE:
++	case SIFP_IOC_SET_FEATURE:
++	case SIFP_IOC_WAKELOCK:
++	case SIFP_IOC_DBG_LEVEL:
++	case SIFP_IOC_PKG_SIZE:
++		/*
++		 * The vendor driver keeps navigation keys, keymap, screen and
++		 * wakelock bookkeeping on the AP side; the mainline TA owns
++		 * all of it, so accept and ignore the settings.
++		 */
++		if (cmd == SIFP_IOC_PKG_SIZE && arg) {
++			__u8 pkg = 4;
++
++			ret = put_user(pkg, (__u8 __user *)arg) ? -EFAULT : 0;
++		}
++		break;
++	case SIFP_IOC_ACQ_SPI:
++	case SIFP_IOC_RLS_SPI:
++		/* SPI is driven by sileadta in TZ; nothing to acquire here. */
++		break;
++	case SIFP_IOC_SCR_STATUS:
++		if (arg && put_user(1, (__u8 __user *)arg))	/* screen on */
++			ret = -EFAULT;
++		break;
++	case SIFP_IOC_GET_VER: {
++		char ver[7] = "v0.3.7";
++
++		if (copy_to_user((void __user *)arg, ver, sizeof(ver)))
++			ret = -EFAULT;
++		break;
++	}
++	case SIFP_IOC_DEBUG: {
++		struct fp_dev_debug_t dbg = {};
++
++		if (copy_to_user((void __user *)arg, &dbg, sizeof(dbg)))
++			ret = -EFAULT;
++		break;
++	}
 +	default:
 +		ret = -ENOTTY;
 +	}
@@ -15457,6 +15546,55 @@ index 000000000..504481821
 +
 +static struct silead_fp *silead_fp_dev;
 +
++static ssize_t silead_fp_read(struct file *file, char __user *buf,
++			      size_t len, loff_t *ppos)
++{
++	struct silead_fp *fp = file->private_data;
++	struct silead_fp_msg *m;
++	u8 msg;
++	int ret;
++
++	if (len < 1)
++		return -EINVAL;
++
++	ret = wait_event_interruptible(fp->readq, !list_empty(&fp->msg_q));
++	if (ret)
++		return ret;
++
++	spin_lock(&fp->read_lock);
++	if (list_empty(&fp->msg_q)) {
++		spin_unlock(&fp->read_lock);
++		return -EAGAIN;
++	}
++	m = list_first_entry(&fp->msg_q, struct silead_fp_msg, list);
++	list_del(&m->list);
++	msg = m->msg;
++	spin_unlock(&fp->read_lock);
++	kfree(m);
++
++	if (put_user(msg, buf))
++		return -EFAULT;
++	return 1;
++}
++
++/*
++ * Debug aid: inject a poll-mode event exactly as the IRQ handler does.
++ * Used to drive the vendor HAL without a physical finger touch.
++ */
++static ssize_t silead_fp_write(struct file *file, const char __user *buf,
++			       size_t len, loff_t *ppos)
++{
++	struct silead_fp *fp = file->private_data;
++	u8 msg;
++
++	if (len < 1)
++		return -EINVAL;
++	if (get_user(msg, buf))
++		return -EFAULT;
++	silead_fp_queue_msg(fp, msg, GFP_KERNEL);
++	return 1;
++}
++
 +static int silead_fp_open(struct inode *inode, struct file *file)
 +{
 +	file->private_data = silead_fp_dev;
@@ -15465,9 +15603,10 @@ index 000000000..504481821
 +
 +static const struct file_operations silead_fp_fops = {
 +	.owner		= THIS_MODULE,
++	.read		= silead_fp_read,
++	.write		= silead_fp_write,
 +	.unlocked_ioctl	= silead_fp_ioctl,
 +	.open		= silead_fp_open,
-+	.release	= NULL,
 +};
 +
 +static struct miscdevice silead_fp_misc = {
@@ -15488,6 +15627,9 @@ index 000000000..504481821
 +	fp->dev = &pdev->dev;
 +	mutex_init(&fp->lock);
 +	init_completion(&fp->done);
++	INIT_LIST_HEAD(&fp->msg_q);
++	init_waitqueue_head(&fp->readq);
++	spin_lock_init(&fp->read_lock);
 +
 +	fp->avdd = devm_regulator_get(&pdev->dev, "avdd");
 +	if (IS_ERR(fp->avdd))

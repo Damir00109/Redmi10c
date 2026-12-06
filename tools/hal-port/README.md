@@ -13,7 +13,8 @@
   `libc++.so`, `liblog/libutils/libcutils/libhardware/libion/libbase`);
 - `hello2` в chroot делает `dlopen("libsl_fp_impl.so")` и резолвит
   `silfp_finger_init`;
-- `initcall` вызывает `silfp_finger_init()` → **`-1009 TA_OPEN_FAILED`**.
+- `initcall` вызывает `silfp_finger_init()` → **`-1009 TA_OPEN_FAILED`**
+  (историческое; см. «Итог 2026-12-06» ниже — сейчас `0`).
 
 Почему `-1009`: `qsee_open_handle` (`libsl_fp_impl.so` @0x457f0)
 `dlopen`-ит **`libQSEEComAPI.so`** и резолвит:
@@ -152,8 +153,45 @@ silfp_finger_init() = -1013 (TA_OP_FAILED)
 0x466c4) на `mov w0,#0` (`00 00 80 52`). После этого init-команды
 идут (до этого был `-1011 SHARED_ALLOC_FAILED`).
 
-### Дальше
+## Итог 2026-12-06: HAL полностью работает до TA-auth
 
-Найти источник `-1013`: вероятно, `silfp_impl_init`/`silfp_cmd_init2`
-после `0x50` (keymaster/статус), либо следующий шаг
-`silfp_cmd_send_cmd_with_buf_and_get(0x1013)`.
+`silfp_finger_init()` → **0**. Найдены и исправлены три причины `-1013`:
+
+1. **sb-семантика vendor `libQSEEComAPI`.** `_ca_send_modified_command`
+   (HAL @0x45340) после вызова проверяет `sb[1]`: вендорская библиотека
+   **обнуляет sb после каждой команды** (`memset(sb,0,sb_size)` в
+   `QSEECom_send_cmd`/`send_modified_cmd`) и держит
+   `handle->sb_size = requested + 0x80` (TZ version >= 0x14), при
+   странично-выровненном маппинге. Наш шим оставлял в `sb[1]`
+   физический адрес ION-буфера → HAL печатал `Error on TZ` и возвращал
+   `-1013 TA_OP_FAILED`. Теперь шим повторяет вендорскую семантику.
+2. **Один `app_id` на все TA.** HAL грузит ещё `keymaster64`/`keymaster`
+   через тот же `libQSEEComAPI`; глобальный `app_id` перетирался, и
+   Silead-команды уходили в keymaster. Теперь `app_id` — поле handle.
+3. **kernel AP-side.** Вендорский poll-режим (`nl_id=0`) читает события
+   из `/dev/silead_fp` (`read()` 1 байт), которого у mainline-драйвера
+   не было. Добавлены: очередь событий, `.read()` (IRQ → `1`),
+   `.write()` (инжектор события для отладки) и ioctl'ы
+   `SCR_STATUS/GET_VER/SET_KMAP/ACQ_SPI/RLS_SPI/PKG_SIZE/DBG_LEVEL/`
+   `WAKELOCK/PROC_NODE/SET_FEATURE/KEY_EVENT/DEBUG`.
+
+Проверенный цикл (`tools/hal-port/authcall.c`, один реальный тап):
+
+```
+init=0
+set_active_group(0, "/data/vendor_de/0/fpdata") = 0
+  SEND_MOD 0x11 LOAD_USER_DB (dlen 24 — путь)      rsp[4]=0
+  SEND_MOD 0x1c LOAD_TEMPLATE (dlen 2 — id)        rsp[4]=0
+auth=0
+  (тап)
+  SEND 0x38                                       rsp[4]=4  (finger down)
+  SEND 0x02 CAPTURE                               rsp[4]=0  (кадр снят)
+  SEND 0x05 AUTH_STEP                             rsp[4]=-1023
+```
+
+То есть HAL-часть (QSEECom, ION, dev, worker, notify) исправна:
+захват кадра через TA проходит. `AUTH_STEP -1023` — тот же
+TA-storage-блокер, что и в `ta-load`: `0x1c` в этой сессии TA —
+успешный no-op, база шаблонов в TA недоступна
+(`fp_storage_normal_style()==0`). Подробности и что осталось —
+`docs/FINGERPRINT-STORAGE-PORT.md`.

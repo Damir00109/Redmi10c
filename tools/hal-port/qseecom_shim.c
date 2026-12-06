@@ -69,6 +69,8 @@ struct QSEECom_handle {
 	uint32_t pad2;
 	uint32_t version;	/* +28 */
 	void *extra;		/* +32 */
+	/* Our own extension: each handle owns its TA instance. */
+	uint32_t app_id;
 };
 
 static int g_fp_fd = -1;
@@ -320,6 +322,7 @@ int QSEECom_start_app(struct QSEECom_handle **handle, const char *path,
 	}
 	h->fd = g_fp_fd;
 	h->version = 0x14;
+	h->app_id = g_app_id;
 	*handle = h;
 	fprintf(stderr, "qseecom-shim: app_id=%u sb=%p size=%u\n",
 		g_app_id, h->sb_vaddr, h->sb_size);
@@ -359,11 +362,11 @@ int QSEECom_send_cmd(struct QSEECom_handle *handle, void *send_buf,
 {
 	struct fp_send_req req;
 
-	(void)handle;
-	fprintf(stderr, "qseecom-shim: SEND cmd=0x%x slen=%u rlen=%u\n",
-		send_buf ? ((uint32_t *)send_buf)[0] : 0, send_len, rcv_len);
+	fprintf(stderr, "qseecom-shim: SEND cmd=0x%x slen=%u rlen=%u app=%u\n",
+		send_buf ? ((uint32_t *)send_buf)[0] : 0, send_len, rcv_len,
+		handle ? handle->app_id : g_app_id);
 	memset(&req, 0, sizeof(req));
-	req.app_id = g_app_id;
+	req.app_id = handle ? handle->app_id : g_app_id;
 	req.req_len = send_len;
 	req.rsp_len = rcv_len;
 	req.req_ptr = (uint64_t)(uintptr_t)send_buf;
@@ -414,7 +417,7 @@ int QSEECom_send_modified_cmd(struct QSEECom_handle *handle, void *send_buf,
 		}
 	}
 	memset(&req, 0, sizeof(req));
-	req.app_id = g_app_id;
+	req.app_id = handle ? handle->app_id : g_app_id;
 	req.req_len = send_len;
 	req.rsp_len = rcv_len;
 	req.data_len = dlen;
@@ -540,7 +543,7 @@ int QSEECom_app_load_query(struct QSEECom_handle *handle, char *app_name,
 	(void)handle;
 	(void)app_name;
 	if (app_id)
-		*app_id = g_app_id;
+		*app_id = handle ? handle->app_id : g_app_id;
 	return 0;
 }
 
