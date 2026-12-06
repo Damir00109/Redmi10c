@@ -26,6 +26,12 @@
   Механизм: загруженный один раз образ не остаётся в устройстве — если он уходит в ребут-цикл, телефон возвращается в рабочий Linux на прошитом `boot_b`.
   Если прошить экспериментальный билд (`fastboot flash boot_b`), цикл становится постоянным и устройство надо вытаскивать через fastboot вручную.
   Порядок: собрать → `fastboot boot` → проверить на живом → и только если всё хорошо, при необходимости прошить.
+  **2026-12-06: `fastboot boot` на этом ABL перестал принимать образы**
+  (`Failed to load/authenticate boot image: Load Error`), при этом
+  `fastboot flash boot_b <img>` + `set_active b` работает. Рабочий цикл:
+  `fastboot flash boot_b rootfs/out/boot-linux.img && fastboot set_active b
+  && fastboot reboot`; возврат в Android — `set_active a`. Слот B — наш
+  Ubuntu, при сбое ABL откатывается на A, так что это безопасно.
 
 
 - `./build.sh` — полный цикл: clone linux v7.1.5 → kernel.patch → Image.gz + dtbs → busybox initramfs (zstd) → `out/boot-display-console-rescue.img`.
@@ -260,6 +266,12 @@ AF/VCM без доступа к питанию.
 - **`gnss-keepalive` — обязателен (2026-10-11)**: `gnss-share` **глушит приёмник, когда отключается последний клиент** — поэтому `mmcli -m 0 --location-get` после первого чтения отдаёт пустоту (NMEA перестаёт поступать), и фикс, которому нужны минуты непрерывного трекинга, не может состояться. `gnss-keepalive.service` (`/usr/local/sbin/gnss-keepalive`) держит сокет открытым постоянно и пишет NMEA в `/var/log/gnss-nmea.log`. Проверено: с ним MM отдаёт NMEA непрерывно. Фикса всё равно нет: после 5 мин непрерывного трекинга `$GPGSA` пустой (ни одного SV), `$GPGSV` без PRN (только SNR 37–41) → движок в acquisition и не захватывает спутники. Остаётся либо условия приёма (стекло), либо созвездия: `Set GNSS Constellation` в libqmi **не реализован** (ни в .so, ни в заголовках), нужен сырой QMI.
 - Известные мелочи: `hci0 Frame reassembly failed` — безвредный шум; `fastboot`+`upower`+`fake-hwclock` поставлены в rootfs.
 
+- **Отпечаток (2026-12-06):** vendor HAL полностью работает в mainline
+  (init=0, capture, enroll 12 шагов), шаблон доставляется в TA
+  (`0x1c`, 94208 Б, id `0x7f98b44f`), но TA его игнорирует:
+  `fp_storage_normal_style`/`use_extern_template_buf` = 0, `AUTH_STEP`
+  = `-1023`. Остался TEE-storage; AP/HAL-слой закрыт. Детали:
+  `docs/FINGERPRINT-STORAGE-PORT.md`, `tools/hal-port/`.
 - **q6voice / голосовые звонки (2026-12-04):** стек из
   `pulpoff/linux-surya` (7.2.10) в 7.3.5: `q6cvp/q6cvs/q6mvm/`
   `q6voice-common/q6voice/q6voice-dai`, APR-сервисы `0x09/0x0A/0x0B`,
