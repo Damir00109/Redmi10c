@@ -14590,10 +14590,10 @@ index 000000000..06e372ba1
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/misc/qseecom_fp.c b/drivers/misc/qseecom_fp.c
 new file mode 100644
-index 000000000..7561bb249
+index 000000000..a99e0cecd
 --- /dev/null
 +++ b/drivers/misc/qseecom_fp.c
-@@ -0,0 +1,595 @@
+@@ -0,0 +1,647 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * qseecom_fp - minimal QSEECom client for the fingerprint TA experiments.
@@ -14677,6 +14677,12 @@ index 000000000..7561bb249
 +	struct qseecom_fp_bufdesc bufs[QSEECOM_FP_MAX_BUFS];
 +};
 +
++struct qseecom_fp_query_req {
++	__u32 name_len;
++	__u32 app_id;
++	__u64 name_ptr;
++};
++
 +#define QSEECOM_FP_IOC_MAGIC	0xf5
 +#define QSEECOM_FP_IOCTL_LOAD \
 +	_IOWR(QSEECOM_FP_IOC_MAGIC, 1, struct qseecom_fp_load_req)
@@ -14688,6 +14694,8 @@ index 000000000..7561bb249
 +	_IOW(QSEECOM_FP_IOC_MAGIC, 4, struct qseecom_fp_load_req)
 +#define QSEECOM_FP_IOCTL_SEND_MODFD \
 +	_IOWR(QSEECOM_FP_IOC_MAGIC, 5, struct qseecom_fp_send_modfd_req)
++#define QSEECOM_FP_IOCTL_QUERY \
++	_IOWR(QSEECOM_FP_IOC_MAGIC, 6, struct qseecom_fp_query_req)
 +
 +struct qseecom_fp {
 +	struct qcom_tzmem_pool *pool;
@@ -14695,6 +14703,38 @@ index 000000000..7561bb249
 +};
 +
 +static struct qseecom_fp *qseecom_fp_dev;
++
++/*
++ * Look up an already-loaded (built-in) TEE app by name.  Used for
++ * keymaster64/keymaster, which live in TZ and have no .mdt on the AP.
++ */
++static int qseecom_fp_query(struct qseecom_fp *fp,
++			    struct qseecom_fp_query_req *req)
++{
++	char *name;
++	u32 app_id = 0;
++	int ret;
++
++	(void)fp;
++	if (!req->name_len || req->name_len > QSEECOM_FP_MAX_NAME)
++		return -EINVAL;
++
++	name = kzalloc(req->name_len + 1, GFP_KERNEL);
++	if (!name)
++		return -ENOMEM;
++	if (copy_from_user(name, u64_to_user_ptr(req->name_ptr), req->name_len)) {
++		kfree(name);
++		return -EFAULT;
++	}
++
++	ret = qcom_scm_qseecom_app_get_id(name, &app_id);
++	kfree(name);
++	if (ret)
++		return ret;
++
++	req->app_id = app_id;
++	return 0;
++}
 +
 +static int qseecom_fp_load(struct qseecom_fp *fp,
 +			   struct qseecom_fp_load_req *req)
@@ -15130,6 +15170,18 @@ index 000000000..7561bb249
 +		mutex_lock(&fp->lock);
 +		ret = qseecom_fp_send_modfd(fp, &req);
 +		mutex_unlock(&fp->lock);
++		return ret;
++	}
++	case QSEECOM_FP_IOCTL_QUERY: {
++		struct qseecom_fp_query_req q;
++
++		if (copy_from_user(&q, (void __user *)arg, sizeof(q)))
++			return -EFAULT;
++		mutex_lock(&fp->lock);
++		ret = qseecom_fp_query(fp, &q);
++		mutex_unlock(&fp->lock);
++		if (!ret && copy_to_user((void __user *)arg, &q, sizeof(q)))
++			ret = -EFAULT;
 +		return ret;
 +	}
 +	default:

@@ -56,7 +56,14 @@ struct fp_send_mod_req {
 	uint64_t data_ptr;
 };
 
+struct fp_query_req {
+	uint32_t name_len;
+	uint32_t app_id;
+	uint64_t name_ptr;
+};
+
 #define FP_LOAD		_IOWR(0xf5, 1, struct fp_load_req)
+#define FP_QUERY	_IOWR(0xf5, 6, struct fp_query_req)
 #define FP_SEND		_IOWR(0xf5, 2, struct fp_send_req)
 #define FP_SEND_MOD	_IOWR(0xf5, 3, struct fp_send_mod_req)
 #define FP_UNLOAD	_IOW(0xf5, 4, struct fp_load_req)
@@ -251,53 +258,71 @@ int QSEECom_start_app(struct QSEECom_handle **handle, const char *path,
 		return -1;
 	if (open_fp())
 		return -1;
-	if (build_ta(path, app_name, &img, &img_len))
-		return -1;
 
-	memset(&req, 0, sizeof(req));
-	req.name_len = strlen(app_name);
-	req.img_len = (uint32_t)img_len;
-	req.name_ptr = (uint64_t)(uintptr_t)app_name;
-	req.img_ptr = (uint64_t)(uintptr_t)img;
-	/* Shut down our own previous instance first (app_id file). */
-	{
-		uint32_t last = read_last_id();
+	if (build_ta(path, app_name, &img, &img_len)) {
+		/*
+		 * No .mdt on the AP: try an already-loaded (built-in) TEE
+		 * app, e.g. keymaster64/keymaster.  APP_LOOKUP returns the
+		 * TZ app id; SEND commands can then target it directly.
+		 */
+		struct fp_query_req q = {};
 
-		if (last) {
-			struct fp_load_req u;
-
-			memset(&u, 0, sizeof(u));
-			u.name_len = strlen(app_name);
-			u.name_ptr = (uint64_t)(uintptr_t)app_name;
-			u.app_id = last;
-			ioctl(g_fp_fd, FP_UNLOAD, &u);
+		q.name_len = strlen(app_name);
+		q.name_ptr = (uint64_t)(uintptr_t)app_name;
+		if (ioctl(g_fp_fd, FP_QUERY, &q)) {
+			fprintf(stderr,
+				"qseecom-shim: no mdt and APP_LOOKUP failed\n");
+			return -1;
 		}
-	}
-	ret = ioctl(g_fp_fd, FP_LOAD, &req);
-	if (ret) {
-		/* A previous run may have left the TA loaded under another
-		 * app_id; APP_START then returns -22.  Brute-force shutdown
-		 * (skip 0/1: 1 is keymaster64) and retry after a successful
-		 * unload only. */
-		uint32_t id;
+		g_app_id = q.app_id;
+		fprintf(stderr, "qseecom-shim: built-in app %s id=%u\n",
+			app_name, g_app_id);
+	} else {
+		memset(&req, 0, sizeof(req));
+		req.name_len = strlen(app_name);
+		req.img_len = (uint32_t)img_len;
+		req.name_ptr = (uint64_t)(uintptr_t)app_name;
+		req.img_ptr = (uint64_t)(uintptr_t)img;
+		/* Shut down our own previous instance first (app_id file). */
+		{
+			uint32_t last = read_last_id();
 
-		for (id = 2; id < 1024 && ret; id++) {
-			struct fp_load_req u;
+			if (last) {
+				struct fp_load_req u;
 
-			memset(&u, 0, sizeof(u));
-			u.name_len = strlen(app_name);
-			u.name_ptr = (uint64_t)(uintptr_t)app_name;
-			u.app_id = id;
-			if (!ioctl(g_fp_fd, FP_UNLOAD, &u))
-				ret = ioctl(g_fp_fd, FP_LOAD, &req);
+				memset(&u, 0, sizeof(u));
+				u.name_len = strlen(app_name);
+				u.name_ptr = (uint64_t)(uintptr_t)app_name;
+				u.app_id = last;
+				ioctl(g_fp_fd, FP_UNLOAD, &u);
+			}
 		}
+		ret = ioctl(g_fp_fd, FP_LOAD, &req);
+		if (ret) {
+			/* A previous run may have left the TA loaded under
+			 * another app_id; APP_START then returns -22. */
+			uint32_t id;
+
+			for (id = 2; id < 1024 && ret; id++) {
+				struct fp_load_req u;
+
+				memset(&u, 0, sizeof(u));
+				u.name_len = strlen(app_name);
+				u.name_ptr = (uint64_t)(uintptr_t)app_name;
+				u.app_id = id;
+				if (!ioctl(g_fp_fd, FP_UNLOAD, &u))
+					ret = ioctl(g_fp_fd, FP_LOAD, &req);
+			}
+		}
+		free(img);
+		if (ret) {
+			fprintf(stderr,
+				"qseecom-shim: LOAD failed (after stale unload)\n");
+			return -1;
+		}
+		g_app_id = req.app_id;
 	}
-	free(img);
-	if (ret) {
-		fprintf(stderr, "qseecom-shim: LOAD failed (after stale unload)\n");
-		return -1;
-	}
-	g_app_id = req.app_id;
+
 	write_last_id(g_app_id);
 	strncpy(g_app_name, app_name, sizeof(g_app_name) - 1);
 
@@ -311,11 +336,11 @@ int QSEECom_start_app(struct QSEECom_handle **handle, const char *path,
 	 * extra room (it keeps its response at sb + 0x500).
 	 */
 	{
-		uint32_t req = sb_size ? sb_size : 0x400;
-		uint32_t mapped = (req + 0x80 + 0xfff) & ~0xfffU;
+		uint32_t req_sb = sb_size ? sb_size : 0x400;
+		uint32_t mapped = (req_sb + 0x80 + 0xfff) & ~0xfffU;
 
 		h->sb_vaddr = calloc(1, mapped);
-		h->sb_size = req + 0x80;
+		h->sb_size = req_sb + 0x80;
 	}
 	if (!h->sb_vaddr) {
 		free(h);
@@ -339,11 +364,23 @@ int QSEECom_start_app_V2(struct QSEECom_handle **handle, const char *path,
 	return QSEECom_start_app(handle, path, app_name, sb_size);
 }
 
-/* Vendor libQSEEComAPI zeroes the shared buffer after every command. */
-static void zero_sb(struct QSEECom_handle *handle)
+/*
+ * Vendor libQSEEComAPI zeroes the shared buffer after a command, but
+ * skips it when the response buffer lies inside sb: the caller reads
+ * the TA response from there (keymaster_get uses sb + 0x40).
+ */
+static void zero_sb_unless_rcv(struct QSEECom_handle *handle, void *rcv)
 {
-	if (handle && handle->sb_vaddr && handle->sb_size)
-		memset(handle->sb_vaddr, 0, handle->sb_size);
+	uintptr_t a, b, r;
+
+	if (!handle || !handle->sb_vaddr || !handle->sb_size)
+		return;
+	a = (uintptr_t)handle->sb_vaddr;
+	b = a + handle->sb_size;
+	r = (uintptr_t)rcv;
+	if (rcv && r >= a && r < b)
+		return;
+	memset(handle->sb_vaddr, 0, handle->sb_size);
 }
 
 __attribute__((visibility("default")))
@@ -385,7 +422,7 @@ int QSEECom_send_cmd(struct QSEECom_handle *handle, void *send_buf,
 		rcv_buf ? ((uint32_t *)rcv_buf)[5] : 0,
 		rcv_buf ? ((uint32_t *)rcv_buf)[6] : 0,
 		rcv_buf ? ((uint32_t *)rcv_buf)[7] : 0);
-	zero_sb(handle);
+	zero_sb_unless_rcv(handle, rcv_buf);
 	return 0;
 }
 
@@ -466,7 +503,7 @@ int QSEECom_send_modified_cmd(struct QSEECom_handle *handle, void *send_buf,
 		send_buf ? ((uint32_t *)send_buf)[7] : 0);
 	if (data)
 		munmap(data, dlen);
-	zero_sb(handle);
+	zero_sb_unless_rcv(handle, rcv_buf);
 	return 0;
 }
 

@@ -215,3 +215,36 @@ AP/HAL-слой закрыт полностью: QSEECom, ION, dev, worker, noti
 storage/REE** (`fp_storage_normal_style`/`use_extern_template_buf`),
 который нельзя включить с AP без реверса TEE-протокола; патч TA
 исключён — образ подписан.
+
+## 2026-12-06 (ещё продолжение): keymaster built-in найден, но storage не включает
+
+Снят эталонный трафик HAL↔TA **на самом Android** (`qseecom_trace.c`,
+LD_LIBRARY_PATH-обёртка над `/vendor/lib64/libQSEEComAPI.so`). Отличия
+от chroot были только в одном месте: после `0x1b INIT2` Android HAL
+грузит **keymaster64** (built-in TEE app, не `.mdt`), получает ключ
+командой `0x205` и шлёт в `sileadta` **`0x30 SET_KEY_DATA`** (152 Б).
+
+Что сделано:
+- в `qseecom_fp.c` добавлен `QSEECOM_FP_IOCTL_QUERY` →
+  `qcom_scm_qseecom_app_get_id()` (APP_LOOKUP built-in TA);
+- шим `QSEECom_start_app`: если `.mdt` нет, делает `FP_QUERY` и работает
+  с built-in `app_id`;
+- исправлен `send_cmd`: вендор **не обнуляет sb, если `rcv_buf` внутри
+  sb** (ответ keymaster лежит в `sb+0x40`); наш шим обнулял и HAL видел
+  нулевой ключ, поэтому пропускал `0x30`.
+
+Результат в mainline:
+```
+built-in app keymaster64 id=1
+SEND 0x205 -> key blob (0x98), идентичен Android
+SEND_MOD 0x30 (dlen 4096, sb[3]=0x98)   -> ok
+0x1c LOAD_TEMPLATE dlen=94208, id=0x7f98b44f -> rsp[4]=0
+AUTH_STEP 0x05 -> -1023
+```
+То есть даже с тем же ключом и полным шаблоном TA не добавляет его в
+auth-DB. `0x09 ENROLL_END` по-прежнему `-1016`.
+
+Вывод: `fp_storage_normal_style`/`use_extern_template_buf` завязаны не
+на keymaster-ключ, а на TEE-storage, который в mainline-сессии (unlocked
+boot / unsigned image) недоступен. AP-сторона исчерпана; остаётся
+userspace-матчер по кадрам TA (без TA-шаблонов).

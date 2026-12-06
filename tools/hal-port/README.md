@@ -211,3 +211,12 @@ TA-storage-блокер, что и в `ta-load`: `0x1c` в этой сессии
   `ctx[0x1b4]` (extern) и `fp_storage_normal_style` равны 0. Это
   TEE-storage, с AP не включается; подробности в
   `docs/FINGERPRINT-STORAGE-PORT.md`.
+
+### 2026-12-06 (keymaster)
+
+`qseecom_fp.c` получил `QSEECOM_FP_IOCTL_QUERY` (APP_LOOKUP built-in
+TA).  `QSEECom_start_app` в шиме теперь умеет работать с built-in
+`keymaster64` (app_id=1, `.mdt` на AP нет); HAL получает ключ `0x205`
+и шлёт `0x30 SET_KEY_DATA`.  Также исправлено обнуление sb: если
+`rcv_buf` внутри sb (ответ keymaster в `sb+0x40`), sb не обнуляется.
+`AUTH_STEP` при этом всё равно `-1023` — TEE storage не включается.
