@@ -228,3 +228,41 @@ TA).  `QSEECom_start_app` в шиме теперь умеет работать �
 вариант для sileadta — плоский образ по `p_offset` с `mdt_len=0`
 (status=0, TA работает). Значит storage-права не завязаны на загрузку;
 это внутренняя политика TEE.
+
+## Userspace capture + matcher (2026-12-06)
+
+- `sileadrun.cpp` — port of the Android PoC (`/mnt/128/silead-snap.tar.gz`)
+  to the mainline chroot:
+  - bionic PIE, run as
+    `chroot /tmp/bionicroot /system/bin/linker64 /sileadrun ...`;
+  - `libQSEEComAPI.so` resolves to the shim, so `raw_modfd` uses
+    `QSEECom_send_modified_cmd` instead of the vendor
+    `SEND_MODFD_CMD_REQ` ioctl;
+  - `alloc_dma_buf` falls back to `memfd_create` (no `/dev/ion` or
+    `/dev/dma_heap` on mainline);
+  - argv is shifted when bionic keeps the linker path in `argv[0]`;
+  - capture waits by polling `SIFP_IOC_IRQ_STATUS` (the driver's
+    `WAIT_IRQ` completion is uninterruptible; stale helpers become
+    unkillable).
+  Build:
+  ```sh
+  clang --target=aarch64-linux-android31 -O2 -fPIC -nostdinc \
+    -isystem $(clang -print-resource-dir)/include \
+    -I$LOS/libnativehelper/include_jni -DSL_POC_STANDALONE \
+    -fno-exceptions -fno-rtti -c sileadrun.cpp -o sileadrun.o
+  ld.lld -flavor gnu -pie --dynamic-linker /system/bin/linker64 -e _start \
+    -o sileadrun sileadrun.o -L$R/system/lib64 -llog -ldl -lc
+  ```
+
+- `fp-match.py` — userspace NCC matcher:
+  `compare a.raw b.raw`, `enroll <name>`, `verify <name>`.  It skips the
+  constant row 0 and searches ±8 px.  The same-finger NCC on the current
+  frames is ~0.95.
+
+Current capture limitation: `0x02` returns `-1018`/`-1026` and the
+`0x52` dump yields the **static test image** (different fingers still
+correlate ~0.95, per-pixel difference ≤2).  The live-frame path still
+needs the correct dump command (`0x23 CAPTURE_IMG_RAW` returns `-1001`)
+or the HAL BMP dump (`silfp_bmp_get_img/save`) — the HAL auth flow
+captures a frame (`0x02` rsp=0) but does not write any dump file with
+`silfp_finger_set_dump_path`.

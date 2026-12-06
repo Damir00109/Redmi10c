@@ -5341,7 +5341,7 @@ index eebbc6de2..d42fcbc04 100644
  
  	ret = qcom_cc_really_probe(&pdev->dev, &gpucc_sm6375_desc, regmap);
 diff --git a/drivers/firmware/qcom/qcom_scm.c b/drivers/firmware/qcom/qcom_scm.c
-index 3eaa4c9cc..44a3aa3e8 100644
+index 3eaa4c9cc..d88a78964 100644
 --- a/drivers/firmware/qcom/qcom_scm.c
 +++ b/drivers/firmware/qcom/qcom_scm.c
 @@ -119,6 +119,15 @@ enum qcom_scm_qseecom_tz_cmd_app {
@@ -5360,24 +5360,21 @@ index 3eaa4c9cc..44a3aa3e8 100644
  enum qcom_scm_qseecom_tz_cmd_info {
  	QSEECOM_TZ_CMD_INFO_VERSION		= 3,
  };
-@@ -2295,6 +2304,89 @@ int qcom_scm_qseecom_app_send(u32 app_id, void *req, size_t req_size,
+@@ -2295,6 +2304,86 @@ int qcom_scm_qseecom_app_send(u32 app_id, void *req, size_t req_size,
  }
  EXPORT_SYMBOL_GPL(qcom_scm_qseecom_app_send);
  
 +/**
 + * qcom_scm_qseecom_app_load() - Load a QSEE app image into the secure world.
-+ * @img:      TA image (TZ memory): .mdt followed by b00..bNN.
++ * @img:      TA image (TZ memory), laid out at the ELF segment offsets.
 + * @img_len:  Size of the image.
-+ * @mdt_len:  Size of the .mdt part (vendor qseecom passes it; TZ uses it
-+ *            to locate the manifest and the appended segments).
 + *
 + * Issues APP_START with the image's physical address.  On success the app
 + * becomes available to qcom_scm_qseecom_app_get_id().
 + *
 + * Return: Zero on success, nonzero on failure.
 + */
-+int qcom_scm_qseecom_app_load(void *img, size_t img_len, size_t mdt_len,
-+			      u32 *app_id)
++int qcom_scm_qseecom_app_load(void *img, size_t img_len, u32 *app_id)
 +{
 +	struct qcom_scm_qseecom_resp res = {};
 +	struct qcom_scm_desc desc = {};
@@ -5391,14 +5388,14 @@ index 3eaa4c9cc..44a3aa3e8 100644
 +	desc.cmd = QSEECOM_TZ_CMD_APP_START;
 +	desc.arginfo = QCOM_SCM_ARGS(3, QCOM_SCM_VAL, QCOM_SCM_VAL,
 +				     QCOM_SCM_VAL);
-+	desc.args[0] = mdt_len;
++	desc.args[0] = 0;	/* mdt_len: the vendor loader passes 0 */
 +	desc.args[1] = img_len;
 +	desc.args[2] = img_phys;
 +
 +	status = qcom_scm_qseecom_call(&desc, &res);
 +
-+	pr_info("qseecom: APP_START mdt_len=%zu img_len=%zu phys=%pa status=%d result=0x%llx resp_type=0x%llx data=0x%llx\n",
-+		mdt_len, img_len, &img_phys, status, res.result, res.resp_type, res.data);
++	pr_info("qseecom: APP_START img_len=%zu phys=%pa status=%d result=0x%llx resp_type=0x%llx data=0x%llx\n",
++		img_len, &img_phys, status, res.result, res.resp_type, res.data);
 +
 +	if (status)
 +		return status;
@@ -5450,7 +5447,7 @@ index 3eaa4c9cc..44a3aa3e8 100644
  /*
   * We do not yet support re-entrant calls via the qseecom interface. To prevent
   + any potential issues with this, only allow validated machines for now.
-@@ -2335,6 +2427,7 @@ static const struct of_device_id qcom_scm_qseecom_allowlist[] __maybe_unused = {
+@@ -2335,6 +2424,7 @@ static const struct of_device_id qcom_scm_qseecom_allowlist[] __maybe_unused = {
  	{ .compatible = "qcom,x1e80100-crd" },
  	{ .compatible = "qcom,x1e80100-qcp" },
  	{ .compatible = "qcom,x1p42100-crd" },
@@ -14593,10 +14590,10 @@ index 000000000..06e372ba1
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/misc/qseecom_fp.c b/drivers/misc/qseecom_fp.c
 new file mode 100644
-index 000000000..37de5d87c
+index 000000000..e08e2b8d2
 --- /dev/null
 +++ b/drivers/misc/qseecom_fp.c
-@@ -0,0 +1,648 @@
+@@ -0,0 +1,651 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * qseecom_fp - minimal QSEECom client for the fingerprint TA experiments.
@@ -14628,7 +14625,7 @@ index 000000000..37de5d87c
 +	__u64 name_ptr;
 +	__u64 img_ptr;
 +	__u32 app_id;
-+	__u32 mdt_len;
++	__u32 reserved;
 +};
 +
 +struct qseecom_fp_send_req {
@@ -14707,36 +14704,40 @@ index 000000000..37de5d87c
 +
 +static struct qseecom_fp *qseecom_fp_dev;
 +
-+/*
-+ * Look up an already-loaded (built-in) TEE app by name.  Used for
-+ * keymaster64/keymaster, which live in TZ and have no .mdt on the AP.
++/**
++ * qseecom_fp_query() - look up an already-loaded (built-in) TEE app
++ * @req: query request; @req->app_id receives the TZ application id
++ *
++ * keymaster64/keymaster live in TZ and have no .mdt on the AP, so the
++ * regular LOAD path cannot be used for them.  APP_LOOKUP by name gives
++ * the app id that SEND can then target.
++ *
++ * Return: 0 on success, negative errno on failure.
 + */
-+static int qseecom_fp_query(struct qseecom_fp *fp,
-+			    struct qseecom_fp_query_req *req)
++static int qseecom_fp_query(struct qseecom_fp_query_req *req)
 +{
++	u32 name_len = req->name_len;
 +	char *name;
 +	u32 app_id = 0;
 +	int ret;
 +
-+	(void)fp;
-+	if (!req->name_len || req->name_len > QSEECOM_FP_MAX_NAME)
++	if (!name_len || name_len > QSEECOM_FP_MAX_NAME)
 +		return -EINVAL;
 +
-+	name = kzalloc(req->name_len + 1, GFP_KERNEL);
++	name = kzalloc(name_len + 1, GFP_KERNEL);
 +	if (!name)
 +		return -ENOMEM;
-+	if (copy_from_user(name, u64_to_user_ptr(req->name_ptr), req->name_len)) {
-+		kfree(name);
-+		return -EFAULT;
++	if (copy_from_user(name, u64_to_user_ptr(req->name_ptr), name_len)) {
++		ret = -EFAULT;
++		goto out;
 +	}
 +
 +	ret = qcom_scm_qseecom_app_get_id(name, &app_id);
++	if (!ret)
++		req->app_id = app_id;
++out:
 +	kfree(name);
-+	if (ret)
-+		return ret;
-+
-+	req->app_id = app_id;
-+	return 0;
++	return ret;
 +}
 +
 +static int qseecom_fp_load(struct qseecom_fp *fp,
@@ -14771,8 +14772,7 @@ index 000000000..37de5d87c
 +		goto out_img;
 +	}
 +
-+	ret = qcom_scm_qseecom_app_load(img, req->img_len, req->mdt_len,
-+					&app_id);
++	ret = qcom_scm_qseecom_app_load(img, req->img_len, &app_id);
 +	if (ret) {
 +		/*
 +		 * The app may already be loaded (APP_START then fails): fall
@@ -15182,7 +15182,7 @@ index 000000000..37de5d87c
 +		if (copy_from_user(&q, (void __user *)arg, sizeof(q)))
 +			return -EFAULT;
 +		mutex_lock(&fp->lock);
-+		ret = qseecom_fp_query(fp, &q);
++		ret = qseecom_fp_query(&q);
 +		mutex_unlock(&fp->lock);
 +		if (!ret && copy_to_user((void __user *)arg, &q, sizeof(q)))
 +			ret = -EFAULT;
@@ -15247,10 +15247,10 @@ index 000000000..37de5d87c
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/misc/silead_fp.c b/drivers/misc/silead_fp.c
 new file mode 100644
-index 000000000..cc4b9932f
+index 000000000..159c7d3bf
 --- /dev/null
 +++ b/drivers/misc/silead_fp.c
-@@ -0,0 +1,508 @@
+@@ -0,0 +1,518 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * silead_fp - minimal AP-side driver for the Silead fingerprint sensor
@@ -15273,6 +15273,11 @@ index 000000000..cc4b9932f
 + *   SIFP_IOC_IRQ_STATUS  _IOR('s', 18, u8)
 + *   SIFP_IOC_PWDN        _IOW('s', 28, u8)
 + *
++ * The remaining vendor ioctls (key events, keymap, screen status,
++ * version, ACQ/RLS_SPI, package size, debug level, wakelock, proc node,
++ * feature) are accepted and ignored: the vendor HAL calls them during
++ * init, but the mainline TA owns that functionality.
++ *
 + * Differences from the vendor driver, all deliberate:
 + *  - IRQ is requested EDGE_BOTH instead of EDGE_RISING: the exact
 + *    polarity of the sensor line is not yet confirmed on mainline and
@@ -15283,6 +15288,8 @@ index 000000000..cc4b9932f
 + *  - No netlink sideband: the vendor HAL in poll mode (nl_id = 0) reads
 + *    one-byte events from /dev/silead_fp, so the IRQ handler queues
 + *    SIFP_NETLINK_IRQ and read() blocks until one is available.
++ *  - write() is a debug aid that queues an event byte, so the HAL can be
++ *    driven from userspace while bringing up the sensor.
 + */
 +#include <linux/completion.h>
 +#include <linux/delay.h>
@@ -15315,28 +15322,6 @@ index 000000000..cc4b9932f
 +	char ta[16];
 +};
 +
-+#define SIFP_IOC_RESET		_IOW(SIFP_IOC_MAGIC, 10, __u8)
-+#define SIFP_IOC_ENABLE_IRQ	_IO(SIFP_IOC_MAGIC, 11)
-+#define SIFP_IOC_DISABLE_IRQ	_IO(SIFP_IOC_MAGIC, 12)
-+#define SIFP_IOC_WAIT_IRQ	_IOR(SIFP_IOC_MAGIC, 13, __u8)
-+#define SIFP_IOC_CLR_IRQ	_IO(SIFP_IOC_MAGIC, 14)
-+#define SIFP_IOC_INIT		_IOR(SIFP_IOC_MAGIC, 16, struct fp_dev_init_t)
-+#define SIFP_IOC_DEINIT		_IO(SIFP_IOC_MAGIC, 17)
-+#define SIFP_IOC_IRQ_STATUS	_IOR(SIFP_IOC_MAGIC, 18, __u8)
-+#define SIFP_IOC_PWDN		_IOW(SIFP_IOC_MAGIC, 28, __u8)
-+#define SIFP_IOC_KEY_EVENT	_IOW(SIFP_IOC_MAGIC, 15, struct fp_dev_key_t)
-+#define SIFP_IOC_DEBUG		_IOR(SIFP_IOC_MAGIC, 19, struct fp_dev_debug_t)
-+#define SIFP_IOC_SCR_STATUS	_IOR(SIFP_IOC_MAGIC, 20, __u8)
-+#define SIFP_IOC_GET_VER	_IOR(SIFP_IOC_MAGIC, 21, char[10])
-+#define SIFP_IOC_SET_KMAP	_IOW(SIFP_IOC_MAGIC, 22, __u16[7])
-+#define SIFP_IOC_ACQ_SPI	_IO(SIFP_IOC_MAGIC, 23)
-+#define SIFP_IOC_RLS_SPI	_IO(SIFP_IOC_MAGIC, 24)
-+#define SIFP_IOC_PKG_SIZE	_IOR(SIFP_IOC_MAGIC, 25, __u8)
-+#define SIFP_IOC_DBG_LEVEL	_IOWR(SIFP_IOC_MAGIC, 26, __u8)
-+#define SIFP_IOC_WAKELOCK	_IOW(SIFP_IOC_MAGIC, 27, __u8)
-+#define SIFP_IOC_PROC_NODE	_IOW(SIFP_IOC_MAGIC, 29, char[32])
-+#define SIFP_IOC_SET_FEATURE	_IOW(SIFP_IOC_MAGIC, 30, __u8)
-+
 +/* vendor poll-mode events read from /dev/silead_fp */
 +#define SIFP_NETLINK_IRQ	1
 +
@@ -15348,6 +15333,29 @@ index 000000000..cc4b9932f
 +struct fp_dev_debug_t {
 +	__u8 cmd[4];
 +};
++
++/* Vendor ioctl numbers, kept in numeric order. */
++#define SIFP_IOC_RESET		_IOW(SIFP_IOC_MAGIC, 10, __u8)
++#define SIFP_IOC_ENABLE_IRQ	_IO(SIFP_IOC_MAGIC, 11)
++#define SIFP_IOC_DISABLE_IRQ	_IO(SIFP_IOC_MAGIC, 12)
++#define SIFP_IOC_WAIT_IRQ	_IOR(SIFP_IOC_MAGIC, 13, __u8)
++#define SIFP_IOC_CLR_IRQ	_IO(SIFP_IOC_MAGIC, 14)
++#define SIFP_IOC_KEY_EVENT	_IOW(SIFP_IOC_MAGIC, 15, struct fp_dev_key_t)
++#define SIFP_IOC_INIT		_IOR(SIFP_IOC_MAGIC, 16, struct fp_dev_init_t)
++#define SIFP_IOC_DEINIT		_IO(SIFP_IOC_MAGIC, 17)
++#define SIFP_IOC_IRQ_STATUS	_IOR(SIFP_IOC_MAGIC, 18, __u8)
++#define SIFP_IOC_DEBUG		_IOR(SIFP_IOC_MAGIC, 19, struct fp_dev_debug_t)
++#define SIFP_IOC_SCR_STATUS	_IOR(SIFP_IOC_MAGIC, 20, __u8)
++#define SIFP_IOC_GET_VER	_IOR(SIFP_IOC_MAGIC, 21, char[10])
++#define SIFP_IOC_SET_KMAP	_IOW(SIFP_IOC_MAGIC, 22, __u16[7])
++#define SIFP_IOC_ACQ_SPI	_IO(SIFP_IOC_MAGIC, 23)
++#define SIFP_IOC_RLS_SPI	_IO(SIFP_IOC_MAGIC, 24)
++#define SIFP_IOC_PKG_SIZE	_IOR(SIFP_IOC_MAGIC, 25, __u8)
++#define SIFP_IOC_DBG_LEVEL	_IOWR(SIFP_IOC_MAGIC, 26, __u8)
++#define SIFP_IOC_WAKELOCK	_IOW(SIFP_IOC_MAGIC, 27, __u8)
++#define SIFP_IOC_PWDN		_IOW(SIFP_IOC_MAGIC, 28, __u8)
++#define SIFP_IOC_PROC_NODE	_IOW(SIFP_IOC_MAGIC, 29, char[32])
++#define SIFP_IOC_SET_FEATURE	_IOW(SIFP_IOC_MAGIC, 30, __u8)
 +
 +/* vendor SIFP_PWDN_* flags */
 +#define SIFP_PWDN_NONE		0
@@ -15558,16 +15566,18 @@ index 000000000..cc4b9932f
 +	case SIFP_IOC_SET_FEATURE:
 +	case SIFP_IOC_WAKELOCK:
 +	case SIFP_IOC_DBG_LEVEL:
-+	case SIFP_IOC_PKG_SIZE:
 +		/*
 +		 * The vendor driver keeps navigation keys, keymap, screen and
 +		 * wakelock bookkeeping on the AP side; the mainline TA owns
 +		 * all of it, so accept and ignore the settings.
 +		 */
-+		if (cmd == SIFP_IOC_PKG_SIZE && arg) {
-+			__u8 pkg = 4;
++		break;
++	case SIFP_IOC_PKG_SIZE:
++		if (arg) {
++			__u8 pkg = 4;	/* vendor PKG_SIZE=4 */
 +
-+			ret = put_user(pkg, (__u8 __user *)arg) ? -EFAULT : 0;
++			if (put_user(pkg, (__u8 __user *)arg))
++				ret = -EFAULT;
 +		}
 +		break;
 +	case SIFP_IOC_ACQ_SPI:
@@ -20751,25 +20761,24 @@ index 000000000..3c6552bd2
 +
 +#endif /* __DT_BINDINGS_Q6_VOICE_H__ */
 diff --git a/include/linux/firmware/qcom/qcom_scm.h b/include/linux/firmware/qcom/qcom_scm.h
-index 5747bd191..50b02f8b0 100644
+index 5747bd191..60fa6526e 100644
 --- a/include/linux/firmware/qcom/qcom_scm.h
 +++ b/include/linux/firmware/qcom/qcom_scm.h
-@@ -172,6 +172,9 @@ int qcom_scm_shm_bridge_delete(u64 handle);
+@@ -172,6 +172,8 @@ int qcom_scm_shm_bridge_delete(u64 handle);
  int qcom_scm_qseecom_app_get_id(const char *app_name, u32 *app_id);
  int qcom_scm_qseecom_app_send(u32 app_id, void *req, size_t req_size,
  			      void *rsp, size_t rsp_size);
-+int qcom_scm_qseecom_app_load(void *img, size_t img_len, size_t mdt_len,
-+			      u32 *app_id);
++int qcom_scm_qseecom_app_load(void *img, size_t img_len, u32 *app_id);
 +int qcom_scm_qseecom_app_shutdown(u32 app_id);
  
  #else /* CONFIG_QCOM_QSEECOM */
  
-@@ -187,6 +190,17 @@ static inline int qcom_scm_qseecom_app_send(u32 app_id,
+@@ -187,6 +189,17 @@ static inline int qcom_scm_qseecom_app_send(u32 app_id,
  	return -EINVAL;
  }
  
 +static inline int qcom_scm_qseecom_app_load(void *img, size_t img_len,
-+					    size_t mdt_len, u32 *app_id)
++					    u32 *app_id)
 +{
 +	return -EINVAL;
 +}

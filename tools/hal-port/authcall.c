@@ -64,6 +64,7 @@ int main(int argc, char **argv)
 	int (*pre_enroll)(void);
 	int (*enroll)(void *, uint32_t, uint32_t);
 	int (*post_enroll)(void);
+	int (*set_dump)(const char *);
 	static uint8_t buf[1024];
 	int r, secs = 300, argi = 1;
 	const char *mode = "auth", *path = NULL;
@@ -95,6 +96,7 @@ int main(int argc, char **argv)
 	pre_enroll = (void *)dlsym(h, "silfp_finger_pre_enroll");
 	enroll = (void *)dlsym(h, "silfp_finger_enroll");
 	post_enroll = (void *)dlsym(h, "silfp_finger_post_enroll");
+	set_dump = (void *)dlsym(h, "silfp_finger_set_dump_path");
 	if (!init || !set_cb || !auth) {
 		printf("dlsym failed\n");
 		return 2;
@@ -107,6 +109,11 @@ int main(int argc, char **argv)
 		return 3;
 
 	set_cb(notify_cb);
+	if (set_dump) {
+		int dr = set_dump("/tmp/fpdump");
+
+		printf("set_dump(/tmp/fpdump) = %d\n", dr);
+	}
 	if (path) {
 		r = set_grp(0, path);
 		printf("set_active_group(%s) = %d\n", path, r);
