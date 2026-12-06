@@ -270,8 +270,19 @@ AF/VCM без доступа к питанию.
   (init=0, capture, enroll 12 шагов), шаблон доставляется в TA
   (`0x1c`, 94208 Б, id `0x7f98b44f`), но TA его игнорирует:
   `fp_storage_normal_style`/`use_extern_template_buf` = 0, `AUTH_STEP`
-  = `-1023`. Остался TEE-storage; AP/HAL-слой закрыт. Детали:
+  = `-1023`. Keymaster64 найден как built-in (`app_id=1`), ключ и
+  `0x30 SET_KEY_DATA` доставляются, но storage не включают. Параметры
+  загрузки TA (`mdt_len`) TZ отвергает (`-22`); принимается только
+  плоский образ с `mdt_len=0`. Остался TEE-storage; AP/HAL-слой закрыт.
+  Userspace-путь: `tools/hal-port/sileadrun.cpp` (захват 64×64 через
+  shim/memfd) и `tools/hal-port/fp-match.py` (NCC ±8 px, enroll/verify).
+  Захват структурно работает, но `0x52` отдаёт статичную тестовую
+  картинку, `0x23` = `-1001`; live-кадр ещё не получен (HAL auth 0x02
+  снимает, но `set_dump_path` файлов не пишет). Детали:
   `docs/FINGERPRINT-STORAGE-PORT.md`, `tools/hal-port/`.
+  Если после helper-сессий телефон ушёл в `adb offline` — сброс
+  Power+Volume Down → fastboot, затем `set_active a` (Android) или `b`
+  (Ubuntu).
 - **q6voice / голосовые звонки (2026-12-04):** стек из
   `pulpoff/linux-surya` (7.2.10) в 7.3.5: `q6cvp/q6cvs/q6mvm/`
   `q6voice-common/q6voice/q6voice-dai`, APR-сервисы `0x09/0x0A/0x0B`,
