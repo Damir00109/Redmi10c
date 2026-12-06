@@ -22,6 +22,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 /* ---- /dev/qseecom-fp UAPI (copied from drivers/misc/qseecom_fp.c) ---- */
@@ -399,10 +400,23 @@ int QSEECom_send_modified_cmd(struct QSEECom_handle *handle, void *send_buf,
 	int fd = -1;
 
 	if (send_buf)
-		dlen = ((uint32_t *)send_buf)[3];	/* req[12] */
+		dlen = ((uint32_t *)send_buf)[3];	/* fallback only */
 	if (ihandle) {
 		/* The HAL passes an ion handle/struct; try fd at +0. */
 		fd = *(int *)ihandle;
+	}
+	if (fd >= 0) {
+		/*
+		 * Vendor QSEECom_send_modified_cmd has no data-length
+		 * argument: the kernel maps the ION/dma-buf and uses its
+		 * size.  Take the length from the fd, not from the request
+		 * (send_buf[3] is a command field, e.g. the template id for
+		 * 0x1c, and used to truncate 93 KB templates to 2 bytes).
+		 */
+		struct stat st;
+
+		if (!fstat(fd, &st) && st.st_size > 0)
+			dlen = (uint32_t)st.st_size;
 	}
 	fprintf(stderr,
 		"qseecom-shim: SEND_MOD cmd=0x%x slen=%u rlen=%u dlen=%u "

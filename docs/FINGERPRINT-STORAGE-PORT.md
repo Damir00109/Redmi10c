@@ -151,3 +151,67 @@ secure-БД, а не из AP-файла.
 - файлы AP-стороны уже готовы: `silead.tpl` (id `0x7f98b44f`,
   93184 Б) + `f7f98b44f.dat` в `/lib/firmware/fp`, HAL-пути
   `/data/vendor_de/0/fpdata`, `/data/silead/fp`, `/data/system/silead`.
+
+## 2026-12-06 (продолжение): шаблон доходит до TA, но TA его игнорирует
+
+Stock-HAL с устройства (`/vendor/lib64/libsl_fp_impl.so`) **байт-в-байт
+совпадает** с LOS-блобом (md5 `bef0da0a…`), так что версия HAL ни при чём.
+
+### Формат `silead.tpl`
+
+`silfp_storage_get_idlist` → загрузчик (0x40e80) принимает только два
+размера файла: **1016** (`0x3f8`, текущий формат) и **972** (`0x3cc`,
+старый). Android-файл — **980** байт (972-структура + 8 байт), этот
+загрузчик считает его невалидным: база обнуляется, `f<id>.dat` не
+читается, и HAL уходит в ветку «пустая БД» (`0x1c` с id 0).
+
+Скрипт `tools/hal-port/make-tpl1016.py` пересобирает 980-байтный файл в
+1016-байтный формат (те же записи + пересчитанная контрольная сумма по
+алгоритму HAL: сумма чётных + сумма нечётных байт по 0..0x3f3, fold
+16 бит, инверсия, u32 @0x3f4). С ним HAL:
+
+```
+read silead.tpl (1016)                      ok
+open f7f98b44f.dat                          ok
+0x1c LOAD_TEMPLATE dlen=94208               rsp[4]=0
+     sb[3]=0x16c08 (len), sb[4]=0x7f98b44f (id)
+0x1c LOAD_TEMPLATE dlen=4096 (empty path)   rsp[4]=0
+```
+
+То есть **полный шаблон с AP-стороны теперь доставляется в TA**.
+
+### Почему auth всё равно `-1023`
+
+TA-функция `fp_impl_load_template` (0xbb8c) сначала вызывает 0xd7b4 —
+это `ctx[0x1b4] & 1`, флаг `use_extern_template_buf`. Если он 0, а
+`fp_storage_normal_style()` тоже 0, функция возвращает 0, **не вызывая
+`silfp_algo_auth_add_tpl`** (0x19368). Оба флага в нашей сессии нулевые.
+
+Enroll-путь (после патча HAL, см. ниже) проходит все 12 шагов
+(`0x02 CAPTURE` + `0x08 step`, финальный `rsp[4]=100`), но
+`0x09 ENROLL_END` возвращает **-1016**, и `AUTH_STEP (0x05)` в той же
+сессии остаётся `-1023`: шаблон в auth-DB не попадает, потому что
+финализация enroll тоже упирается в storage.
+
+`0x36 UPDATE_CFG` с актуальным Android-конфигом (md5 `2eda3787…`,
+19993 Б) стабильно возвращает `-1013`.
+
+### Патчи HAL (chroot)
+
+`tools/hal-port/patch-hal.sh` применяет два патча к
+`libsl_fp_impl.so`:
+
+1. `0x3f6c4` — пропустить ION-ioctl (memfd);
+2. `0x2ca20` — пропустить проверку keymaster-challenge в
+   `silfp_enroll_enroll` (без keymaster-TA enroll иначе сразу падает).
+
+После этого `authcall enrollauth` доходит до 12 шагов enroll, но
+финальный `0x09` — `-1016`.
+
+### Итог
+
+AP/HAL-слой закрыт полностью: QSEECom, ION, dev, worker, notify,
+загрузка `.dat`, доставка шаблона в TA. Оставшийся барьер — **TA
+storage/REE** (`fp_storage_normal_style`/`use_extern_template_buf`),
+который нельзя включить с AP без реверса TEE-протокола; патч TA
+исключён — образ подписан.

@@ -195,3 +195,19 @@ TA-storage-блокер, что и в `ta-load`: `0x1c` в этой сессии
 успешный no-op, база шаблонов в TA недоступна
 (`fp_storage_normal_style()==0`). Подробности и что осталось —
 `docs/FINGERPRINT-STORAGE-PORT.md`.
+
+### 2026-12-06 (продолжение): tpl 1016, enroll, финальный барьер
+
+- `make-tpl1016.py` пересобирает 980-байтный Android-`silead.tpl` в
+  1016-байтный формат, который понимает загрузчик HAL. После этого HAL
+  читает `f<id>.dat` и шлёт `0x1c` с полным шаблоном (dlen 94208,
+  `sb[4]` = id).
+- `patch-hal.sh` применяет два патча: ION-ioctl и проверка
+  keymaster-challenge в enroll.
+- `authcall enrollauth <secs> <path>`: enroll → (через 45 с) auth в той
+  же TA-сессии.
+- Итог: enroll проходит 12 шагов (`0x08` → 100), но `0x09` = `-1016`;
+  `0x05 AUTH_STEP` = `-1023`. TA игнорирует AP-шаблон, пока
+  `ctx[0x1b4]` (extern) и `fp_storage_normal_style` равны 0. Это
+  TEE-storage, с AP не включается; подробности в
+  `docs/FINGERPRINT-STORAGE-PORT.md`.

@@ -51,7 +51,17 @@ int ion_alloc_fd(int fd, size_t len, size_t align, unsigned int heap_mask,
 		if (ftruncate(f, (off_t)len) < 0) { write(2, "ion-shim: ftrunc fail\n", 22); close(f); return -1; }
 		for (i = 0; i < 16 && v; i++) { t[i] = "0123456789abcdef"[v & 0xf]; v >>= 4; }
 		(void)n; (void)b; (void)t;
-		write(2, "ion-shim: ok fd\n", 16);
+		{
+			char line[64] = "ion-shim: ok fd size=0x";
+			int k, n2 = 24;
+			unsigned long x = (unsigned long)len;
+			char hx[16];
+
+			for (k = 15; k >= 0; k--) { hx[k] = "0123456789abcdef"[x & 0xf]; x >>= 4; }
+			for (k = 0; k < 16; k++) line[n2++] = hx[k];
+			line[n2++] = '\n';
+			write(2, line, (size_t)n2);
+		}
 	}
 	*handle_fd = f;
 	return 0;
