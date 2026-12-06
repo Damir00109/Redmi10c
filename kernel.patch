@@ -5341,7 +5341,7 @@ index eebbc6de2..d42fcbc04 100644
  
  	ret = qcom_cc_really_probe(&pdev->dev, &gpucc_sm6375_desc, regmap);
 diff --git a/drivers/firmware/qcom/qcom_scm.c b/drivers/firmware/qcom/qcom_scm.c
-index 3eaa4c9cc..d88a78964 100644
+index 3eaa4c9cc..44a3aa3e8 100644
 --- a/drivers/firmware/qcom/qcom_scm.c
 +++ b/drivers/firmware/qcom/qcom_scm.c
 @@ -119,6 +119,15 @@ enum qcom_scm_qseecom_tz_cmd_app {
@@ -5360,21 +5360,24 @@ index 3eaa4c9cc..d88a78964 100644
  enum qcom_scm_qseecom_tz_cmd_info {
  	QSEECOM_TZ_CMD_INFO_VERSION		= 3,
  };
-@@ -2295,6 +2304,86 @@ int qcom_scm_qseecom_app_send(u32 app_id, void *req, size_t req_size,
+@@ -2295,6 +2304,89 @@ int qcom_scm_qseecom_app_send(u32 app_id, void *req, size_t req_size,
  }
  EXPORT_SYMBOL_GPL(qcom_scm_qseecom_app_send);
  
 +/**
 + * qcom_scm_qseecom_app_load() - Load a QSEE app image into the secure world.
-+ * @img:      TA image (TZ memory), laid out at the ELF segment offsets.
++ * @img:      TA image (TZ memory): .mdt followed by b00..bNN.
 + * @img_len:  Size of the image.
++ * @mdt_len:  Size of the .mdt part (vendor qseecom passes it; TZ uses it
++ *            to locate the manifest and the appended segments).
 + *
 + * Issues APP_START with the image's physical address.  On success the app
 + * becomes available to qcom_scm_qseecom_app_get_id().
 + *
 + * Return: Zero on success, nonzero on failure.
 + */
-+int qcom_scm_qseecom_app_load(void *img, size_t img_len, u32 *app_id)
++int qcom_scm_qseecom_app_load(void *img, size_t img_len, size_t mdt_len,
++			      u32 *app_id)
 +{
 +	struct qcom_scm_qseecom_resp res = {};
 +	struct qcom_scm_desc desc = {};
@@ -5388,14 +5391,14 @@ index 3eaa4c9cc..d88a78964 100644
 +	desc.cmd = QSEECOM_TZ_CMD_APP_START;
 +	desc.arginfo = QCOM_SCM_ARGS(3, QCOM_SCM_VAL, QCOM_SCM_VAL,
 +				     QCOM_SCM_VAL);
-+	desc.args[0] = 0;	/* mdt_len: the vendor loader passes 0 */
++	desc.args[0] = mdt_len;
 +	desc.args[1] = img_len;
 +	desc.args[2] = img_phys;
 +
 +	status = qcom_scm_qseecom_call(&desc, &res);
 +
-+	pr_info("qseecom: APP_START img_len=%zu phys=%pa status=%d result=0x%llx resp_type=0x%llx data=0x%llx\n",
-+		img_len, &img_phys, status, res.result, res.resp_type, res.data);
++	pr_info("qseecom: APP_START mdt_len=%zu img_len=%zu phys=%pa status=%d result=0x%llx resp_type=0x%llx data=0x%llx\n",
++		mdt_len, img_len, &img_phys, status, res.result, res.resp_type, res.data);
 +
 +	if (status)
 +		return status;
@@ -5447,7 +5450,7 @@ index 3eaa4c9cc..d88a78964 100644
  /*
   * We do not yet support re-entrant calls via the qseecom interface. To prevent
   + any potential issues with this, only allow validated machines for now.
-@@ -2335,6 +2424,7 @@ static const struct of_device_id qcom_scm_qseecom_allowlist[] __maybe_unused = {
+@@ -2335,6 +2427,7 @@ static const struct of_device_id qcom_scm_qseecom_allowlist[] __maybe_unused = {
  	{ .compatible = "qcom,x1e80100-crd" },
  	{ .compatible = "qcom,x1e80100-qcp" },
  	{ .compatible = "qcom,x1p42100-crd" },
@@ -14590,10 +14593,10 @@ index 000000000..06e372ba1
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/misc/qseecom_fp.c b/drivers/misc/qseecom_fp.c
 new file mode 100644
-index 000000000..a99e0cecd
+index 000000000..37de5d87c
 --- /dev/null
 +++ b/drivers/misc/qseecom_fp.c
-@@ -0,0 +1,647 @@
+@@ -0,0 +1,648 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * qseecom_fp - minimal QSEECom client for the fingerprint TA experiments.
@@ -14625,7 +14628,7 @@ index 000000000..a99e0cecd
 +	__u64 name_ptr;
 +	__u64 img_ptr;
 +	__u32 app_id;
-+	__u32 reserved;
++	__u32 mdt_len;
 +};
 +
 +struct qseecom_fp_send_req {
@@ -14768,7 +14771,8 @@ index 000000000..a99e0cecd
 +		goto out_img;
 +	}
 +
-+	ret = qcom_scm_qseecom_app_load(img, req->img_len, &app_id);
++	ret = qcom_scm_qseecom_app_load(img, req->img_len, req->mdt_len,
++					&app_id);
 +	if (ret) {
 +		/*
 +		 * The app may already be loaded (APP_START then fails): fall
@@ -20747,24 +20751,25 @@ index 000000000..3c6552bd2
 +
 +#endif /* __DT_BINDINGS_Q6_VOICE_H__ */
 diff --git a/include/linux/firmware/qcom/qcom_scm.h b/include/linux/firmware/qcom/qcom_scm.h
-index 5747bd191..60fa6526e 100644
+index 5747bd191..50b02f8b0 100644
 --- a/include/linux/firmware/qcom/qcom_scm.h
 +++ b/include/linux/firmware/qcom/qcom_scm.h
-@@ -172,6 +172,8 @@ int qcom_scm_shm_bridge_delete(u64 handle);
+@@ -172,6 +172,9 @@ int qcom_scm_shm_bridge_delete(u64 handle);
  int qcom_scm_qseecom_app_get_id(const char *app_name, u32 *app_id);
  int qcom_scm_qseecom_app_send(u32 app_id, void *req, size_t req_size,
  			      void *rsp, size_t rsp_size);
-+int qcom_scm_qseecom_app_load(void *img, size_t img_len, u32 *app_id);
++int qcom_scm_qseecom_app_load(void *img, size_t img_len, size_t mdt_len,
++			      u32 *app_id);
 +int qcom_scm_qseecom_app_shutdown(u32 app_id);
  
  #else /* CONFIG_QCOM_QSEECOM */
  
-@@ -187,6 +189,17 @@ static inline int qcom_scm_qseecom_app_send(u32 app_id,
+@@ -187,6 +190,17 @@ static inline int qcom_scm_qseecom_app_send(u32 app_id,
  	return -EINVAL;
  }
  
 +static inline int qcom_scm_qseecom_app_load(void *img, size_t img_len,
-+					    u32 *app_id)
++					    size_t mdt_len, u32 *app_id)
 +{
 +	return -EINVAL;
 +}

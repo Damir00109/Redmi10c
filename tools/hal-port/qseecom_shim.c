@@ -32,7 +32,7 @@ struct fp_load_req {
 	uint64_t name_ptr;
 	uint64_t img_ptr;
 	uint32_t app_id;
-	uint32_t reserved;
+	uint32_t mdt_len;
 };
 
 struct fp_send_req {
@@ -137,8 +137,16 @@ static void *read_file(const char *path, size_t *len)
 	return buf;
 }
 
+/*
+ * Vendor qseecom image layout (drivers/misc/qseecom.c
+ * __qseecom_get_fw_data): the image is the .mdt file followed by every
+ * .bNN blob appended contiguously; TZ gets mdt_len so it can find the
+ * manifest and the segment table.  The mainline qcom_scm loader used to
+ * pass mdt_len=0 and place segments at p_offset, which loads the TA but
+ * may leave it without its manifest permissions (e.g. secure storage).
+ */
 static int build_ta(const char *dir, const char *name, void **imgp,
-		    size_t *lenp)
+		    size_t *lenp, size_t *mdt_lenp)
 {
 	char path[512];
 	uint8_t *mdt, *img;
@@ -168,6 +176,8 @@ static int build_ta(const char *dir, const char *name, void **imgp,
 		phentsize = eh->e_phentsize;
 		phnum = eh->e_phnum;
 	}
+
+	img_len = mdt_len;
 	for (i = 0; i < phnum; i++) {
 		uint64_t off, fsz;
 
@@ -190,6 +200,8 @@ static int build_ta(const char *dir, const char *name, void **imgp,
 		free(mdt);
 		return -1;
 	}
+	/* Full .mdt at offset 0 (manifest lives there), then segments at p_offset. */
+	memcpy(img, mdt, mdt_len);
 	for (i = 0; i < phnum; i++) {
 		uint64_t off, fsz;
 		void *seg;
@@ -221,6 +233,7 @@ static int build_ta(const char *dir, const char *name, void **imgp,
 	free(mdt);
 	*imgp = img;
 	*lenp = img_len;
+	*mdt_lenp = mdt_len;
 	return 0;
 }
 
@@ -248,7 +261,7 @@ int QSEECom_start_app(struct QSEECom_handle **handle, const char *path,
 	struct fp_load_req req;
 	struct QSEECom_handle *h;
 	void *img = NULL;
-	size_t img_len = 0;
+	size_t img_len = 0, mdt_len = 0;
 	int ret;
 
 	fprintf(stderr, "qseecom-shim: start_app path=%s name=%s sb=%u\n",
@@ -259,7 +272,7 @@ int QSEECom_start_app(struct QSEECom_handle **handle, const char *path,
 	if (open_fp())
 		return -1;
 
-	if (build_ta(path, app_name, &img, &img_len)) {
+	if (build_ta(path, app_name, &img, &img_len, &mdt_len)) {
 		/*
 		 * No .mdt on the AP: try an already-loaded (built-in) TEE
 		 * app, e.g. keymaster64/keymaster.  APP_LOOKUP returns the
@@ -281,6 +294,12 @@ int QSEECom_start_app(struct QSEECom_handle **handle, const char *path,
 		memset(&req, 0, sizeof(req));
 		req.name_len = strlen(app_name);
 		req.img_len = (uint32_t)img_len;
+		/*
+		 * This TZ only accepts mdt_len = 0 with the flat
+		 * (p_offset) layout for sileadta; the vendor's mdt_len
+		 * path returns -22 here.
+		 */
+		req.mdt_len = 0;
 		req.name_ptr = (uint64_t)(uintptr_t)app_name;
 		req.img_ptr = (uint64_t)(uintptr_t)img;
 		/* Shut down our own previous instance first (app_id file). */
