@@ -266,3 +266,16 @@ needs the correct dump command (`0x23 CAPTURE_IMG_RAW` returns `-1001`)
 or the HAL BMP dump (`silfp_bmp_get_img/save`) — the HAL auth flow
 captures a frame (`0x02` rsp=0) but does not write any dump file with
 `silfp_finger_set_dump_path`.
+
+### 2026-12-07: live-frame dump attempts
+
+- `authdump` reads the HAL's BMP globals (`base+0x64758/60/68/6c`)
+  immediately from the notify callback (1028/1023/1024), before the HAL
+  frees the capture.  Result: `img=0 w=0 h=0` — the auth path does not
+  populate this buffer.
+- `extdump` calls `silfp_ext_capture_image_test()` (and
+  `silfp_ext_test_image_test_init()`): the capture returns `-1018`, the
+  test init is rejected with `-1015`, buffer stays zero.
+- The 0x52 dump keeps returning the static test image; 0x23 = `-1001`.
+  The raw auth frame appears to exist only in TA memory (the HAL auth
+  step consumes it and frees its AP buffer).

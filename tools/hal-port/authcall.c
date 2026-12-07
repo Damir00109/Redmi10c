@@ -6,8 +6,15 @@
  * HAL sends (authenticated/failed/enroll/acquired/error).
  */
 #include <dlfcn.h>
+#include <link.h>
+
+/* bionic's unistd.h pulls in conflicting host headers; declare what we use */
+extern int open(const char *, int, ...);
+extern int close(int);
+extern long pread(int, void *, unsigned long, long);
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* unistd.h drags host glibc headers into this bionic build */
@@ -36,6 +43,98 @@ static const char *type_name(uint32_t t)
 }
 
 static volatile int enroll_done;
+static void *g_init_fn;
+static int g_dumped;
+
+/*
+ * The HAL keeps the last captured image in its .bss:
+ *   +0x64758  void *image data
+ *   +0x64760  u8 bits
+ *   +0x64768  u32 width
+ *   +0x6476c  u32 height
+ * (from silfp_ext_skt_capture_dump / silfp_bmp_get_img disassembly).
+ */
+static uintptr_t g_hal_base;
+
+static int hal_phdr_cb(struct dl_phdr_info *info, size_t size, void *data)
+{
+	(void)size;
+	(void)data;
+	if (!info->dlpi_name || !strstr(info->dlpi_name, "libsl_fp_impl.so"))
+		return 0;
+	for (int i = 0; i < info->dlpi_phnum; i++) {
+		const ElfW(Phdr) *ph = &info->dlpi_phdr[i];
+
+		if (ph->p_type != PT_LOAD)
+			continue;
+		if (0x64758 >= ph->p_vaddr &&
+		    0x64758 < ph->p_vaddr + ph->p_memsz) {
+			g_hal_base = info->dlpi_addr;
+			return 1;
+		}
+	}
+	return 0;
+}
+
+static long mem_read(int fd, void *buf, size_t len, uintptr_t addr)
+{
+	return pread(fd, buf, len, (long)addr);
+}
+
+static int dump_hal(void *init_fn, const char *path)
+{
+	unsigned char *base;
+	void *img = NULL;
+	uint32_t w = 0, h = 0;
+	uint8_t bits = 0;
+	int fd;
+	FILE *f;
+
+	(void)init_fn;
+	g_hal_base = 0;
+	dl_iterate_phdr(hal_phdr_cb, NULL);
+	if (!g_hal_base) {
+		printf("dump: HAL base not found\n");
+		return -1;
+	}
+	base = (unsigned char *)g_hal_base;
+	fd = open("/proc/self/mem", 0 /* O_RDONLY */);
+	if (fd < 0) {
+		printf("dump: cannot open /proc/self/mem\n");
+		return -1;
+	}
+	mem_read(fd, &img, sizeof(img), (uintptr_t)base + 0x64758);
+	mem_read(fd, &bits, sizeof(bits), (uintptr_t)base + 0x64760);
+	mem_read(fd, &w, sizeof(w), (uintptr_t)base + 0x64768);
+	mem_read(fd, &h, sizeof(h), (uintptr_t)base + 0x6476c);
+	printf("dump: base=%p img=%p w=%u h=%u bits=%u\n", base, img, w, h, bits);
+	if (!img || !w || !h || bits != 8) {
+		printf("dump: no 8-bit image\n");
+		close(fd);
+		return -1;
+	}
+	f = fopen(path, "wb");
+	if (!f) {
+		printf("dump: cannot open %s\n", path);
+		close(fd);
+		return -1;
+	}
+	{
+		unsigned char *buf = malloc((size_t)w * h);
+		long n = -1;
+
+		if (buf) {
+			n = mem_read(fd, buf, (size_t)w * h, (uintptr_t)img);
+			if (n == (long)((size_t)w * h))
+				fwrite(buf, 1, (size_t)w * h, f);
+			free(buf);
+		}
+		printf("dump: image read=%ld\n", n);
+	}
+	fclose(f);
+	close(fd);
+	return 0;
+}
 
 static void notify_cb(void *p)
 {
@@ -51,6 +150,12 @@ static void notify_cb(void *p)
 		enroll_done = 1;
 		printf("ENROLL_DONE\n");
 	}
+	if (n->type == 1 && !g_dumped &&
+	    (n->result == 1028 || n->result == 1023 || n->result == 1024)) {
+		g_dumped = 1;
+		printf("notify %u: dumping HAL image now\n", n->result);
+		dump_hal(g_init_fn, "/tmp/hal.raw");
+	}
 	fflush(stdout);
 }
 
@@ -65,12 +170,16 @@ int main(int argc, char **argv)
 	int (*enroll)(void *, uint32_t, uint32_t);
 	int (*post_enroll)(void);
 	int (*set_dump)(const char *);
+	int (*ext_cap)(int, uint8_t *, uint8_t *);
+	int (*test_init)(uint8_t, uint8_t, uint8_t);
 	static uint8_t buf[1024];
 	int r, secs = 300, argi = 1;
 	const char *mode = "auth", *path = NULL;
 
 	if (argc > 1 && (!strcmp(argv[1], "enroll") ||
-			 !strcmp(argv[1], "enrollauth"))) {
+			 !strcmp(argv[1], "enrollauth") ||
+			 !strcmp(argv[1], "authdump") ||
+			 !strcmp(argv[1], "extdump"))) {
 		mode = argv[1];
 		argi = 2;
 	}
@@ -97,12 +206,15 @@ int main(int argc, char **argv)
 	enroll = (void *)dlsym(h, "silfp_finger_enroll");
 	post_enroll = (void *)dlsym(h, "silfp_finger_post_enroll");
 	set_dump = (void *)dlsym(h, "silfp_finger_set_dump_path");
+	ext_cap = (void *)dlsym(h, "silfp_ext_capture_image_test");
+	test_init = (void *)dlsym(h, "silfp_ext_test_image_test_init");
 	if (!init || !set_cb || !auth) {
 		printf("dlsym failed\n");
 		return 2;
 	}
 
 	r = init();
+	g_init_fn = (void *)init;
 	printf("init=%d\n", r);
 	fflush(stdout);
 	if (r)
@@ -120,6 +232,17 @@ int main(int argc, char **argv)
 		fflush(stdout);
 	}
 	memset(buf, 0, sizeof(buf));
+	if (!strcmp(mode, "extdump")) {
+		uint8_t q1 = 0, q2 = 0;
+		int ir = test_init ? test_init(1, 0, 0) : -1;
+		int er = ext_cap ? ext_cap(1, &q1, &q2) : -1;
+
+		printf("test_init=%d\n", ir);
+
+		printf("extcap=%d q=%u/%u\n", er, q1, q2);
+		dump_hal((void *)init, "/tmp/hal.raw");
+		return 0;
+	}
 	if (!strcmp(mode, "enrollauth")) {
 		int i;
 
@@ -146,6 +269,12 @@ int main(int argc, char **argv)
 	} else {
 		r = auth(buf, sizeof(buf));
 		printf("auth=%d (waiting %d s for one finger)\n", r, secs);
+		fflush(stdout);
+		if (!strcmp(mode, "authdump")) {
+			sleep(secs);
+			dump_hal((void *)init, "/tmp/hal.raw");
+			return 0;
+		}
 	}
 	fflush(stdout);
 
