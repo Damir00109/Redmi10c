@@ -30,6 +30,16 @@ TAR="$CACHE/ubuntu-26.04-server-cloudimg-arm64-root.tar.xz"
 
 mkdir -p "$OUT" "$LOG"
 
+# The chroot apt step mounts proc/sys/devpts inside the extracted tree; if
+# they are left mounted, the next run cannot rm -rf $RF and a plain
+# chown/rsync trips over /proc.  Always unmount on exit.
+cleanup() {
+  sudo umount "$RF/dev/pts" 2>/dev/null || true
+  sudo umount "$RF/sys" 2>/dev/null || true
+  sudo umount "$RF/proc" 2>/dev/null || true
+}
+trap cleanup EXIT
+
 if [ ! -f "$TAR" ]; then
   echo "Missing $TAR" >&2
   echo "Download: curl -L -o $TAR \\" >&2
@@ -313,7 +323,7 @@ sudo touch "$RF/etc/cloud/cloud-init.disabled"
 sudo rm -f "$RF/etc/systemd/system/multi-user.target.wants/rain-wifi-nm.service" 2>/dev/null || true
 
 sudo chroot "$RF" bash -c '
-systemctl enable rain-stable-boot.service usb-adb-gadget.service usb-adb-resume.service rain-sensor-resume.service rain-sensor-suspend.service rain-bt-suspend.service rain-bt-resume.service rain-bt-recover.timer rain-modem-enable.timer rain-cellular.timer rain-wifi-regdom.service rain-wifi-regdom-save.timer rain-nfc-unblock.service adbd.service getty@tty1.service 2>/dev/null || true
+systemctl enable rain-stable-boot.service usb-adb-gadget.service usb-adb-resume.service rain-sensor-resume.service rain-sensor-suspend.service rain-bt-unblock.service rain-bt-suspend.service rain-bt-resume.service rain-bt-recover.timer rain-modem-enable.timer rain-cellular.timer rain-wifi-regdom.service rain-wifi-regdom-save.timer rain-nfc-unblock.service adbd.service getty@tty1.service 2>/dev/null || true
 # RTC time registers are not writable by the AP (SPMI APID owner != AP);
 # rtc-clock restores system time from the running RTC counter and saves
 # (epoch, counter) every 5 min.

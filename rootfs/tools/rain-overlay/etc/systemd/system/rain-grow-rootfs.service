@@ -1,16 +1,18 @@
 [Unit]
 Description=Grow the root filesystem to the size of the cust partition
+# Run in the sysinit phase, before any multi-user service can fill the
+# 1.8 GiB flashed image (rsyslog/journal would otherwise hit ENOSPC).
 DefaultDependencies=no
-After=local-fs.target
-ConditionPathExists=/dev/disk/by-partlabel/cust
+After=systemd-remount-fs.service systemd-udevd.service
+Before=local-fs.target
+Wants=systemd-remount-fs.service
 
 [Service]
 Type=oneshot
-# The flashed image is smaller than the cust partition (currently ~19 GiB).
-# resize2fs can grow ext4 online while the root is mounted; a no-op when the
-# filesystem already fills the partition.
-ExecStart=-/sbin/resize2fs /dev/disk/by-partlabel/cust
+# The helper waits for /dev/disk/by-partlabel/cust (falls back to /dev/sda8)
+# and runs resize2fs, which is a no-op once the fs fills the partition.
+ExecStart=/usr/local/sbin/rain-grow-rootfs.sh
 RemainAfterExit=yes
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=local-fs.target

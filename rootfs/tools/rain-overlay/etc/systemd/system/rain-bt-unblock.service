@@ -1,0 +1,12 @@
+[Unit]
+Description=Unblock and power on the QCA Bluetooth adapter
+After=bluetooth.service
+Wants=bluetooth.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rain-bt-unblock.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
