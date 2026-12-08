@@ -64,10 +64,13 @@ suspend/resume, **сенсоры** (SSC: акселерометр/свет/proxi
 primary-GW provisioning), **динамический APN** для любого оператора,
 NetworkManager, **NFC** (SN100U, чтение MIFARE Classic 1K), **камеры**
 (S5KJN1 50 МП и Hi556, RAW10 через CAMSS), **GPS-стек** (движок в модеме, MM
-Location + `gnss-share`, A-GPS-бандл). Не работает: сканер отпечатков, голос/SMS
-(не тестировались; аудио звонка требует `q6voice`), GPS-фикс без обзора неба,
-полный PDC-импорт carrier-конфигов. Детали — `STATUS.md` и
-`docs/PDC-CARRIER-CONFIGS.md`.
+Location + `gnss-share`, A-GPS-бандл), **голос** (q6voice: downlink проверен
+живым звонком, uplink починен и ждёт живого теста). Ограничения: сканер
+отпечатков — экспериментальная ветка (AP-драйвер + порт вендорского HAL есть,
+но TA-storage и живой кадр не побеждены, в релизный образ ничего не добавлено),
+SMS/HFP не тестировались, GPS-фикс требует обзора неба, полный PDC-импорт
+carrier-конфигов не работает на этой прошивке. Детали — `STATUS.md`,
+`docs/FINGERPRINT-STORAGE-PORT.md` и `docs/PDC-CARRIER-CONFIGS.md`.
 
 ## Что внутри
 
@@ -179,10 +182,20 @@ cd Redmi10c
 
 Телефон должен быть в fastboot. **Важно:** active slot должен быть `b`, иначе Android-dtbo из активного слота наложится на mainline DTB и загрузка сломается.
 
+На текущем ABL `fastboot boot` перестал принимать образы
+(`Failed to load/authenticate boot image: Load Error`). Рабочий цикл —
+прошить наш образ в `boot_b` и переключить слот; Android на слоте `A`
+остаётся нетронутым:
+
 ```bash
+fastboot flash boot_b rootfs/out/boot-linux.img
 fastboot set_active b
-fastboot boot out/boot-display-console-rescue.img
+fastboot reboot
 ```
+
+Разово (если ABL снова начнёт принимать): `fastboot set_active b && fastboot boot <img>`.
+Rescue-образ (`out/boot-display-console-rescue.img`) грузится так же, но
+без rootfs — только консоль.
 
 ## Подключение к shell
 
