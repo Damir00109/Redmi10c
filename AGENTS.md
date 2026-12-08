@@ -8,13 +8,13 @@
   `Generated with …`, `Co-Authored-By:` ботов и подобных трейлеров. Коммитить с
   `git -c user.name=Damir00109 -c user.email=internet00109@gmail.com commit`.
 - Все зависимости сборки на месте: `aarch64-linux-gnu-gcc`, `adb`, `fastboot`, `mkbootimg`, `cpio`, `zstd`, `make`, `python3`.
-- `out/` отсутствует — чистый клон, полная сборка с нуля через `./build.sh` (клонирует linux `v7.1.5`, busybox, tinyalsa, mkbootimg).
+- `out/` — локальные исходники/сборка (в git не входит). Полная сборка с нуля — `./build.sh` (клонирует Linux `v7.3`, busybox, tinyalsa, mkbootimg).
 
 ## Структура репозитория
 
 Репозиторий: https://github.com/Damir00109/Redmi10c — bring-up mainline-ядра на Xiaomi Redmi 10C (`fog`/`rain`, Qualcomm SM6225 «Khaje»).
 
-- **`kernel` (текущая ветка)** — НОВОЕ чистое дерево (orphan-история, 31 коммит, 68 файлов): `kernel.patch` поверх Linux 7.1.5, `kernel.config`, минимальный initramfs, `build.sh`, доки в `docs/`. Общей истории с `main` НЕТ (merge-base отсутствует).
+- **`v7.3.0` (текущая ветка)** — основное дерево: `kernel.patch` поверх Linux 7.3, `kernel.config`, initramfs, `build.sh`, полный Ubuntu-rootfs (`rootfs/`) и доки в `docs/`. Общей истории с `main` НЕТ (merge-base отсутствует).
 - **`main`** — СТАРОЕ дерево (295 файлов): полный Ubuntu rootfs-overlay (`ubuntu/`, OpenRC, Plasma Mobile), `notes/` с логами bring-up, `patches/`, `configs/`, скрипты бэкапа. Там живёт история всей работы (Wi-Fi, BT, UFS, модем, сенсоры, десктоп).
 - `feature/wifi-stable-bringup`, `fix/sm6225-ufs-memory-stability` — старые ветки от `main`.
 
@@ -34,7 +34,7 @@
   Ubuntu, при сбое ABL откатывается на A, так что это безопасно.
 
 
-- `./build.sh` — полный цикл: clone linux v7.1.5 → kernel.patch → Image.gz + dtbs → busybox initramfs (zstd) → `out/boot-display-console-rescue.img`.
+- `./build.sh` — полный цикл: clone linux v7.3 → kernel.patch → Image.gz + dtbs → busybox initramfs (zstd) → `out/boot-display-console-rescue.img`. Модули — отдельно (`make … modules modules_install`, см. ниже).
 - `tools/fetch-firmware.sh` — скачивает проприетарные блобы из релиза `firmware-2026.09.25` (firmware/ + vendor-qcom/ для hexagonrpcd).
 - `tools/build-hexagonrpcd.sh` / `tools/build-libssc.sh` / `tools/build-iio-sensor-proxy.sh` — собирают userspace SSC (`hexagonrpcd` 0.5.0 и `ssccli`/`libssc` 0.4.4) из исходников в `sensors/bin` + `sensors/lib-glibc`; оба бинарника glibc, поэтому musl-рантайм после них удаляется. Требуют `meson`/`ninja`, aarch64-пакеты `libglib2.0-dev`, `libqmi-glib-dev`, `libprotobuf-c-dev` и ядерный UAPI `misc/fastrpc.h`. Третий собирает `iio-sensor-proxy` 3.9 с SSC-бэкендом (заменяет `rain-sensor-bridge.py`). Детали — `docs/SENSORS-SSC.md`.
 - `tools/rebuild-rescue.sh` — быстрая пересборка в уже настроенном дереве (initramfs через `zstd -19`, как build.sh — 2026-10-17).
@@ -64,8 +64,8 @@ AF/VCM без доступа к питанию.
 - `build-rootfs.sh` — проверен, работает (binfmt qemu-aarch64 с флагом F, qemu копировать не нужно).
 - `cache/` — cloudimg rootfs tarball скачан. `tools/rain-overlay` + `pivot-init` извлечены из ветки `main`.
 - `out/linux_rootfs.sparse.img` (~1.6G) — flash: `fastboot flash cust ... && fastboot continue`.
-- Модули ядра: `make ... O=<abs path> modules` + `modules_install INSTALL_MOD_PATH=out/build/linux-7.1.5` → lib/modules/`7.1.5-dirty` (O= требует АБСОЛЮТНЫЙ путь). Wi-Fi/ath10k/сенсоры и наш ADSP — built-in (`=y`): ADSP идёт через `qcom_q6v5_pas` (`auto_boot=true`), а `QCOM_Q6V5_ADSP=m` — драйвер для других SoC и в цепочке не участвует. С 2026-10-18 `QCOM_FASTRPC=y`: в userspace не осталось ни одного `modprobe`.
-- Rootfs на systemd (как старая рабочая сборка). На устройстве сейчас OpenRC — overlay для него в git нет, восстанавливать с устройства или из релиза `v2026.09.06-final`.
+- Модули ядра: `make ... O=<abs path> modules` + `modules_install INSTALL_MOD_PATH=out/build/linux-7.3` → lib/modules/`7.3.0-dirty` (O= требует АБСОЛЮТНЫЙ путь). Wi-Fi/ath10k/сенсоры и наш ADSP — built-in (`=y`): ADSP идёт через `qcom_q6v5_pas` (`auto_boot=true`), а `QCOM_Q6V5_ADSP=m` — драйвер для других SoC и в цепочке не участвует. С 2026-10-18 `QCOM_FASTRPC=y`: в userspace не осталось ни одного `modprobe`.
+- Rootfs на systemd; overlay — в git (`rootfs/tools/rain-overlay`), OpenRC-вариант больше не используется.
 
 ## Ubuntu-образ: вылизанное состояние (2026-10-10)
 

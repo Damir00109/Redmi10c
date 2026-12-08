@@ -38,20 +38,19 @@ sudo apt install git make python3 cpio gzip xz-utils zstd rsync \
 # 2. закрытые прошивки + sensors (hexagonrpcd/musl) — из GitHub-релиза
 tools/fetch-firmware.sh
 
-# 3. ядро: clone linux v7.3 -> kernel.patch -> Image.gz+DTB -> rescue boot.img
-./build.sh
+# 3. полный релиз одной командой: ядро -> rescue -> модули -> rootfs -> dist/
+tools/build-release.sh
 
-# 4. Ubuntu-rootfs (тяжело: apt в chroot) -> out/linux_rootfs.sparse.img
-REDMI=$PWD ./rootfs/build-rootfs.sh
-
-# 5. прошивка: rootfs в cust, boot-образ в boot_b (Android на слоте A цел)
-fastboot flash cust out/linux_rootfs.sparse.img
-fastboot flash boot_b out/boot-linux.img && fastboot set_active b && fastboot reboot
+# 4. прошивка: rootfs в cust, boot-образ в boot_b (Android на слоте A цел)
+fastboot flash boot_b rootfs/out/boot-linux.img
+fastboot flash cust   rootfs/out/linux_rootfs.img
+fastboot set_active b && fastboot reboot
 ```
 
-Быстрая пересборка ядра — `tools/rebuild-rescue.sh`; загрузка + проверка —
-`tools/boot-and-check.sh`. Переключение слотов: из Ubuntu `qbootctl -s a|b`,
-из Android `setprop sys.powerctl reboot,bootloader` → `fastboot set_active b`.
+Отдельные шаги и приёмка описаны в `docs/RELEASE-CHECKLIST.md`. Быстрая
+пересборка ядра — `tools/rebuild-rescue.sh`; переключение слотов: из Ubuntu
+`qbootctl -s a|b`, из Android `setprop sys.powerctl reboot,bootloader` →
+`fastboot set_active b`.
 
 ## Что уже работает (кратко)
 
@@ -81,6 +80,7 @@ carrier-конфигов не работает на этой прошивке. �
 | `initramfs/display-console-rescue-init` | Initramfs: shell на экране (`/dev/console`) и через USB ACM (`/dev/ttyGS0`), без rootfs |
 | `initramfs/busybox.config` | Конфиг для статической сборки busybox под aarch64 |
 | `build.sh` | Один скрипт: clone → patch → build kernel → build initramfs → pack boot image |
+| `tools/build-release.sh` | Полный релиз одной командой: ядро + rescue → модули → rootfs → `boot-linux.img` → `dist/` с sha256 |
 | `rootfs/build-rootfs.sh` | Ubuntu 26.04 rootfs: apt в chroot (qemu binfmt) → пользователи → `rain-overlay` → `rain-loc-tool` → ext4 + sparse |
 | `rootfs/pivot-init` | initramfs: монтирует `PARTLABEL=cust` и делает `switch_root` в Ubuntu |
 | `rootfs/tools/rain-overlay/` | systemd-юниты и скрипты: `rain-stable-boot`, `rain-bt`, `sensors-setup` + `hexagonrpcd-*`, `rain-gps` + `gnss-share`/`gnss-keepalive`, `uim-provision`/`uim-hotplug`, `qcom-firmware-stage`, netplan, udev-правила |
@@ -90,7 +90,9 @@ carrier-конфигов не работает на этой прошивке. �
 
 ## Проверено на устройстве
 
-Проверенный локальный образ `out/boot-display-console-rescue.img`:
+Проверенный локальный образ `out/boot-display-console-rescue.img`
+(на текущем ABL грузится через `fastboot flash boot_b` + `set_active b`,
+см. «Загрузка на телефон»):
 - Загружается временно через `fastboot boot ...` (без постоянной прошивки).
 - Поднимает USB gadget ACM (`/dev/ttyACM0` на хосте).
 - Shell отвечает через `screen /dev/ttyACM0 115200` (при первом подключении может потребоваться `Ctrl-C` для получения приглашения).
