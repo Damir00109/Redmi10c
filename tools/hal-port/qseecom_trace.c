@@ -17,6 +17,8 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define REALPATH "/vendor/lib64/libQSEEComAPI.so"
@@ -67,25 +69,55 @@ static void dump_req(const char *tag, void *h, void *buf, uint32_t len)
 {
 	uint32_t *w = buf;
 	struct qhandle *qh = h;
+	unsigned int i;
 
 	log_open();
-	logf("%s h=%p sb=%p/%u req(%u)=", tag, h, qh ? qh->sb : NULL,
+	logf("%s h=%p sb=%p/%u req(%u):", tag, h, qh ? qh->sb : NULL,
 	     qh ? qh->sb_size : 0, len);
-	if (w && len >= 8)
-		logf("%08x %08x %08x %08x", w[0], w[1], w[2], w[3]);
+	for (i = 0; w && i < len / 4 && i < 16; i++)
+		logf(" %08x", w[i]);
 	logf("\n");
 }
 
 static void dump_rsp(const char *tag, void *buf, uint32_t len)
 {
 	uint32_t *w = buf;
+	unsigned int i;
 
 	log_open();
-	logf("%s rsp(%u)=", tag, len);
-	if (w && len >= 8)
-		logf("%08x %08x %08x %08x %08x %08x %08x %08x",
-		     w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7]);
+	logf("%s rsp(%u):", tag, len);
+	for (i = 0; w && i < len / 4 && i < 16; i++)
+		logf(" %08x", w[i]);
 	logf("\n");
+}
+
+static void dump_data(const char *tag, int fd, uint32_t len)
+{
+	struct stat st;
+	unsigned char *p;
+	unsigned int i;
+
+	log_open();
+	if (fd < 0)
+		return;
+	if (fstat(fd, &st) || st.st_size <= 0)
+		return;
+	if (len == 0 || len > (uint32_t)st.st_size)
+		len = (uint32_t)st.st_size;
+	logf("%s data fd=%d size=%lld len=%u bytes:", tag, fd,
+	     (long long)st.st_size, len);
+	p = mmap(NULL, len, PROT_READ, MAP_SHARED, fd, 0);
+	if (p == MAP_FAILED) {
+		logf(" mmap failed\n");
+		return;
+	}
+	for (i = 0; i < len && i < 32; i++)
+		logf(" %02x", p[i]);
+	logf(" ...");
+	for (i = len > 32 ? len - 8 : 0; i < len; i++)
+		logf(" %02x", p[i]);
+	logf("\n");
+	munmap(p, len);
 }
 
 __attribute__((visibility("default")))
@@ -164,8 +196,13 @@ int QSEECom_send_modified_cmd(void *handle, void *send_buf, uint32_t send_len,
 	int r;
 
 	dump_req("send_mod", handle, send_buf, send_len);
-	if (ihandle)
-		logf("send_mod ihandle=%p fd=%d\n", ihandle, *(int *)ihandle);
+	if (ihandle) {
+		int dfd = *(int *)ihandle;
+
+		log_open();
+		logf("send_mod ihandle=%p fd=%d\n", ihandle, dfd);
+		dump_data("send_mod", dfd, 0);
+	}
 	r = fn ? fn(handle, send_buf, send_len, rcv_buf, rcv_len, ihandle) : -1;
 	dump_rsp("send_mod", rcv_buf, rcv_len);
 	logf("send_mod -> %d\n", r);
