@@ -1,11 +1,43 @@
 # Статус bring-up
 
-Обновлено: **2026-12-05**  
+Обновлено: **2026-12-09**  
 Устройство: **Xiaomi Redmi 10C `rain`/`fog`** (SM6225 «Khaje», вариант 3/64).  
 Linux: **7.3.0** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на разделе `cust`
-(слот `b`), Android сохранён на слоте `a`, загрузка эксперимента — `fastboot boot`.
+(слот `b`), Android сохранён на слоте `a`. Загрузка — прошивка `boot_b` +
+`set_active b` (на этом ABL `fastboot boot` отдаёт `Load Error`).
 Полная матрица по компонентам: [`docs/HARDWARE-MATRIX-2026-12-01.md`](docs/HARDWARE-MATRIX-2026-12-01.md).
 Автопроверка железа: `tools/hw-matrix.sh`.
+
+## Релизная сборка 2026-12-09 (финализация)
+
+Образ собран **с нуля** из чистого дерева (`./build.sh` → модули →
+`rootfs/build-rootfs.sh` → `boot-linux.img`), прошит в `boot_b`/`cust` и
+проверен холодной загрузкой:
+
+- `systemctl is-system-running` = `running`, failed units = **0**;
+- boot: **48.3 с** (kernel 10.2 + userspace 38.1), graphical.target через 33 с;
+- `tools/hw-matrix.sh`: **34 OK, 0 FAIL, 1 skip** (SIM отсутствует) —
+  [`docs/hw-matrix-2026-12-09.md`](docs/hw-matrix-2026-12-09.md);
+- baseline: [`docs/baseline-2026-12-09.txt`](docs/baseline-2026-12-09.txt)
+  (+ `-dmesg.txt`), новых warn/error относительно 2026-12-08 нет;
+- suspend/resume: `success=1 fail=0`, boot_id тот же; после пробуждения
+  ADB, BT (`UP RUNNING`), Wi-Fi (ping 0 %), regdom `CN` и сенсоры вернулись,
+  повторный hw-matrix — снова **34/0/1**;
+- root fs автоматически вырос до `cust` (**19 ГБ**, занято ~10 %);
+- Bluetooth поднялся сам при cold boot (`hci0 UP RUNNING`);
+- сборка релиза одной командой — `tools/build-release.sh`, чек-лист —
+  [`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md).
+
+Поймано и исправлено на живом образе (подробности — коммит `c0ac7be`):
+
+- `rain-grow-rootfs` проверял `/dev/disk/by-partlabel/cust` слишком рано
+  (udev ещё не создал симлинк) → корень оставался 1.8G/100 %, rsyslog
+  забивал журнал ENOSPC. Теперь helper работает в sysinit-фазе
+  (`Before=local-fs.target`), ждёт устройство и падает обратно на `/dev/sda8`.
+- `hci0` при холодной загрузке был `rfkill-soft-blocked` (BlueZ
+  `AutoEnable=false` + сохранённый `systemd-rfkill` state) → BT лежал.
+  Добавлен `rain-bt-unblock.service` (unblock + power on раз за загрузку);
+  recover-таймер по-прежнему не трогает выключенное пользователем радио.
 
 ## Свежие правки (2026-12-05)
 

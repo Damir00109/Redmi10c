@@ -32,3 +32,6 @@ patches/
 /rootfs/tools/rain-overlay/usr/local/bin/voice_uplink
 
 __pycache__/
+
+# Local release artifacts (tools/build-release.sh)
+dist/

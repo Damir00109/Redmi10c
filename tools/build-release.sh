@@ -47,9 +47,9 @@ mkdir -p "$DIST"
 cp out/boot-display-console-rescue.img "$DIST/"
 cp rootfs/out/boot-linux.img "$DIST/"
 cp rootfs/out/linux_rootfs.sparse.img "$DIST/"
-[ -f out/SHA256SUMS ] && cp out/SHA256SUMS "$DIST/rescue-sha256.txt" || true
+tar -C "$KERN_OUT" -czf "$DIST/modules.tar.gz" lib/modules
 ( cd "$DIST" && sha256sum boot-linux.img boot-display-console-rescue.img \
-	linux_rootfs.sparse.img > sha256sums.txt )
+	linux_rootfs.sparse.img modules.tar.gz > sha256sums.txt )
 
 echo
 ls -lh "$DIST"

@@ -92,10 +92,18 @@ tools/collect-baseline.sh docs/baseline-$(date +%F).txt
 - `hw-matrix`: 0 FAIL (SKIP допустим без SIM/метки/наушников);
 - `dmesg` без новых warn/error относительно прошлого baseline;
 - boot: kernel ~10 с, userspace ~35–40 с, graphical.target ~30–35 с;
-- `uname -r` = `7.3.0-dirty` (патч применён поверх v7.3).
+- `uname -r` = `7.3.0-dirty` (патч применён поверх v7.3);
+- **root fs вырос до `cust`** (~19 ГиБ): `df -h /` → 19G, занято ~10 %;
+- **Bluetooth поднят при cold boot**: `hciconfig hci0` → `UP RUNNING`,
+  `rfkill list bluetooth` → soft blocked: no;
+- `adb` работает без диалога авторизации (ключ хоста зашит в образ);
+- Wi-Fi: `iw reg get` → `country CN`, `ping 1.1.1.1` 0 % потерь;
+- `pactl info` → system PulseAudio, `Default Sink` — Speaker.
 
-Результаты прогона 2026-12-08: см. `docs/hw-matrix-2026-12-08.md` и
-`docs/baseline-2026-12-08.txt`.
+Результаты прогона **2026-12-09** (образ собран с нуля, холодная загрузка):
+`docs/hw-matrix-2026-12-09.md` (34 OK / 0 FAIL / 1 skip) и
+`docs/baseline-2026-12-09.txt`. Boot 48.3 с (kernel 10.2 + userspace 38.1),
+suspend/resume `success=1 fail=0`.
 
 ## 5. Что проверить руками (не покрыто автоматикой)
 
