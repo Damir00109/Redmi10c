@@ -7,7 +7,7 @@
 ## Устройство
 
 Xiaomi Redmi 10C (`fog`/`rain`), Qualcomm SM6225 «Khaje», mainline Linux 7.3
-(ветка `v7.3.0`, kernel 7.3.0-dirty). Android (LineageOS/AOSP, kernel 4.19)
+(ветка `main`, kernel 7.3.0-dirty). Android (LineageOS/AOSP, kernel 4.19)
 живёт на слоте A и является эталоном «как должно звучать».
 
 ## Текущее состояние
