@@ -24,6 +24,7 @@
 - **`v7.3.0` (текущая ветка)** — основное дерево: `kernel.patch` поверх Linux 7.3, `kernel.config`, initramfs, `build.sh`, полный Ubuntu-rootfs (`rootfs/`) и доки в `docs/`. Общей истории с `main` НЕТ (merge-base отсутствует).
 - **`main`** — СТАРОЕ дерево (295 файлов): полный Ubuntu rootfs-overlay (`ubuntu/`, OpenRC, Plasma Mobile), `notes/` с логами bring-up, `patches/`, `configs/`, скрипты бэкапа. Там живёт история всей работы (Wi-Fi, BT, UFS, модем, сенсоры, десктоп).
 - `feature/wifi-stable-bringup`, `fix/sm6225-ufs-memory-stability` — старые ветки от `main`.
+- **`feature/fingerprint`** — экспериментальная разработка отпечатка (hal-port, TA-инструменты, отладочные `silead_fp`/`qseecom_fp`); в `v7.3.0` этих файлов нет.
 
 Вывод: актуальная разработка — в `kernel`; `main` — архив/источник контекста (rootfs-overlay, notes, старые патчи).
 

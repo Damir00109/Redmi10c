@@ -17,8 +17,6 @@ git add -N \
 	drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c \
 	drivers/misc/aw87xxx-mini.c \
 	drivers/misc/fs1599-mini.c \
-	drivers/misc/qseecom_fp.c \
-	drivers/misc/silead_fp.c \
 	drivers/misc/wl2866d.c \
 	drivers/pinctrl/qcom/pinctrl-khaje.c \
 	drivers/power/supply/sh366101_fg.c \
