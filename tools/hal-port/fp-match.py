@@ -6,10 +6,16 @@ Live 64x64 frames are obtained through the vendor HAL's debug dump:
 image into globals that tools/hal-port/authcall.c reads from
 /proc/self/mem (`authcall authdump` / `authcall twice`).
 
-The matcher high-passes the frame (fingerprint ridges, not the slow
-illumination gradient) and searches shifts +/-20 px and rotations
-+/-20 deg.  Calibrated on 2026-12-09: same finger 0.66-0.75, different
-fingers 0.14-0.16.
+The matcher works on the raw frames: NCC is invariant to the contrast
+stretch the eye likes, and band-passing the 64x64 ridge pattern amplifies
+its periodicity, which causes false accepts.  It searches shifts +/-24 px
+and rotations +/-20 deg.
+
+Enrollment stores several frames (`enroll name --count 8`) and
+verification scores the mean NCC over all stored frames, mirroring how
+Android builds a fingerprint map from many touches.  Calibrated
+2026-12-09 on live captures: same finger 0.35-0.44, different finger
+0.12-0.20.
 
 Commands
 --------
@@ -30,14 +36,17 @@ import numpy as np
 
 W = H = 64
 FRAME = W * H
-DEFAULT_THRESHOLD = 0.45
+DEFAULT_THRESHOLD = 0.28
 STORE = os.path.expanduser("~/.local/share/silead-fp")
 CHROOT = "/tmp/bionicroot"
 
-# Gaussian low-pass kernel for the high-pass filter (freq domain).
+# Frequency-domain band-pass: the sensor's fixed diagonal pattern sits at
+# a lower spatial frequency than the fingerprint ridges, so keeping only
+# ~0.20-0.45 cycles/px suppresses it and leaves the ridges.
 _ky = np.fft.fftfreq(H)[:, None]
 _kx = np.fft.fftfreq(W)[None, :]
-_GAUSS = np.exp(-2 * (math.pi ** 2) * (2.0 ** 2) * (_kx ** 2 + _ky ** 2))
+_R = np.sqrt(_kx ** 2 + _ky ** 2)
+_BAND = np.exp(-0.5 * ((_R - 0.325) / 0.06) ** 2)
 _yy, _xx = np.mgrid[0:H, 0:W]
 
 
@@ -49,8 +58,23 @@ def load(path):
     return np.frombuffer(d, dtype=np.uint8).reshape(H, W).astype(np.float64)
 
 
-def highpass(img):
-    return img - np.real(np.fft.ifft2(np.fft.fft2(img) * _GAUSS))
+def load_refs(path):
+    """Load a single .raw frame or an .npz map of enrolled frames."""
+    if path.endswith(".npz"):
+        with np.load(path) as d:
+            frames = d["frames"]
+        return [frames[i].astype(np.float64) for i in range(len(frames))]
+    return [load(path)]
+
+
+def score(img, refs):
+    """Mean/median/max NCC of one probe against all enrolled frames."""
+    s = [best_match(img, r)[0] for r in refs]
+    return float(np.mean(s)), float(np.median(s)), float(np.max(s)), s
+
+
+def bandpass(img):
+    return np.real(np.fft.ifft2(np.fft.fft2(img) * _BAND))
 
 
 def _rotate(img, angle):
@@ -74,20 +98,19 @@ def _ncc(a, b):
 
 def best_match(a, b):
     """Return (ncc, dx, dy, angle) over shifts +/-20 px and rotations +/-20 deg."""
-    a = highpass(a)
-    b = highpass(b)
     best = (-2.0, 0, 0, 0)
+    min_pix = int(W * H * 0.5)
     for ang in range(-20, 21, 5):
         br, valid = _rotate(b, ang)
-        for dy in range(-20, 21, 2):
-            for dx in range(-20, 21, 2):
+        for dy in range(-24, 25, 2):
+            for dx in range(-24, 25, 2):
                 x0, y0 = max(0, dx), max(0, dy)
                 x1, y1 = min(W, W + dx), min(H, H + dy)
                 aa = a[y0:y1, x0:x1]
                 bb = br[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
                 m = valid[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
                 aa, bb = aa[m], bb[m]
-                if aa.size < 1200:
+                if aa.size < min_pix:
                     continue
                 v = _ncc(aa, bb)
                 if v > best[0]:
@@ -104,7 +127,7 @@ def best_match(a, b):
                 bb = br[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
                 m = valid[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
                 aa, bb = aa[m], bb[m]
-                if aa.size < 1200:
+                if aa.size < min_pix:
                     continue
                 v = _ncc(aa, bb)
                 if v > v0:
@@ -116,17 +139,32 @@ def adb(*args, check=True, **kw):
     return subprocess.run(["adb", *args], check=check, **kw)
 
 
-def capture(out_path):
-    """Run the HAL dump client, wait for the frame and pull it."""
+def capture(out_path, timeout=40):
+    """Run the HAL dump client, wait for the frame and pull it.
+
+    Returns True on success, False on timeout (caller may retry)."""
     print("Убери палец с сенсора.")
     input("Нажми Enter, затем приложи палец и держи ~2 секунды... ")
     inner = f"{CHROOT}/tmp/hal1.raw"
-    adb("shell", f"rm -f {inner} {CHROOT}/tmp/ac.log; "
+    adb("shell", f"killall -q linker64 2>/dev/null; "
+                 f"rm -f {CHROOT}/tmp/hal*.raw {CHROOT}/tmp/ac.log; "
                  f"mkdir -p {CHROOT}/tmp/fpdata")
     cmd = (f"nohup chroot {CHROOT} /system/bin/linker64 /authcall "
-           f"authdump 45 /tmp/fpdata > /tmp/ac.log 2>&1 &")
+           f"authdump {timeout + 15} /tmp/fpdata > /tmp/ac.log 2>&1 &")
     adb("shell", cmd)
-    deadline = time.time() + 40
+
+    # Wait until the client has really opened the auth window; a tap
+    # before that is lost and the HAL waits for the next finger-down.
+    ready = time.time() + 10
+    while time.time() < ready:
+        r = subprocess.run(["adb", "shell", f"grep -a -c 'auth=0' /tmp/ac.log"],
+                           capture_output=True, text=True)
+        if r.stdout.strip() not in ("", "0"):
+            break
+        time.sleep(0.3)
+    print(">>> ПРИЛОЖИ ПАЛЕЦ И ДЕРЖИ ~2 СЕКУНДЫ <<<", flush=True)
+
+    deadline = time.time() + timeout
     while time.time() < deadline:
         r = subprocess.run(["adb", "shell", f"test -s {inner} && echo yes"],
                            capture_output=True, text=True)
@@ -135,10 +173,12 @@ def capture(out_path):
         time.sleep(0.5)
     else:
         adb("shell", "killall -q linker64", check=False)
-        raise SystemExit("capture timed out (no live frame)")
+        print("нет кадра (таймаут)")
+        return False
     adb("pull", inner, out_path, stdout=subprocess.DEVNULL)
     adb("shell", "killall -q linker64", check=False)
     print(f"captured {out_path}")
+    return True
 
 
 def cmd_compare(argv):
@@ -150,30 +190,80 @@ def cmd_compare(argv):
 
 def cmd_enroll(argv):
     if not argv:
-        raise SystemExit("usage: fp-match.py enroll <name>")
+        raise SystemExit("usage: fp-match.py enroll <name> [--count N]")
     name = argv[0]
+    count = 8
+    if "--count" in argv:
+        count = int(argv[argv.index("--count") + 1])
     os.makedirs(STORE, mode=0o700, exist_ok=True)
-    path = os.path.join(STORE, name + ".raw")
-    capture(path)
-    print(f"enrolled {name}")
+    tmp = "/tmp/fp-enroll.raw"
+    frames = []
+    i = 0
+    while len(frames) < count and i < count * 2:
+        i += 1
+        print(f"--- enroll {len(frames) + 1}/{count}")
+        if not capture(tmp, timeout=20):
+            continue
+        frames.append(load(tmp))
+
+    kept = frames
+    if len(frames) >= 3:
+        n = len(frames)
+        mat = np.zeros((n, n))
+        for i in range(n):
+            for j in range(i + 1, n):
+                v = best_match(frames[i], frames[j])[0]
+                mat[i, j] = mat[j, i] = v
+        means = mat.sum(axis=1) / (n - 1)
+        limit = max(0.20, float(means.max()) - 0.20)
+        keep = [i for i in range(n) if means[i] >= limit]
+        if len(keep) >= 3:
+            kept = [frames[i] for i in keep]
+        print("   frame means:", " ".join(f"{m:.2f}" for m in means),
+              f"-> keep {len(kept)}/{n}")
+
+    arr = np.array([f.astype(np.uint8) for f in kept])
+    path = os.path.join(STORE, name + ".npz")
+    np.savez(path, frames=arr)
+    print(f"enrolled {name}: {len(kept)} frame(s) -> {path}")
+
+
+def _ref_path(name):
+    for ext in (".npz", ".raw"):
+        p = os.path.join(STORE, name + ext)
+        if os.path.exists(p):
+            return p
+    raise SystemExit(f"no reference {name} in {STORE}")
 
 
 def cmd_verify(argv):
     if not argv:
-        raise SystemExit("usage: fp-match.py verify <name>")
+        raise SystemExit("usage: fp-match.py verify <name> [--count N] [--threshold T]")
     name = argv[0]
-    ref = os.path.join(STORE, name + ".raw")
-    if not os.path.exists(ref):
-        raise SystemExit(f"no reference {ref}")
+    count = 3
+    if "--count" in argv:
+        count = int(argv[argv.index("--count") + 1])
     threshold = DEFAULT_THRESHOLD
     if "--threshold" in argv:
         threshold = float(argv[argv.index("--threshold") + 1])
+    refs = load_refs(_ref_path(name))
     probe = "/tmp/fp-probe.raw"
-    capture(probe)
-    c, dx, dy, ang = best_match(load(ref), load(probe))
-    print(f"NCC={c:.3f} shift=({dx},{dy}) rot={ang:.0f} threshold={threshold:.2f}")
-    print("MATCH" if c >= threshold else "NO MATCH")
-    return 0 if c >= threshold else 1
+    scores = []
+    i = 0
+    while len(scores) < count and i < count * 3:
+        i += 1
+        if not capture(probe, timeout=20):
+            continue
+        mean, med, mx, _ = score(load(probe), refs)
+        scores.append(mean)
+        print(f"probe {len(scores)}: mean={mean:.3f} median={med:.3f} max={mx:.3f}")
+    final = float(np.median(scores))
+    votes = sum(1 for v in scores if v >= threshold)
+    ok = final >= threshold and votes >= (len(scores) + 1) // 2
+    print(f"map score={final:.3f} votes={votes}/{len(scores)} "
+          f"threshold={threshold:.2f}")
+    print("MATCH" if ok else "NO MATCH")
+    return 0 if ok else 1
 
 
 def main():

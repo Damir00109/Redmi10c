@@ -216,7 +216,9 @@ static void notify_cb(void *p)
 	}
 	if (n->type == 1 || n->type == 6 || n->type == 5)
 		dump_skt("/tmp/skt.raw");
-	if (n->type == 1 && n->result == 1028) {
+	if (n->type == 1 &&
+	    (n->result == 1023 || n->result == 1024 ||
+	     n->result == 1028)) {
 		char fp[64];
 
 		g_frames++;
@@ -246,6 +248,7 @@ int main(int argc, char **argv)
 	int (*ext_cap)(int, uint8_t *, uint8_t *);
 	int (*test_init)(uint8_t, uint8_t, uint8_t);
 	int (*cap_flag)(uint32_t);
+	int (*cap_raw)(uint32_t, uint32_t);
 	static uint8_t buf[1024];
 	int r, secs = 300, argi = 1;
 	const char *mode = "auth", *path = NULL;
@@ -253,7 +256,7 @@ int main(int argc, char **argv)
 	if (argc > 1 && (!strcmp(argv[1], "enroll") ||
 			 !strcmp(argv[1], "enrollauth") ||
 			 !strcmp(argv[1], "authdump") ||
-			 !strcmp(argv[1], "twice") ||
+			 !strcmp(argv[1], "twice") || !strcmp(argv[1], "bg") ||
 			 !strcmp(argv[1], "extdump"))) {
 		mode = argv[1];
 		argi = 2;
@@ -284,6 +287,7 @@ int main(int argc, char **argv)
 	ext_cap = (void *)dlsym(h, "silfp_ext_capture_image_test");
 	test_init = (void *)dlsym(h, "silfp_ext_test_image_test_init");
 	cap_flag = (void *)dlsym(h, "silfp_impl_set_capture_dump_flag");
+	cap_raw = (void *)dlsym(h, "silfp_impl_capture_image_raw");
 	if (!init || !set_cb || !auth) {
 		printf("dlsym failed\n");
 		return 2;
@@ -315,6 +319,14 @@ int main(int argc, char **argv)
 		fflush(stdout);
 	}
 	memset(buf, 0, sizeof(buf));
+	if (!strcmp(mode, "bg")) {
+		int cr = cap_raw ? cap_raw(0, 0) : -1;
+
+		printf("capture_image_raw(0,0)=%d\n", cr);
+		dump_hal((void *)init, "/tmp/hal_bg.raw");
+		dump_skt("/tmp/skt_bg.raw");
+		return 0;
+	}
 	if (!strcmp(mode, "extdump")) {
 		uint8_t q1 = 0, q2 = 0;
 		int ir = test_init ? test_init(1, 0, 0) : -1;
