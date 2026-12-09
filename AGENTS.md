@@ -8,6 +8,13 @@
   `Generated with …`, `Co-Authored-By:` ботов и подобных трейлеров. Коммитить с
   `git -c user.name=Damir00109 -c user.email=internet00109@gmail.com commit`.
 - Все зависимости сборки на месте: `aarch64-linux-gnu-gcc`, `adb`, `fastboot`, `mkbootimg`, `cpio`, `zstd`, `make`, `python3`.
+- **Стиль mainline (2026-12-09)**: код в `kernel.patch` проходит
+  `tools/check-style.sh` → `total: 0 errors, 2 warnings, 370 checks`
+  (2 warning — политика «DT binding отдельным патчем», не код). Форматирование —
+  `clang-format --style=file` из дерева 7.3; вендорский `fts_spi` переформатирован
+  и получил SPDX, но CamelCase-поля оставлены (сверка с вендором). Новые файлы —
+  только с `SPDX-License-Identifier`; Kconfig — help ≥4 строк. Детали:
+  `docs/MAINLINE-STYLE.md`.
 - `out/` — локальные исходники/сборка (в git не входит). Полная сборка с нуля — `./build.sh` (клонирует Linux `v7.3`, busybox, tinyalsa, mkbootimg).
 
 ## Структура репозитория

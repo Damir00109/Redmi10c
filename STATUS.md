@@ -27,6 +27,12 @@ Linux: **7.3.0** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на раздел�
 - Bluetooth поднялся сам при cold boot (`hci0 UP RUNNING`);
 - сборка релиза одной командой — `tools/build-release.sh`, чек-лист —
   [`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md).
+- **код приведён к mainline-оформлению** (2026-12-09): clang-format по
+  kernel-стилю, SPDX, Kconfig/DT, разобраны все checkpatch ERROR/WARNING
+  (`tools/check-style.sh` → **0 errors, 2 policy warnings**); после
+  переформатирования перепроверены загрузка, hw-matrix и живое чтение
+  NFC-метки (`TARGETS_FOUND`). Подробно —
+  [`docs/MAINLINE-STYLE.md`](docs/MAINLINE-STYLE.md).
 
 Поймано и исправлено на живом образе (подробности — коммит `c0ac7be`):
 
