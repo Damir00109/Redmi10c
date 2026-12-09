@@ -45,6 +45,7 @@ static const char *type_name(uint32_t t)
 static volatile int enroll_done;
 static void *g_init_fn;
 static int g_dumped;
+static int g_frames;
 
 /*
  * The HAL keeps the last captured image in its .bss:
@@ -78,6 +79,9 @@ static int hal_phdr_cb(struct dl_phdr_info *info, size_t size, void *data)
 
 static long mem_read(int fd, void *buf, size_t len, uintptr_t addr)
 {
+	/* bionic tags pointers with a top byte (TBI); /proc/self/mem wants
+	 * the canonical address without it. */
+	addr &= 0x00ffffffffffffffULL;
 	return pread(fd, buf, len, (long)addr);
 }
 
@@ -136,6 +140,66 @@ static int dump_hal(void *init_fn, const char *path)
 	return 0;
 }
 
+/*
+ * silfp_ext_skt_capture_dump() keeps its debug image in two globals:
+ *   +0x64720  u32   size
+ *   +0x64728  void *buffer  (malloc'd, header + image data)
+ * The vendor calls it after every auth step / capture once
+ * silfp_impl_set_capture_dump_flag(4) has set the internal dump flag.
+ */
+static int dump_skt(const char *path)
+{
+	unsigned char *base;
+	unsigned char *data;
+	void *buf = NULL;
+	uint32_t size = 0;
+	long n;
+	int fd;
+	FILE *f;
+	unsigned int i;
+
+	g_hal_base = 0;
+	dl_iterate_phdr(hal_phdr_cb, NULL);
+	if (!g_hal_base) {
+		printf("skt: HAL base not found\n");
+		return -1;
+	}
+	base = (unsigned char *)g_hal_base;
+	fd = open("/proc/self/mem", 0 /* O_RDONLY */);
+	if (fd < 0) {
+		printf("skt: cannot open /proc/self/mem\n");
+		return -1;
+	}
+	mem_read(fd, &size, sizeof(size), (uintptr_t)base + 0x64720);
+	mem_read(fd, &buf, sizeof(buf), (uintptr_t)base + 0x64728);
+	printf("skt: size=%u buf=%p\n", size, buf);
+	if (!buf || size == 0 || size > (16u << 20)) {
+		close(fd);
+		return -1;
+	}
+	data = malloc(size);
+	if (!data) {
+		close(fd);
+		return -1;
+	}
+	n = mem_read(fd, data, size, (uintptr_t)buf);
+	printf("skt: read=%ld head=", n);
+	for (i = 0; i < 24 && i < size; i++)
+		printf("%02x", data[i]);
+	printf("\n");
+	if (n == (long)size) {
+		f = fopen(path, "wb");
+		if (f) {
+			fwrite(data, 1, size, f);
+			fclose(f);
+			printf("skt: wrote %s (%u bytes)\n", path, size);
+		}
+	}
+	free(data);
+	close(fd);
+	return 0;
+}
+
 static void notify_cb(void *p)
 {
 	const struct silfp_notice *n = p;
@@ -149,6 +213,15 @@ static void notify_cb(void *p)
 	if (n->type == 3 && n->data[0] == 0) {
 		enroll_done = 1;
 		printf("ENROLL_DONE\n");
+	}
+	if (n->type == 1 || n->type == 6 || n->type == 5)
+		dump_skt("/tmp/skt.raw");
+	if (n->type == 1 && n->result == 1028) {
+		char fp[64];
+
+		g_frames++;
+		snprintf(fp, sizeof(fp), "/tmp/hal%d.raw", g_frames);
+		dump_hal(g_init_fn, fp);
 	}
 	if (n->type == 1 && !g_dumped &&
 	    (n->result == 1028 || n->result == 1023 || n->result == 1024)) {
@@ -172,6 +245,7 @@ int main(int argc, char **argv)
 	int (*set_dump)(const char *);
 	int (*ext_cap)(int, uint8_t *, uint8_t *);
 	int (*test_init)(uint8_t, uint8_t, uint8_t);
+	int (*cap_flag)(uint32_t);
 	static uint8_t buf[1024];
 	int r, secs = 300, argi = 1;
 	const char *mode = "auth", *path = NULL;
@@ -179,6 +253,7 @@ int main(int argc, char **argv)
 	if (argc > 1 && (!strcmp(argv[1], "enroll") ||
 			 !strcmp(argv[1], "enrollauth") ||
 			 !strcmp(argv[1], "authdump") ||
+			 !strcmp(argv[1], "twice") ||
 			 !strcmp(argv[1], "extdump"))) {
 		mode = argv[1];
 		argi = 2;
@@ -208,6 +283,7 @@ int main(int argc, char **argv)
 	set_dump = (void *)dlsym(h, "silfp_finger_set_dump_path");
 	ext_cap = (void *)dlsym(h, "silfp_ext_capture_image_test");
 	test_init = (void *)dlsym(h, "silfp_ext_test_image_test_init");
+	cap_flag = (void *)dlsym(h, "silfp_impl_set_capture_dump_flag");
 	if (!init || !set_cb || !auth) {
 		printf("dlsym failed\n");
 		return 2;
@@ -221,6 +297,13 @@ int main(int argc, char **argv)
 		return 3;
 
 	set_cb(notify_cb);
+	if (cap_flag) {
+		int fr = cap_flag(4);
+
+		printf("capture_dump_flag(4) = %d\n", fr);
+	} else {
+		printf("capture_dump_flag: symbol not found\n");
+	}
 	if (set_dump) {
 		int dr = set_dump("/tmp/fpdump");
 
@@ -266,12 +349,30 @@ int main(int argc, char **argv)
 		printf("pre_enroll=%d\n", r);
 		r = enroll ? enroll(buf, 0, secs) : -1;
 		printf("enroll=%d (touch/lift repeatedly, waiting %d s)\n", r, secs);
+	} else if (!strcmp(mode, "twice")) {
+		int i, t;
+
+		for (i = 0; i < 2; i++) {
+			int before = g_frames;
+
+			memset(buf, 0, sizeof(buf));
+			r = auth(buf, sizeof(buf));
+			printf("auth%d=%d (tap with the SAME finger, %d s)\n",
+			       i, r, secs);
+			fflush(stdout);
+			for (t = 0; t < secs && g_frames == before; t++)
+				sleep(1);
+			printf("frame%d after %d s\n", g_frames, t);
+			fflush(stdout);
+		}
+		return 0;
 	} else {
 		r = auth(buf, sizeof(buf));
 		printf("auth=%d (waiting %d s for one finger)\n", r, secs);
 		fflush(stdout);
 		if (!strcmp(mode, "authdump")) {
 			sleep(secs);
+			dump_skt("/tmp/skt.raw");
 			dump_hal((void *)init, "/tmp/hal.raw");
 			return 0;
 		}

@@ -1,47 +1,44 @@
 #!/usr/bin/env python3
 """Userspace fingerprint matcher for the Silead sensor on Redmi 10C.
 
-The TA (sileadta) can capture 64x64 8-bit frames; this tool matches them
-on the AP without the TA template database (which is unavailable in the
-mainline TEE session).
+Live 64x64 frames are obtained through the vendor HAL's debug dump:
+`silfp_impl_set_capture_dump_flag(4)` makes the HAL copy the captured
+image into globals that tools/hal-port/authcall.c reads from
+/proc/self/mem (`authcall authdump` / `authcall twice`).
+
+The matcher high-passes the frame (fingerprint ridges, not the slow
+illumination gradient) and searches shifts +/-20 px and rotations
++/-20 deg.  Calibrated on 2026-12-09: same finger 0.66-0.75, different
+fingers 0.14-0.16.
 
 Commands
 --------
     fp-match.py compare a.raw b.raw
-        Print the best normalised cross-correlation (NCC) over small
-        shifts.  Useful for calibrating the threshold offline.
-
-    fp-match.py enroll <name> [--threshold T]
-        Capture one frame (through tools/hal-port/sileadrun in the
-        chroot) and store it as a reference under
-        ~/.local/share/silead-fp/<name>.raw.
-
+    fp-match.py enroll <name>
     fp-match.py verify <name> [--threshold T]
-        Capture one frame and report MATCH / NO MATCH against the stored
-        reference.
 
-The capture helper must already be deployed in /tmp/bionicroot (see
-tools/hal-port/README.md).  The sensor frame is taken from row 1 (row 0
-is a constant 0xff marker row) and the matcher searches +/-8 pixels.
-
-Known limitation (2026-12-06): the current capture path (0x52 with a3=0
-after 0x02) returns the sensor's static test/blank image, so different
-fingers still correlate ~0.95.  The matcher is ready; the live-frame
-retrieval (HAL BMP dump or the 0x23 CAPTURE_IMG_RAW path) still needs to
-be fixed before the threshold is meaningful.
+Capture requires the bionic chroot in /tmp/bionicroot (see
+tools/hal-port/README.md).  The user taps once when the tool asks.
 """
 import math
 import os
-import struct
 import subprocess
 import sys
 import time
 
-FRAME = 64 * 64
-SHIFT = 8
-DEFAULT_THRESHOLD = 0.55
+import numpy as np
+
+W = H = 64
+FRAME = W * H
+DEFAULT_THRESHOLD = 0.45
 STORE = os.path.expanduser("~/.local/share/silead-fp")
 CHROOT = "/tmp/bionicroot"
+
+# Gaussian low-pass kernel for the high-pass filter (freq domain).
+_ky = np.fft.fftfreq(H)[:, None]
+_kx = np.fft.fftfreq(W)[None, :]
+_GAUSS = np.exp(-2 * (math.pi ** 2) * (2.0 ** 2) * (_kx ** 2 + _ky ** 2))
+_yy, _xx = np.mgrid[0:H, 0:W]
 
 
 def load(path):
@@ -49,80 +46,106 @@ def load(path):
         d = f.read()
     if len(d) != FRAME:
         raise SystemExit(f"{path}: expected {FRAME} bytes, got {len(d)}")
-    return d
+    return np.frombuffer(d, dtype=np.uint8).reshape(H, W).astype(np.float64)
 
 
-def ncc(a, b, dx=0, dy=0):
-    ax, bx = [], []
-    for y in range(1, 63):
-        yy = y + dy
-        if yy < 1 or yy >= 64:
-            continue
-        for x in range(0, 63):
-            xx = x + dx
-            if xx < 0 or xx >= 64:
-                continue
-            ax.append(a[y * 64 + x])
-            bx.append(b[yy * 64 + xx])
-    if not ax:
-        return 0.0
-    ma = sum(ax) / len(ax)
-    mb = sum(bx) / len(bx)
-    va = sum((v - ma) ** 2 for v in ax)
-    vb = sum((v - mb) ** 2 for v in bx)
-    if va == 0 or vb == 0:
-        return 0.0
-    return sum((ax[i] - ma) * (bx[i] - mb) for i in range(len(ax))) / math.sqrt(va * vb)
+def highpass(img):
+    return img - np.real(np.fft.ifft2(np.fft.fft2(img) * _GAUSS))
 
 
-def best_ncc(a, b):
-    best = (-2.0, 0, 0)
-    for dy in range(-SHIFT, SHIFT + 1):
-        for dx in range(-SHIFT, SHIFT + 1):
-            c = ncc(a, b, dx, dy)
-            if c > best[0]:
-                best = (c, dx, dy)
-    return best
+def _rotate(img, angle):
+    th = math.radians(angle)
+    c, s = math.cos(th), math.sin(th)
+    cx = cy = (W - 1) / 2
+    xs = (_xx - cx) * c + (_yy - cy) * s + cx
+    ys = -(_xx - cx) * s + (_yy - cy) * c + cy
+    valid = (xs >= 0) & (xs <= W - 1) & (ys >= 0) & (ys <= H - 1)
+    xi = np.clip(xs.astype(int), 0, W - 1)
+    yi = np.clip(ys.astype(int), 0, H - 1)
+    return img[yi, xi], valid
 
 
-def adb(*args, check=True):
-    return subprocess.run(["adb", *args], check=check).stdout
+def _ncc(a, b):
+    av = a - a.mean()
+    bv = b - b.mean()
+    d = math.sqrt((av * av).sum() * (bv * bv).sum())
+    return float((av * bv).sum() / d) if d else -2.0
+
+
+def best_match(a, b):
+    """Return (ncc, dx, dy, angle) over shifts +/-20 px and rotations +/-20 deg."""
+    a = highpass(a)
+    b = highpass(b)
+    best = (-2.0, 0, 0, 0)
+    for ang in range(-20, 21, 5):
+        br, valid = _rotate(b, ang)
+        for dy in range(-20, 21, 2):
+            for dx in range(-20, 21, 2):
+                x0, y0 = max(0, dx), max(0, dy)
+                x1, y1 = min(W, W + dx), min(H, H + dy)
+                aa = a[y0:y1, x0:x1]
+                bb = br[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
+                m = valid[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
+                aa, bb = aa[m], bb[m]
+                if aa.size < 1200:
+                    continue
+                v = _ncc(aa, bb)
+                if v > best[0]:
+                    best = (v, dx, dy, ang)
+    # refine around the coarse peak
+    v0, dx0, dy0, ang0 = best
+    for ang in np.arange(ang0 - 2.5, ang0 + 2.6, 1.0):
+        br, valid = _rotate(b, ang)
+        for dy in range(dy0 - 2, dy0 + 3):
+            for dx in range(dx0 - 2, dx0 + 3):
+                x0, y0 = max(0, dx), max(0, dy)
+                x1, y1 = min(W, W + dx), min(H, H + dy)
+                aa = a[y0:y1, x0:x1]
+                bb = br[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
+                m = valid[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
+                aa, bb = aa[m], bb[m]
+                if aa.size < 1200:
+                    continue
+                v = _ncc(aa, bb)
+                if v > v0:
+                    v0, dx0, dy0, ang0 = v, dx, dy, ang
+    return v0, dx0, dy0, ang0
+
+
+def adb(*args, check=True, **kw):
+    return subprocess.run(["adb", *args], check=check, **kw)
 
 
 def capture(out_path):
-    """Run the helper and pull one frame.  The user must tap when asked."""
+    """Run the HAL dump client, wait for the frame and pull it."""
     print("Убери палец с сенсора.")
-    input("Нажми Enter, затем приложи палец и держи ~4 секунды... ")
-    # remove old artefacts, start the helper, then poll for the frame
-    cmd = (
-        f"rm -f {CHROOT}/tmp/cap.raw {CHROOT}/tmp/cap.log; "
-        f"mkdir -p {CHROOT}/tmp; chmod 1777 {CHROOT}/tmp; "
-        f"nohup chroot {CHROOT} /system/bin/linker64 /sileadrun "
-        f"/tmp/cap.raw /tmp/cap.log once >/dev/null 2>&1 &"
-    )
-    subprocess.run(["adb", "shell", cmd], check=True)
+    input("Нажми Enter, затем приложи палец и держи ~2 секунды... ")
+    inner = f"{CHROOT}/tmp/hal1.raw"
+    adb("shell", f"rm -f {inner} {CHROOT}/tmp/ac.log; "
+                 f"mkdir -p {CHROOT}/tmp/fpdata")
+    cmd = (f"nohup chroot {CHROOT} /system/bin/linker64 /authcall "
+           f"authdump 45 /tmp/fpdata > /tmp/ac.log 2>&1 &")
+    adb("shell", cmd)
     deadline = time.time() + 40
     while time.time() < deadline:
-        r = subprocess.run(
-            ["adb", "shell", f"test -s {CHROOT}/tmp/cap.raw && echo yes"],
-            capture_output=True, text=True,
-        )
+        r = subprocess.run(["adb", "shell", f"test -s {inner} && echo yes"],
+                           capture_output=True, text=True)
         if "yes" in r.stdout:
             break
         time.sleep(0.5)
     else:
-        raise SystemExit("capture timed out (no frame)")
-    subprocess.run(["adb", "pull", f"{CHROOT}/tmp/cap.raw", out_path],
-                   check=True, stdout=subprocess.DEVNULL)
+        adb("shell", "killall -q linker64", check=False)
+        raise SystemExit("capture timed out (no live frame)")
+    adb("pull", inner, out_path, stdout=subprocess.DEVNULL)
+    adb("shell", "killall -q linker64", check=False)
     print(f"captured {out_path}")
 
 
 def cmd_compare(argv):
     if len(argv) != 2:
         raise SystemExit("usage: fp-match.py compare a.raw b.raw")
-    a, b = load(argv[0]), load(argv[1])
-    c, dx, dy = best_ncc(a, b)
-    print(f"NCC={c:.3f} shift=({dx},{dy})")
+    c, dx, dy, ang = best_match(load(argv[0]), load(argv[1]))
+    print(f"NCC={c:.3f} shift=({dx},{dy}) rot={ang:.0f}")
 
 
 def cmd_enroll(argv):
@@ -147,8 +170,8 @@ def cmd_verify(argv):
         threshold = float(argv[argv.index("--threshold") + 1])
     probe = "/tmp/fp-probe.raw"
     capture(probe)
-    c, dx, dy = best_ncc(load(ref), load(probe))
-    print(f"NCC={c:.3f} shift=({dx},{dy}) threshold={threshold:.2f}")
+    c, dx, dy, ang = best_match(load(ref), load(probe))
+    print(f"NCC={c:.3f} shift=({dx},{dy}) rot={ang:.0f} threshold={threshold:.2f}")
     print("MATCH" if c >= threshold else "NO MATCH")
     return 0 if c >= threshold else 1
 

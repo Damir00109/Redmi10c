@@ -279,3 +279,51 @@ captures a frame (`0x02` rsp=0) but does not write any dump file with
 - The 0x52 dump keeps returning the static test image; 0x23 = `-1001`.
   The raw auth frame appears to exist only in TA memory (the HAL auth
   step consumes it and frees its AP buffer).
+
+### 2026-12-09: live 64x64 frame obtained
+
+The missing piece was the vendor's own debug dump, not a new TA command:
+`silfp_impl_set_capture_dump_flag(4)` sets the internal dump flag
+(`[base+0x78c]`), after which the HAL's capture/auth path fills its image
+globals (`base+0x64758` = data, `+0x64760` = bits, `+0x64768/6c` = w/h).
+`authcall` now reads them through `/proc/self/mem` (stripping the bionic
+TBI top byte, otherwise pread returns EIO) and writes `halN.raw`.
+
+Procedure (host):
+
+```sh
+cd tools/hal-port
+LOS=/mnt/931/LIneageOS/los24 \
+FOG=$LOS/out/target/product/fog \
+VENDOR=$LOS/vendor/xiaomi/fog/proprietary/vendor/lib64 \
+TA_DIR=/tmp/opencode/ta R=/tmp/opencode/bionicroot ./make-bionic-root.sh
+sh patch-hal.sh /tmp/opencode/bionicroot/vendor/lib64/libsl_fp_impl.so
+R=/tmp/opencode/bionicroot ./build-shims.sh
+R=/tmp/opencode/bionicroot ./build-client.sh authcall.c /tmp/opencode/halport/authcall
+cp /tmp/opencode/halport/authcall /tmp/opencode/bionicroot/
+( cd /tmp/opencode && tar cf bionicroot.tar bionicroot )
+adb push /tmp/opencode/bionicroot.tar /tmp/
+```
+
+TA images live in the `modem_a` partition (vfat):
+
+```sh
+adb shell 'mkdir -p /mnt/modem /lib/firmware/fp && \
+  mount -t vfat -o ro /dev/disk/by-partlabel/modem_a /mnt/modem && \
+  cp /mnt/modem/image/sileadta.* /lib/firmware/fp/'
+```
+
+Device side (chroot needs dev/proc/sys bind mounts):
+
+```sh
+adb shell 'cd /tmp && rm -rf bionicroot && tar xf bionicroot.tar && \
+  mkdir -p bionicroot/{dev,proc,sys,tmp} && \
+  for d in dev sys proc; do mount --bind /$d bionicroot/$d; done && \
+  chmod 755 bionicroot/authcall && \
+  chroot bionicroot /system/bin/linker64 /authcall authdump 45 /tmp/fpdata'
+```
+
+The frame is written to `/tmp/hal1.raw` inside the chroot
+(`/tmp/bionicroot/tmp/hal1.raw` on the device) right after the tap.
+`fp-match.py` pulls it and matches with high-pass NCC + shift/rotation
+search: same finger 0.61-0.77, different fingers 0.13-0.16.

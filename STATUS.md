@@ -154,7 +154,7 @@ failed units — 0. Базлайн: `docs/baseline-2026-12-02.txt`.
 
 | Компонент | Причина |
 |---|---|
-| Сканер отпечатка | Экспериментально, вне релизного образа: AP-драйвер (`silead_fp`) и порт вендорского HAL работают (init/auth/enroll 12 шагов), но TA-storage в нашей сессии — no-op (`fp_storage_normal_style=0`), живой auth-кадр не отдаётся (`0x52` = статичная тест-картинка, `0x23` = `-1001`). Кадры снимаются, NCC-матчер на AP готов. Нужен реверс TA/HAL-протокола или обход TEE-storage. См. `docs/FINGERPRINT-STORAGE-PORT.md` |
+| Сканер отпечатка | Экспериментально, вне релизного образа: AP-драйвер (`silead_fp`), порт вендорского HAL и **живой кадр 64×64** работают (2026-12-09: `silfp_impl_set_capture_dump_flag(4)` + чтение глобалов HAL; same-finger NCC 0.61–0.77, different 0.13–0.16, матчер `tools/hal-port/fp-match.py`). TA-storage по-прежнему недоступен (`fp_storage_normal_style=0`, `AUTH_STEP -1023`) — для userspace-матчинга он не нужен. См. `docs/FINGERPRINT-STORAGE-PORT.md` |
 | SMS | Не тестировались; голосовой стек q6voice уже поднят (см. выше) |
 | HFP-звонки | Нужна BT-гарнитура |
 | GPS-фикс | Нужен обзор неба |
