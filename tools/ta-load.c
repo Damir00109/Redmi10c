@@ -2659,7 +2659,7 @@ authsnap_done:
 		uint32_t field = argc > 4 ? strtoul(argv[4], NULL, 0) : 0x6400000E;
 		uint32_t val = argc > 5 ? strtoul(argv[5], NULL, 0) : 1;
 		static uint8_t pkg[56], tbuf[0x1000];
-		uint32_t magic = 0x511EADCF;
+		uint32_t magic = argc > 6 ? strtoul(argv[6], NULL, 0) : 0x511EADCF;
 		uint32_t total = full ? 56 : 24;
 		uint32_t rec[3][2] = {
 			{ 0x64000006, 0 },	/* threshold m8  (cfg+0x1a0) */
@@ -2762,9 +2762,9 @@ authsnap_done:
 			memset(cbuf, 0, sizeof(cbuf));
 			g_dlen = 0x800;
 			g_frame_out = cbuf;
-			send_mod4(fd, req.app_id, 0x57, 0x800, 0, 0, 0);
+			send_mod4(fd, req.app_id, 0x23, 0x800, 0, 0, 0);
 			g_frame_out = NULL;
-			printf("cfg[%s] 0x57 status=%d data:",
+			printf("cfg[%s] 0x23 status=%d data:",
 			       pass ? "after" : "before", (int32_t)g_last_rx[4]);
 			for (i = 0; i < 12; i++)
 				printf(" %08x", ((uint32_t *)cbuf)[i]);
@@ -2803,6 +2803,205 @@ authsnap_done:
 		g_data_in = NULL;
 		g_data_in_len = 0;
 		g_dlen = 0x1000;
+	} else if (argc > 3 && !strcmp(argv[3], "cfgpre")) {
+		/* Same package, but UPDATE_CFG is sent before INIT2 (the
+		 * order the vendor XML path uses) and the magic is selectable. */
+		static uint8_t pkg[56], tbuf[0x1000];
+		uint32_t magic = argc > 4 ? strtoul(argv[4], NULL, 0) : 0x511EADCF;
+		uint32_t total = 56;
+		uint32_t rec[3][2] = {
+			{ 0x64000006, 0 }, { 0x64000007, 0 }, { 0x6400000E, 1 },
+		};
+		uint32_t rs = 16, plen = 4;
+		unsigned int i;
+
+		memcpy(pkg, &total, 4);
+		memcpy(pkg + 4, &magic, 4);
+		for (i = 0; i < 3; i++) {
+			uint8_t *p = pkg + 8 + i * 16;
+
+			memcpy(p, &rs, 4);
+			memcpy(p + 4, &rec[i][0], 4);
+			memcpy(p + 8, &plen, 4);
+			memcpy(p + 12, &rec[i][1], 4);
+		}
+
+		power_cycle();
+		send_mod2(fd, req.app_id, 0x59, 8, 0x1003);
+		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
+		send_mod(fd, req.app_id, 0x20, 14);
+		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
+		send_cfg(fd, req.app_id);
+		g_data_in = pkg;
+		g_data_in_len = total;
+		g_dlen = total;
+		g_size8 = total;
+		send_mod4(fd, req.app_id, 0x1a, total, 0, 0, 0);
+		printf("PRE: magic %#x status=%d\n", magic,
+		       (int32_t)g_last_rx[4]);
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		g_dlen = 0x1000;
+		send_init2(fd, req.app_id, name);
+		memset(tbuf, 0, sizeof(tbuf));
+		g_data_in = tbuf;
+		g_data_in_len = 4;
+		g_dlen = 4;
+		g_size8 = 4;
+		send_mod4(fd, req.app_id, 0x1c, 4, 1, 0, 0);
+		printf("PRE: 0x1c probe status=%d\n", (int32_t)g_last_rx[4]);
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		g_dlen = 0x1000;
+	} else if (argc > 3 && !strcmp(argv[3], "cfgdev")) {
+		/* Vendor-style bring-up: SET_SPI_DEV takes the device *string*
+		 * (not the numeric dev_id), which is what makes INIT return a
+		 * non-zero 4th word; the HAL gates its cfg update on that
+		 * word, so cfgfull without it can never reach the parser. */
+		static uint8_t pkg[56], tbuf[0x1000];
+		uint32_t magic = argc > 4 ? strtoul(argv[4], NULL, 0) : 0x511EADCF;
+		uint32_t total = 56;
+		uint32_t rec[3][2] = {
+			{ 0x64000006, 0 }, { 0x64000007, 0 }, { 0x6400000E, 1 },
+		};
+		uint32_t rs = 16, plen = 4;
+		int pre = argc > 5 && !strcmp(argv[5], "--pre");
+		unsigned int i;
+
+		memcpy(pkg, &total, 4);
+		memcpy(pkg + 4, &magic, 4);
+		for (i = 0; i < 3; i++) {
+			uint8_t *p = pkg + 8 + i * 16;
+
+			memcpy(p, &rs, 4);
+			memcpy(p + 4, &rec[i][0], 4);
+			memcpy(p + 8, &plen, 4);
+			memcpy(p + 12, &rec[i][1], 4);
+		}
+
+		power_cycle();
+		send_mod2(fd, req.app_id, 0x59, 8, 0x1003);
+		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
+		send_devinfo(fd, req.app_id);
+		send_cfg(fd, req.app_id);
+		if (pre) {
+			g_data_in = pkg;
+			g_data_in_len = total;
+			g_dlen = total;
+			g_size8 = total;
+			send_mod4(fd, req.app_id, 0x1a, total, 0, 0, 0);
+			printf("DEV: 0x1a(pre) magic %#x status=%d\n", magic,
+			       (int32_t)g_last_rx[4]);
+			g_data_in = NULL;
+			g_data_in_len = 0;
+			g_dlen = 0x1000;
+		}
+		send_init2(fd, req.app_id, name);
+		if (!pre) {
+			g_data_in = pkg;
+			g_data_in_len = total;
+			g_dlen = total;
+			g_size8 = total;
+			send_mod4(fd, req.app_id, 0x1a, total, 0, 0, 0);
+			printf("DEV: 0x1a(post) magic %#x status=%d\n", magic,
+			       (int32_t)g_last_rx[4]);
+			g_data_in = NULL;
+			g_data_in_len = 0;
+			g_dlen = 0x1000;
+		}
+		g_dlen = 0x800;
+		send_mod4(fd, req.app_id, 0x23, 0x800, 0, 0, 0);
+		printf("DEV: 0x23 GET_CONFIG status=%d\n", (int32_t)g_last_rx[4]);
+		g_dlen = 0x1000;
+		memset(tbuf, 0, sizeof(tbuf));
+		g_data_in = tbuf;
+		g_data_in_len = 4;
+		g_dlen = 4;
+		g_size8 = 4;
+		send_mod4(fd, req.app_id, 0x1c, 4, 1, 0, 0);
+		printf("DEV: 0x1c probe status=%d\n", (int32_t)g_last_rx[4]);
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		g_dlen = 0x1000;
+	} else if (argc > 3 && !strcmp(argv[3], "cfgau")) {
+		static uint8_t pkg[56], tbuf[0x1000];
+		uint32_t magic = 0x511EADCF, total = 56;
+		uint32_t rec[3][2] = {
+			{ 0x64000006, 0 }, { 0x64000007, 0 }, { 0x6400000E, 1 },
+		};
+		uint32_t rs = 16, plen = 4;
+		unsigned int i;
+
+		memcpy(pkg, &total, 4);
+		memcpy(pkg + 4, &magic, 4);
+		for (i = 0; i < 3; i++) {
+			uint8_t *p = pkg + 8 + i * 16;
+
+			memcpy(p, &rs, 4);
+			memcpy(p + 4, &rec[i][0], 4);
+			memcpy(p + 8, &plen, 4);
+			memcpy(p + 12, &rec[i][1], 4);
+		}
+		power_cycle();
+		send_mod2(fd, req.app_id, 0x59, 8, 0x1003);
+		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
+		send_devinfo(fd, req.app_id);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
+		send_cmd(fd, req.app_id, 0x04, 0, 0, 0, 0);
+		printf("AU: auth_start status=%d\n", (int32_t)g_last_rx[4]);
+		g_dlen = 0x800;
+		send_mod4(fd, req.app_id, 0x23, 0x800, 0, 0, 0);
+		printf("AU: 0x23 after auth_start status=%d\n", (int32_t)g_last_rx[4]);
+		g_dlen = total;
+		g_data_in = pkg;
+		g_data_in_len = total;
+		g_size8 = total;
+		send_mod4(fd, req.app_id, 0x1a, total, 0, 0, 0);
+		printf("AU: 0x1a status=%d\n", (int32_t)g_last_rx[4]);
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		memset(tbuf, 0, sizeof(tbuf));
+		g_data_in = tbuf;
+		g_data_in_len = 4;
+		g_dlen = 4;
+		g_size8 = 4;
+		send_mod4(fd, req.app_id, 0x1c, 4, 1, 0, 0);
+		printf("AU: 0x1c probe status=%d\n", (int32_t)g_last_rx[4]);
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		g_dlen = 0x1000;
+	} else if (argc > 3 && !strcmp(argv[3], "fmon")) {
+		int i, pa = -999, pb = -999;
+
+		power_cycle();
+		send_mod2(fd, req.app_id, 0x59, 8, 0x1003);
+		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
+		send_mod(fd, req.app_id, 0x20, 14);
+		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
+		send_cmd(fd, req.app_id, 0x0d, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x0a, 0, 0, 0, 0);
+		printf("FMON: 60s, touch when ready\n");
+		fflush(stdout);
+		for (i = 0; i < 300; i++) {
+			int a, b;
+
+			send_cmd(fd, req.app_id, 0x25, 0, 0, 0, 0);
+			a = (int32_t)g_last_rx[4];
+			send_cmd(fd, req.app_id, 0x26, 0, 0, 0, 0);
+			b = (int32_t)g_last_rx[4];
+			if (a != pa || b != pb) {
+				printf("FMON t=%d chk_finger=%d adj_gain=%d\n",
+				       i, a, b);
+				fflush(stdout);
+				pa = a;
+				pb = b;
+			}
+			sleep_ms(200);
+		}
+		printf("FMON done\n");
 	} else if (argc > 3 && !strcmp(argv[3], "spi")) {
 		uint32_t dev = argc > 4 ? strtoul(argv[4], NULL, 0) : 14;
 
@@ -2823,6 +3022,7 @@ authsnap_done:
 		uint32_t key_len = 0;
 		uint8_t *tpl = calloc(1, 0x20000);
 		int round, cap, st;
+		int i, touched = 0;
 		int good = 0;
 
 		if (!tpl) return 1;
@@ -2855,31 +3055,64 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x07, 0, 0, 0, 0);
 		printf("ENROLL: start status %d\n", (int32_t)g_last_rx[4]);
 
-		/* NAV arm, then one IRQ from the user; try both capture modes
-		 * and the retry flag, and step on any valid frame. */
+		/* NAV arm, then poll NAV_CAPTURE_IMG/NAV_STEP like the proven
+		 * cap detector: the gpio83 line does not pulse in NAV mode,
+		 * so an IRQ wait times out even while a finger is present.
+		 * 0x08 = finger down, 0x09 = up, 0x3e8 = idle. */
 		fp_disable_irq();
 		fp_reset(0);
 		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x0a, 0, 0, 0, 0);
-		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
-		send_cmd(fd, req.app_id, 0x01, 2, 0, 0, 0);
-		fp_irq_enable();
-		fp_clr_irq();
-		printf("ENROLL: touch and HOLD the sensor (one touch)...\n");
+		printf("ENROLL: touch and HOLD the sensor (polling NAV, 60s)...\n");
 		fflush(stdout);
-		if (fp_wait_irq()) {
-			printf("ENROLL: IRQ timeout\n");
+		for (i = 0; i < 600 && !touched; i++) {
+			int ev;
+
+			send_cmd(fd, req.app_id, 0x03, 0, 0, 0, 0);
+			ev = (int32_t)g_last_rx[4];
+			if (ev == 8 || ev == 9 || ev == 2) {
+				touched = 1;
+				printf("ENROLL: nav 0x03 event 0x%x at %d\n",
+				       ev, i);
+				break;
+			}
+			send_cmd(fd, req.app_id, 0x0b, 0, 0, 0, 0);
+			ev = (int32_t)g_last_rx[4];
+			if (ev == 8 || ev == 9 || ev == 2) {
+				touched = 1;
+				printf("ENROLL: nav 0x0b event 0x%x at %d\n",
+				       ev, i);
+				break;
+			}
+			sleep_ms(100);
+		}
+		if (!touched) {
+			printf("ENROLL: no NAV touch event\n");
 			free(tpl);
 			close(fd);
 			return 1;
 		}
-		printf("ENROLL: IRQ seen, trying capture modes\n");
+		printf("ENROLL: NAV touch seen, trying capture modes\n");
+		/* Vendor mode dance (authirq): two MODE[3]->MODE[0] pairs with
+		 * 60 ms settle + ESD, then MODE[1], CHK_FINGER and ADJ_GAIN
+		 * before the first CAPTURE.  A single pair without the delays
+		 * leaves 0x02 at -1018 (no usable image). */
 		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x01, 0, 0, 0, 0);
+		sleep_ms(60);
+		send_cmd(fd, req.app_id, 0x38, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x01, 0, 0, 0, 0);
+		sleep_ms(60);
 		send_cmd(fd, req.app_id, 0x38, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x01, 3, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x01, 1, 0, 0, 0);
-		send_cmd(fd, req.app_id, 0x38, 0, 0, 0, 0);
+		sleep_ms(90);
+		send_cmd(fd, req.app_id, 0x25, 0, 0, 0, 0);
+		printf("ENROLL: chk_finger -> %d\n", (int32_t)g_last_rx[4]);
+		send_cmd(fd, req.app_id, 0x26, 0, 0, 0, 0);
+		printf("ENROLL: adj_gain -> %d\n", (int32_t)g_last_rx[4]);
+		fflush(stdout);
 		{
 			uint8_t frame[0x1000];
 			int r, done = 0;
@@ -2909,9 +3142,32 @@ authsnap_done:
 				send_mod4(fd, req.app_id, 0x52, 0x1000, 0, 0, 3);
 				g_frame_out = NULL;
 				g_dlen = 0x1000;
-				for (k = 0; k < 0x1000; k++)
-					fsum += frame[k];
-				printf("ENROLL r%d: frame sum=0x%08x\n", r, fsum);
+				{
+					int mn = 255, mx = 0;
+
+					for (k = 0; k < 0x1000; k++) {
+						fsum += frame[k];
+						if (frame[k] < mn)
+							mn = frame[k];
+						if (frame[k] > mx)
+							mx = frame[k];
+					}
+					printf("ENROLL r%d: frame sum=0x%08x "
+					       "min=%d max=%d\n", r, fsum, mn, mx);
+					if (fsum > 0x10000) {
+						char fn[64];
+						FILE *fp;
+
+						snprintf(fn, sizeof(fn),
+							 "/tmp/enroll-r%d.pgm", r);
+						fp = fopen(fn, "wb");
+						if (fp) {
+							fprintf(fp, "P5\n64 64\n255\n");
+							fwrite(frame, 1, 0x1000, fp);
+							fclose(fp);
+						}
+					}
+				}
 				fflush(stdout);
 
 				/* one ENROLL_STEP per capture: 4-byte result */
