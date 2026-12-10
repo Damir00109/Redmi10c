@@ -1,8 +1,8 @@
 # Статус bring-up
 
-Обновлено: **2026-12-09**  
+Обновлено: **2026-12-10**  
 Устройство: **Xiaomi Redmi 10C `rain`/`fog`** (SM6225 «Khaje», вариант 3/64).  
-Linux: **7.3.0** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на разделе `cust`
+Linux: **7.3.8** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на разделе `cust`
 (слот `b`), Android сохранён на слоте `a`. Загрузка — прошивка `boot_b` +
 `set_active b` (на этом ABL `fastboot boot` отдаёт `Load Error`).
 Полная матрица по компонентам: [`docs/HARDWARE-MATRIX-2026-12-01.md`](docs/HARDWARE-MATRIX-2026-12-01.md).

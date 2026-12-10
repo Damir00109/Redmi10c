@@ -41,10 +41,10 @@ tools/build-release.sh
 
 ```bash
 ./build.sh
-make -C out/src/linux O="$PWD/out/build/linux-7.3" ARCH=arm64 \
+make -C out/src/linux O="$PWD/out/build/linux-7.3.8" ARCH=arm64 \
   CROSS_COMPILE=aarch64-linux-gnu- modules -j"$(nproc)"
-make -C out/src/linux O="$PWD/out/build/linux-7.3" ARCH=arm64 \
-  CROSS_COMPILE=aarch64-linux-gnu- INSTALL_MOD_PATH="$PWD/out/build/linux-7.3" \
+make -C out/src/linux O="$PWD/out/build/linux-7.3.8" ARCH=arm64 \
+  CROSS_COMPILE=aarch64-linux-gnu- INSTALL_MOD_PATH="$PWD/out/build/linux-7.3.8" \
   modules_install
 sudo env REDMI="$PWD" bash rootfs/build-rootfs.sh
 REDMI="$PWD" bash rootfs/tools/pack-boot-linux.sh

@@ -15,13 +15,13 @@
   и получил SPDX, но CamelCase-поля оставлены (сверка с вендором). Новые файлы —
   только с `SPDX-License-Identifier`; Kconfig — help ≥4 строк. Детали:
   `docs/MAINLINE-STYLE.md`.
-- `out/` — локальные исходники/сборка (в git не входит). Полная сборка с нуля — `./build.sh` (клонирует Linux `v7.3`, busybox, tinyalsa, mkbootimg).
+- `out/` — локальные исходники/сборка (в git не входит). Полная сборка с нуля — `./build.sh` (клонирует Linux `v7.3.8`, busybox, tinyalsa, mkbootimg).
 
 ## Структура репозитория
 
 Репозиторий: https://github.com/Damir00109/Redmi10c — bring-up mainline-ядра на Xiaomi Redmi 10C (`fog`/`rain`, Qualcomm SM6225 «Khaje»).
 
-- **`main`** — единственная стабильная ветка (2026-12-09 переведена на линию `v7.3.0` принудительной заменой; ветка `v7.3.0` после этого закрыта, её tip совпадал с `main`). Дерево: `kernel.patch` поверх Linux 7.3, `kernel.config`, initramfs, `build.sh`, полный Ubuntu-rootfs в `rootfs/`, доки. Старая orphan-история `main` (Ubuntu/OpenRC/Plasma, `notes/`, старые патчи, 2026-09-07) сохранена тегом **`archive/main-legacy-2026-09-07`** и достаётся из него.
+- **`main`** — единственная стабильная ветка (2026-12-09 переведена на линию `v7.3.0` принудительной заменой; ветка `v7.3.0` после этого закрыта, её tip совпадал с `main`). Дерево: `kernel.patch` поверх Linux 7.3.8, `kernel.config`, initramfs, `build.sh`, полный Ubuntu-rootfs в `rootfs/`, доки. Старая orphan-история `main` (Ubuntu/OpenRC/Plasma, `notes/`, старые патчи, 2026-09-07) сохранена тегом **`archive/main-legacy-2026-09-07`** и достаётся из него.
 - **`feature/fingerprint`** — экспериментальная разработка отпечатка (hal-port, TA-инструменты, отладочные `silead_fp`/`qseecom_fp`); в `main` этих файлов нет. Стабильные фиксы туда переносить cherry-pick'ом, а не merge (cleanup-коммит удаляет отпечаточные файлы).
 - Старые линии сохранены тегами: **`archive/kernel-7.1.5`** (бывшая ветка `kernel`, вся история уже внутри `main`) и **`archive/nfc-2026-11-14`** (бывшая ветка `nfc`, её NFC-работы перенесены в `main`). Remote-ветки `kernel`/`nfc` после этого удалены.
 
@@ -41,7 +41,7 @@
   Ubuntu, при сбое ABL откатывается на A, так что это безопасно.
 
 
-- `./build.sh` — полный цикл: clone linux v7.3 → kernel.patch → Image.gz + dtbs → busybox initramfs (zstd) → `out/boot-display-console-rescue.img`. Модули — отдельно (`make … modules modules_install`, см. ниже).
+- `./build.sh` — полный цикл: clone linux v7.3.8 → kernel.patch → Image.gz + dtbs → busybox initramfs (zstd) → `out/boot-display-console-rescue.img`. Модули — отдельно (`make … modules modules_install`, см. ниже).
 - `tools/fetch-firmware.sh` — скачивает проприетарные блобы из релиза `firmware-2026.09.25` (firmware/ + vendor-qcom/ для hexagonrpcd).
 - `tools/build-hexagonrpcd.sh` / `tools/build-libssc.sh` / `tools/build-iio-sensor-proxy.sh` — собирают userspace SSC (`hexagonrpcd` 0.5.0 и `ssccli`/`libssc` 0.4.4) из исходников в `sensors/bin` + `sensors/lib-glibc`; оба бинарника glibc, поэтому musl-рантайм после них удаляется. Требуют `meson`/`ninja`, aarch64-пакеты `libglib2.0-dev`, `libqmi-glib-dev`, `libprotobuf-c-dev` и ядерный UAPI `misc/fastrpc.h`. Третий собирает `iio-sensor-proxy` 3.9 с SSC-бэкендом (заменяет `rain-sensor-bridge.py`). Детали — `docs/SENSORS-SSC.md`.
 - `tools/rebuild-rescue.sh` — быстрая пересборка в уже настроенном дереве (initramfs через `zstd -19`, как build.sh — 2026-10-17).
@@ -71,7 +71,7 @@ AF/VCM без доступа к питанию.
 - `build-rootfs.sh` — проверен, работает (binfmt qemu-aarch64 с флагом F, qemu копировать не нужно).
 - `cache/` — cloudimg rootfs tarball скачан. `tools/rain-overlay` + `pivot-init` извлечены из ветки `main`.
 - `out/linux_rootfs.sparse.img` (~1.6G) — flash: `fastboot flash cust ... && fastboot continue`.
-- Модули ядра: `make ... O=<abs path> modules` + `modules_install INSTALL_MOD_PATH=out/build/linux-7.3` → lib/modules/`7.3.0-dirty` (O= требует АБСОЛЮТНЫЙ путь). Wi-Fi/ath10k/сенсоры и наш ADSP — built-in (`=y`): ADSP идёт через `qcom_q6v5_pas` (`auto_boot=true`), а `QCOM_Q6V5_ADSP=m` — драйвер для других SoC и в цепочке не участвует. С 2026-10-18 `QCOM_FASTRPC=y`: в userspace не осталось ни одного `modprobe`.
+- Модули ядра: `make ... O=<abs path> modules` + `modules_install INSTALL_MOD_PATH=out/build/linux-7.3.8` → lib/modules/`7.3.8-dirty` (O= требует АБСОЛЮТНЫЙ путь). Wi-Fi/ath10k/сенсоры и наш ADSP — built-in (`=y`): ADSP идёт через `qcom_q6v5_pas` (`auto_boot=true`), а `QCOM_Q6V5_ADSP=m` — драйвер для других SoC и в цепочке не участвует. С 2026-10-18 `QCOM_FASTRPC=y`: в userspace не осталось ни одного `modprobe`.
 - Rootfs на systemd; overlay — в git (`rootfs/tools/rain-overlay`), OpenRC-вариант больше не используется.
 
 ## Ubuntu-образ: вылизанное состояние (2026-10-10)
