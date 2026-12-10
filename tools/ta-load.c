@@ -2726,6 +2726,83 @@ authsnap_done:
 		g_data_in = NULL;
 		g_data_in_len = 0;
 		g_dlen = 0x1000;
+	} else if (argc > 3 && !strcmp(argv[3], "getcfg")) {
+		static uint8_t cbuf[0x2000];
+		static uint8_t pkg[56], tbuf[0x1000];
+		uint32_t magic = 0x511EADCF, total = 56;
+		uint32_t rec[3][2] = {
+			{ 0x64000006, 0 },
+			{ 0x64000007, 0 },
+			{ 0x6400000E, 1 },
+		};
+		uint32_t rs = 16, plen = 4;
+		int pass;
+		unsigned int i;
+
+		memcpy(pkg, &total, 4);
+		memcpy(pkg + 4, &magic, 4);
+		for (i = 0; i < 3; i++) {
+			uint8_t *p = pkg + 8 + i * 16;
+
+			memcpy(p, &rs, 4);
+			memcpy(p + 4, &rec[i][0], 4);
+			memcpy(p + 8, &plen, 4);
+			memcpy(p + 12, &rec[i][1], 4);
+		}
+
+		power_cycle();
+		send_mod2(fd, req.app_id, 0x59, 8, 0x1003);
+		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
+		send_mod(fd, req.app_id, 0x20, 14);
+		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
+
+		for (pass = 0; pass < 2; pass++) {
+			memset(cbuf, 0, sizeof(cbuf));
+			g_dlen = 0x800;
+			g_frame_out = cbuf;
+			send_mod4(fd, req.app_id, 0x57, 0x800, 0, 0, 0);
+			g_frame_out = NULL;
+			printf("cfg[%s] 0x57 status=%d data:",
+			       pass ? "after" : "before", (int32_t)g_last_rx[4]);
+			for (i = 0; i < 12; i++)
+				printf(" %08x", ((uint32_t *)cbuf)[i]);
+			printf("\ncfg[%s] b0x1a0=%02x b0x1a1=%02x w0x1b4=%08x"
+			       " sum=", pass ? "after" : "before",
+			       cbuf[0x1a0], cbuf[0x1a1],
+			       *(uint32_t *)(cbuf + 0x1b4));
+			{
+				uint32_t s = 0;
+
+				for (i = 0; i < 0x800; i++)
+					s += cbuf[i];
+				printf("%08x\n", s);
+			}
+			if (!pass) {
+				g_data_in = pkg;
+				g_data_in_len = total;
+				g_dlen = total;
+				g_size8 = total;
+				send_mod4(fd, req.app_id, 0x1a, total, 0, 0, 0);
+				printf("cfg[update] 0x1a status=%d\n",
+				       (int32_t)g_last_rx[4]);
+				g_data_in = NULL;
+				g_data_in_len = 0;
+			}
+		}
+		g_dlen = 0x1000;
+
+		memset(tbuf, 0, sizeof(tbuf));
+		g_data_in = tbuf;
+		g_data_in_len = 4;
+		g_dlen = 4;
+		g_size8 = 4;
+		send_mod4(fd, req.app_id, 0x1c, 4, 1, 0, 0);
+		printf("cfg: 0x1c probe status=%d\n", (int32_t)g_last_rx[4]);
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		g_dlen = 0x1000;
 	} else if (argc > 3 && !strcmp(argv[3], "spi")) {
 		uint32_t dev = argc > 4 ? strtoul(argv[4], NULL, 0) : 14;
 
