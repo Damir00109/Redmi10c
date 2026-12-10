@@ -520,3 +520,22 @@ fp-образ; проверено на телефоне:
 `capture_test_frame()` (был -1012), `enroll` после `0x09` сразу
 делает `0x04→0x02→0x05→0x06` в том же инстансе TA (session-only),
 добавлены `tpltest` и `cfgextern`.
+
+### 2026-12-10 (продолжение): UPDATE_CFG — исправлен пакет
+
+Ранний `cfgextern` собирал PACKAGE с `total_len = 24`, но передавал в
+`req[12]` и shared-буфер **64** байта. `silfp_cfg_chip_upd_parse()`
+требует `total_len == len`, иначе молча отбрасывает пакет, а
+`fp_impl_update_cfg` всё равно возвращает 0 — поэтому «status 0» ничего
+не доказывал, поле `use_extern_template_buf` не применялось.
+
+Исправлено в `tools/ta-load.c`:
+
+- `cfgextern <field> <val>` — ровно 24 байта (`total_len = len`);
+  по умолчанию поле `0x6400000E` (+0x1b4, `use_extern_template_buf`).
+- `cfgfull` — пакет из трёх записей (56 байт): пороги `0x64000006`/
+  `0x64000007` = 0 и `0x6400000E` = 1.
+- После `0x1a` идёт **проба эффекта**: `0x1c` с dummy 4 Б без
+  `AUTH_START`. Если extern-бит реально встал, `LOAD_TEMPLATE` идёт в
+  `silfp_algo_auth_add_tpl()` и вернёт ошибку (-1007/-1034); если
+  TA по-прежнему в ветке «return 0» — пакет не применился.

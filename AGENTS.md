@@ -21,11 +21,11 @@
 
 Репозиторий: https://github.com/Damir00109/Redmi10c — bring-up mainline-ядра на Xiaomi Redmi 10C (`fog`/`rain`, Qualcomm SM6225 «Khaje»).
 
-- **`v7.3.0` (текущая ветка)** — основное дерево: `kernel.patch` поверх Linux 7.3.8, `kernel.config`, initramfs, `build.sh`, полный Ubuntu-rootfs (`rootfs/`) и доки в `docs/`. Общей истории с `main` НЕТ (merge-base отсутствует).
-- **`main`** — СТАРОЕ дерево (295 файлов): полный Ubuntu rootfs-overlay (`ubuntu/`, OpenRC, Plasma Mobile), `notes/` с логами bring-up, `patches/`, `configs/`, скрипты бэкапа. Там живёт история всей работы (Wi-Fi, BT, UFS, модем, сенсоры, десктоп).
-- `feature/wifi-stable-bringup`, `fix/sm6225-ufs-memory-stability` — старые ветки от `main`.
+- **`main`** — единственная стабильная ветка (2026-12-09 переведена на линию `v7.3.0` принудительной заменой; ветка `v7.3.0` после этого закрыта, её tip совпадал с `main`). Дерево: `kernel.patch` поверх Linux 7.3.8, `kernel.config`, initramfs, `build.sh`, полный Ubuntu-rootfs в `rootfs/`, доки. Старая orphan-история `main` (Ubuntu/OpenRC/Plasma, `notes/`, старые патчи, 2026-09-07) сохранена тегом **`archive/main-legacy-2026-09-07`** и достаётся из него.
+- **`feature/fingerprint`** — экспериментальная разработка отпечатка (hal-port, TA-инструменты, отладочные `silead_fp`/`qseecom_fp`); в `main` этих файлов нет. Стабильные фиксы туда переносить cherry-pick'ом, а не merge (cleanup-коммит удаляет отпечаточные файлы).
+- Старые линии сохранены тегами: **`archive/kernel-7.1.5`** (бывшая ветка `kernel`, вся история уже внутри `main`) и **`archive/nfc-2026-11-14`** (бывшая ветка `nfc`, её NFC-работы перенесены в `main`). Remote-ветки `kernel`/`nfc` после этого удалены.
 
-Вывод: актуальная разработка — в `kernel`; `main` — архив/источник контекста (rootfs-overlay, notes, старые патчи).
+Вывод: актуальная разработка — в `main`; `feature/fingerprint` — отдельная экспериментальная линия; старые деревья — в тегах `archive/*`.
 
 ## Сборка и загрузка
 

@@ -2646,19 +2646,46 @@ authsnap_done:
 		       (int32_t)g_last_rx[4], (uint32_t)g_last_rx[0]);
 		g_frame_out = NULL;
 		g_dlen = 0x1000;
-	} else if (argc > 3 && !strcmp(argv[3], "cfgextern")) {
-		uint32_t field = argc > 4 ? strtoul(argv[4], NULL, 0) : 0x6400000F;
+	} else if (argc > 3 &&
+		   (!strcmp(argv[3], "cfgextern") ||
+		    !strcmp(argv[3], "cfgfull"))) {
+		/*
+		 * silfp_cfg_chip_upd_parse() rejects the package unless the
+		 * header's total_len equals the length passed in req[12]
+		 * (the earlier probe sent total=24 but len=64, so the TA
+		 * silently ignored it — fp_impl_update_cfg always returns 0).
+		 */
+		int full = !strcmp(argv[3], "cfgfull");
+		uint32_t field = argc > 4 ? strtoul(argv[4], NULL, 0) : 0x6400000E;
 		uint32_t val = argc > 5 ? strtoul(argv[5], NULL, 0) : 1;
-		static uint8_t pkg[64], tbuf[0x1000];
-		uint32_t total = 24, magic = 0x511EADCF;
+		static uint8_t pkg[56], tbuf[0x1000];
+		uint32_t magic = 0x511EADCF;
+		uint32_t total = full ? 56 : 24;
+		uint32_t rec[3][2] = {
+			{ 0x64000006, 0 },	/* threshold m8  (cfg+0x1a0) */
+			{ 0x64000007, 0 },	/* threshold m12 (cfg+0x1a1) */
+			{ 0x6400000E, 1 },	/* use_extern_template_buf */
+		};
 		uint32_t rs = 16, plen = 4;
+		unsigned int i;
 
 		memcpy(pkg, &total, 4);
 		memcpy(pkg + 4, &magic, 4);
-		memcpy(pkg + 8, &rs, 4);
-		memcpy(pkg + 12, &field, 4);
-		memcpy(pkg + 16, &plen, 4);
-		memcpy(pkg + 20, &val, 4);
+		if (full) {
+			for (i = 0; i < 3; i++) {
+				uint8_t *p = pkg + 8 + i * 16;
+
+				memcpy(p, &rs, 4);
+				memcpy(p + 4, &rec[i][0], 4);
+				memcpy(p + 8, &plen, 4);
+				memcpy(p + 12, &rec[i][1], 4);
+			}
+		} else {
+			memcpy(pkg + 8, &rs, 4);
+			memcpy(pkg + 12, &field, 4);
+			memcpy(pkg + 16, &plen, 4);
+			memcpy(pkg + 20, &val, 4);
+		}
 
 		power_cycle();
 		send_mod2(fd, req.app_id, 0x59, 8, 0x1003);
@@ -2667,22 +2694,34 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
 		send_cfg(fd, req.app_id);
 		send_init2(fd, req.app_id, name);
+
 		g_data_in = pkg;
-		g_data_in_len = sizeof(pkg);
-		g_dlen = sizeof(pkg);
-		g_size8 = sizeof(pkg);
-		send_mod4(fd, req.app_id, 0x1a, (uint32_t)sizeof(pkg), 0, 0, 0);
-		printf("CFG: field %#x=%u status=%d\n", field, val,
-		       (int32_t)g_last_rx[4]);
+		g_data_in_len = total;
+		g_dlen = total;
+		g_size8 = total;
+		send_mod4(fd, req.app_id, 0x1a, total, 0, 0, 0);
+		if (full)
+			printf("CFG: full package (%u bytes: extern=1, "
+			       "thresholds 0) status=%d\n", total,
+			       (int32_t)g_last_rx[4]);
+		else
+			printf("CFG: field %#x=%u status=%d\n", field, val,
+			       (int32_t)g_last_rx[4]);
 		g_data_in = NULL;
 		g_data_in_len = 0;
+		/*
+		 * Effect probe: with use_extern_template_buf set, 0x1c
+		 * calls silfp_algo_auth_add_tpl() instead of returning 0,
+		 * so it fails (-1007/-1034) when no AUTH_START was done.
+		 */
 		memset(tbuf, 0, sizeof(tbuf));
 		g_data_in = tbuf;
 		g_data_in_len = 4;
 		g_dlen = 4;
 		g_size8 = 4;
 		send_mod4(fd, req.app_id, 0x1c, 4, 1, 0, 0);
-		printf("CFG: 0x1c after field %#x status=%d\n", field,
+		printf("CFG: 0x1c after %s status=%d (0 => extern flag "
+		       "not applied)\n", full ? "cfgfull" : "cfgextern",
 		       (int32_t)g_last_rx[4]);
 		g_data_in = NULL;
 		g_data_in_len = 0;
