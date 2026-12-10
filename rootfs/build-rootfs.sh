@@ -269,6 +269,10 @@ sudo chown -R 0:0 "$RF/etc"
 sudo chmod 755 "$RF/etc"
 sudo chmod 600 "$RF/etc/netplan/"*.yaml 2>/dev/null || true
 sudo find "$RF/etc/systemd/system" -maxdepth 2 -type f \( -name "*.conf" -o -name "*.service" -o -name "*.timer" \) -exec chmod 644 {} + 2>/dev/null || true
+# logrotate refuses config files that are group-writable; a umask 002
+# checkout + rsync -a propagates 0664 from the overlay, which makes
+# logrotate.service fail (and the boot "degraded" state).
+sudo find "$RF/etc/logrotate.d" -type f -exec chmod 644 {} + 2>/dev/null || true
 sudo chmod 644 "$RF/etc/NetworkManager/conf.d/"*.conf "$RF/etc/pulse/system.pa" \
   "$RF/etc/environment" "$RF/etc/profile.d/"*.sh "$RF/etc/udev/rules.d/"*.rules 2>/dev/null || true
 [ -d "$RF/etc/bluetooth" ] && sudo chmod 555 "$RF/etc/bluetooth"
