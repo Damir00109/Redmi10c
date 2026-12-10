@@ -30,6 +30,12 @@ TAR="$CACHE/ubuntu-26.04-server-cloudimg-arm64-root.tar.xz"
 
 mkdir -p "$OUT" "$LOG"
 
+# A previous run under sudo can leave $LOG root-owned; the `tee` below runs
+# as the invoking user and then fails with EACCES, which (under pipefail +
+# set -e) aborts the build right after the apt step.  Keep the log dir owned
+# by whoever runs the script.
+sudo chown -R "$(id -u):$(id -g)" "$LOG" 2>/dev/null || true
+
 # The chroot apt step mounts proc/sys/devpts inside the extracted tree; if
 # they are left mounted, the next run cannot rm -rf $RF and a plain
 # chown/rsync trips over /proc.  Always unmount on exit.
