@@ -88,7 +88,7 @@ WAV генерируется python3 (struct+math) на хосте, `adb push` �
   → `out/boot-display-console-rescue.img` (rescue, ~18 МиБ, без Ubuntu).
 - Основной Ubuntu-образ: `rootfs/tools/pack-boot-linux.sh` →
   `rootfs/out/boot-linux.img` (~53 МиБ, pivot-init → cust rootfs).
-  Быстрая пересборка ядра: `make -C out/src/linux O=<abs>/out/build/linux-7.3
+  Быстрая пересборка ядра: `make -C out/src/linux O=<abs>/out/build/linux-7.3.8
   ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- Image.gz dtbs`, затем
   `rootfs/tools/pack-boot-linux.sh`. rescue: `tools/rebuild-rescue.sh`.
 - На устройстве (Ubuntu): ALSA-карта `card 0 [XiaomiRedmi10C]`, `aplay`,

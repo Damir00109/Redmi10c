@@ -4441,7 +4441,7 @@ index b5c59b79c..f68e06c23 100644
  
  	kfree(state->pp_buf.buffer);
 diff --git a/drivers/base/core.c b/drivers/base/core.c
-index 4c0c37399..d0c5533d5 100644
+index 5378a2579..963f3801a 100644
 --- a/drivers/base/core.c
 +++ b/drivers/base/core.c
 @@ -132,7 +132,7 @@ static void __fwnode_link_cycle(struct fwnode_link *link)
@@ -4454,10 +4454,10 @@ index 4c0c37399..d0c5533d5 100644
  }
  
 diff --git a/drivers/bluetooth/hci_qca.c b/drivers/bluetooth/hci_qca.c
-index 7089e9b63..6f4fdfdb1 100644
+index dfaf4861f..c5f03f499 100644
 --- a/drivers/bluetooth/hci_qca.c
 +++ b/drivers/bluetooth/hci_qca.c
-@@ -1763,6 +1763,9 @@ static int qca_port_reopen(struct hci_uart *hu)
+@@ -1769,6 +1769,9 @@ static int qca_port_reopen(struct hci_uart *hu)
  
  	hci_uart_set_flow_control(hu, false);
  
@@ -4467,7 +4467,7 @@ index 7089e9b63..6f4fdfdb1 100644
  	return 0;
  }
  
-@@ -1771,7 +1774,6 @@ static int qca_regulator_init(struct hci_uart *hu)
+@@ -1777,7 +1780,6 @@ static int qca_regulator_init(struct hci_uart *hu)
  	enum qca_btsoc_type soc_type = qca_soc_type(hu);
  	struct qca_serdev *qcadev;
  	int ret;
@@ -4475,7 +4475,7 @@ index 7089e9b63..6f4fdfdb1 100644
  
  	/* Check for vregs status, may be hci down has turned
  	 * off the voltage regulator.
-@@ -1784,40 +1786,49 @@ static int qca_regulator_init(struct hci_uart *hu)
+@@ -1790,40 +1792,49 @@ static int qca_regulator_init(struct hci_uart *hu)
  		if (ret)
  			return ret;
  
@@ -4547,7 +4547,7 @@ index 7089e9b63..6f4fdfdb1 100644
  	}
  
  	qca_set_speed(hu, QCA_INIT_SPEED);
-@@ -1831,7 +1842,12 @@ static int qca_regulator_init(struct hci_uart *hu)
+@@ -1837,7 +1848,12 @@ static int qca_regulator_init(struct hci_uart *hu)
  		ret = qca_send_power_pulse(hu, true);
  		if (ret)
  			return ret;
@@ -4561,7 +4561,7 @@ index 7089e9b63..6f4fdfdb1 100644
  
  	default:
  		break;
-@@ -1908,6 +1924,15 @@ static int qca_configure_hfp_offload(struct hci_dev *hdev)
+@@ -1914,6 +1930,15 @@ static int qca_configure_hfp_offload(struct hci_dev *hdev)
  	return 0;
  }
  
@@ -4577,7 +4577,7 @@ index 7089e9b63..6f4fdfdb1 100644
  static int qca_setup(struct hci_uart *hu)
  {
  	struct hci_dev *hdev = hu->hdev;
-@@ -2032,7 +2057,8 @@ static int qca_setup(struct hci_uart *hu)
+@@ -2038,7 +2063,8 @@ static int qca_setup(struct hci_uart *hu)
  	ret = qca_uart_setup(hdev, qca_baudrate, soc_type, ver,
  			firmware_name, rampatch_name);
  	if (!ret) {
@@ -4587,7 +4587,7 @@ index 7089e9b63..6f4fdfdb1 100644
  		qca_debugfs_init(hdev);
  		hu->hdev->hw_error = qca_hw_error;
  		hu->hdev->reset = qca_reset;
-@@ -2308,9 +2334,18 @@ static int qca_hci_shutdown(struct hci_dev *hdev)
+@@ -2314,9 +2340,18 @@ static int qca_hci_shutdown(struct hci_dev *hdev)
  	timer_delete_sync(&qca->wake_retrans_timer);
  	timer_delete_sync(&qca->tx_idle_timer);
  
@@ -4628,10 +4628,10 @@ index acd9dff30..1b8e950aa 100644
  		}
  	}
 diff --git a/drivers/clk/clk.c b/drivers/clk/clk.c
-index fef87167a..706d8ad43 100644
+index d045e8d32..adc5e21b0 100644
 --- a/drivers/clk/clk.c
 +++ b/drivers/clk/clk.c
-@@ -2234,6 +2234,24 @@ static int __clk_set_parent(struct clk_core *core, struct clk_core *parent,
+@@ -2235,6 +2235,24 @@ static int __clk_set_parent(struct clk_core *core, struct clk_core *parent,
  	int ret = 0;
  	struct clk_core *old_parent;
  
@@ -4656,7 +4656,7 @@ index fef87167a..706d8ad43 100644
  	old_parent = __clk_set_parent_before(core, parent);
  
  	trace_clk_set_parent(core, parent);
-@@ -3941,9 +3959,30 @@ static void clk_core_reparent_orphans_nolock(void)
+@@ -3956,9 +3974,30 @@ static void clk_core_reparent_orphans_nolock(void)
  		 * are enabled during init but might not have a parent yet.
  		 */
  		if (parent) {
@@ -4691,7 +4691,7 @@ index fef87167a..706d8ad43 100644
  			__clk_recalc_rates(orphan, true, 0);
  
 diff --git a/drivers/clk/qcom/clk-alpha-pll.c b/drivers/clk/qcom/clk-alpha-pll.c
-index f8313f9d0..faae7571d 100644
+index 60173b076..a23dd444a 100644
 --- a/drivers/clk/qcom/clk-alpha-pll.c
 +++ b/drivers/clk/qcom/clk-alpha-pll.c
 @@ -2271,7 +2271,13 @@ static void zonda_pll_adjust_l_val(unsigned long rate, unsigned long prate, u32
@@ -5391,7 +5391,7 @@ index eebbc6de2..d42fcbc04 100644
  
  	ret = qcom_cc_really_probe(&pdev->dev, &gpucc_sm6375_desc, regmap);
 diff --git a/drivers/firmware/qcom/qcom_scm.c b/drivers/firmware/qcom/qcom_scm.c
-index 3eaa4c9cc..d88a78964 100644
+index db23e8815..6ca7595cf 100644
 --- a/drivers/firmware/qcom/qcom_scm.c
 +++ b/drivers/firmware/qcom/qcom_scm.c
 @@ -119,6 +119,15 @@ enum qcom_scm_qseecom_tz_cmd_app {
@@ -5410,7 +5410,7 @@ index 3eaa4c9cc..d88a78964 100644
  enum qcom_scm_qseecom_tz_cmd_info {
  	QSEECOM_TZ_CMD_INFO_VERSION		= 3,
  };
-@@ -2295,6 +2304,86 @@ int qcom_scm_qseecom_app_send(u32 app_id, void *req, size_t req_size,
+@@ -2305,6 +2314,86 @@ int qcom_scm_qseecom_app_send(u32 app_id, void *req, size_t req_size,
  }
  EXPORT_SYMBOL_GPL(qcom_scm_qseecom_app_send);
  
@@ -5497,7 +5497,7 @@ index 3eaa4c9cc..d88a78964 100644
  /*
   * We do not yet support re-entrant calls via the qseecom interface. To prevent
   + any potential issues with this, only allow validated machines for now.
-@@ -2335,6 +2424,7 @@ static const struct of_device_id qcom_scm_qseecom_allowlist[] __maybe_unused = {
+@@ -2345,6 +2434,7 @@ static const struct of_device_id qcom_scm_qseecom_allowlist[] __maybe_unused = {
  	{ .compatible = "qcom,x1e80100-crd" },
  	{ .compatible = "qcom,x1e80100-qcp" },
  	{ .compatible = "qcom,x1p42100-crd" },
@@ -5599,10 +5599,10 @@ index 9087c4b29..9a0f5a5d7 100644
  	msm_mdss->mdp_path[0] = path0;
  	msm_mdss->num_mdp_paths = 1;
 diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
-index cbdf7b8f7..d1a7096ca 100644
+index 67fc67134..42831a287 100644
 --- a/drivers/gpu/drm/panel/Kconfig
 +++ b/drivers/gpu/drm/panel/Kconfig
-@@ -1406,6 +1406,18 @@ config DRM_PANEL_WIDECHIPS_WS2401
+@@ -1408,6 +1408,18 @@ config DRM_PANEL_WIDECHIPS_WS2401
  	  480x800 display controller used in panels such as Samsung LMS380KF01.
  	  This display is used in the Samsung Galaxy Ace 2 GT-I8160 (Codina).
  
@@ -12132,10 +12132,10 @@ index 000000000..be32d28c8
 +/* Placeholder — real FW loaded via request_firmware(focaltech_ts_fw_xinli.bin) */
 +0x00
 diff --git a/drivers/interconnect/qcom/icc-rpm.c b/drivers/interconnect/qcom/icc-rpm.c
-index ca4c8a944..374bda67c 100644
+index 407233f2d..f247fafb7 100644
 --- a/drivers/interconnect/qcom/icc-rpm.c
 +++ b/drivers/interconnect/qcom/icc-rpm.c
-@@ -600,7 +600,11 @@ int qnoc_probe(struct platform_device *pdev)
+@@ -667,7 +667,11 @@ int qnoc_probe(struct platform_device *pdev)
  		data->nodes[i] = node;
  	}
  
@@ -13806,7 +13806,7 @@ index 9d9657b82..f48415221 100644
  
  struct camss_subdev_resources;
 diff --git a/drivers/media/platform/qcom/camss/camss.c b/drivers/media/platform/qcom/camss/camss.c
-index 2123f6388..755d02d50 100644
+index 68491b16d..18200808a 100644
 --- a/drivers/media/platform/qcom/camss/camss.c
 +++ b/drivers/media/platform/qcom/camss/camss.c
 @@ -820,6 +820,209 @@ static const struct resources_icc icc_res_2290[] = {
@@ -14019,7 +14019,7 @@ index 2123f6388..755d02d50 100644
  static const struct camss_subdev_resources csiphy_res_660[] = {
  	/* CSIPHY0 */
  	{
-@@ -5565,6 +5768,18 @@ static const struct camss_resources qcm2290_resources = {
+@@ -5570,6 +5773,18 @@ static const struct camss_resources qcm2290_resources = {
  	.vfe_num = ARRAY_SIZE(vfe_res_2290),
  };
  
@@ -14038,7 +14038,7 @@ index 2123f6388..755d02d50 100644
  static const struct camss_resources qcs8300_resources = {
  	.version = CAMSS_8300,
  	.pd_name = "top",
-@@ -5746,6 +5961,7 @@ static const struct of_device_id camss_dt_match[] = {
+@@ -5751,6 +5966,7 @@ static const struct of_device_id camss_dt_match[] = {
  	{ .compatible = "qcom,msm8996-camss", .data = &msm8996_resources },
  	{ .compatible = "qcom,qcm2290-camss", .data = &qcm2290_resources },
  	{ .compatible = "qcom,qcs8300-camss", .data = &qcs8300_resources },
@@ -14046,7 +14046,7 @@ index 2123f6388..755d02d50 100644
  	{ .compatible = "qcom,sa8775p-camss", .data = &sa8775p_resources },
  	{ .compatible = "qcom,sc7280-camss", .data = &sc7280_resources },
  	{ .compatible = "qcom,sc8280xp-camss", .data = &sc8280xp_resources },
-@@ -5802,6 +6018,7 @@ static const struct dev_pm_ops camss_pm_ops = {
+@@ -5807,6 +6023,7 @@ static const struct dev_pm_ops camss_pm_ops = {
  	SET_RUNTIME_PM_OPS(camss_runtime_suspend, camss_runtime_resume, NULL)
  };
  
@@ -14358,10 +14358,10 @@ index 000000000..37d7eee02
 +MODULE_DESCRIPTION("Minimal Awinic AW87xxx speaker PA driver (Redmi 10C)");
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/misc/fastrpc.c b/drivers/misc/fastrpc.c
-index d4fac2cac..ac24def9e 100644
+index adc6f850e..eeec82fb9 100644
 --- a/drivers/misc/fastrpc.c
 +++ b/drivers/misc/fastrpc.c
-@@ -1367,7 +1367,6 @@ static int fastrpc_internal_invoke(struct fastrpc_user *fl,  u32 kernel,
+@@ -1369,7 +1369,6 @@ static int fastrpc_internal_invoke(struct fastrpc_user *fl,  u32 kernel,
  		dev_warn_ratelimited(fl->sctx->dev, "user app trying to send a kernel RPC message (%d)\n",  handle);
  		return -EPERM;
  	}
@@ -19951,7 +19951,7 @@ index 000000000..7453da797
 +MODULE_DESCRIPTION("Summit SMB1351 USB charger");
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/regulator/core.c b/drivers/regulator/core.c
-index 6a4008f38..a55020769 100644
+index e20f00c36..99a8156de 100644
 --- a/drivers/regulator/core.c
 +++ b/drivers/regulator/core.c
 @@ -1354,8 +1354,8 @@ static int machine_constraints_voltage(struct regulator_dev *rdev,
@@ -19966,7 +19966,7 @@ index 6a4008f38..a55020769 100644
  				rdev, target_min, target_max);
  			if (ret < 0) {
 diff --git a/drivers/scsi/scsi_scan.c b/drivers/scsi/scsi_scan.c
-index 0f0f243c2..95652cb2e 100644
+index 53a0af210..78c1d12fe 100644
 --- a/drivers/scsi/scsi_scan.c
 +++ b/drivers/scsi/scsi_scan.c
 @@ -989,11 +989,10 @@ static int scsi_add_lun(struct scsi_device *sdev, unsigned char *inq_result,
@@ -19986,7 +19986,7 @@ index 0f0f243c2..95652cb2e 100644
  	if ((sdev->scsi_level >= SCSI_2) && (inq_result[7] & 2) &&
  	    !(*bflags & BLIST_NOTQ)) {
 diff --git a/drivers/scsi/sd.c b/drivers/scsi/sd.c
-index a1b21ea14..7038740ce 100644
+index 66664d08c..ed0443c89 100644
 --- a/drivers/scsi/sd.c
 +++ b/drivers/scsi/sd.c
 @@ -3015,15 +3015,14 @@ sd_print_capacity(struct scsi_disk *sdkp,
@@ -20124,7 +20124,7 @@ index 23901a4c5..54d84aa0b 100644
  	{ .compatible = "qcom,sm6150", .data = &ubwc_2_0_hbb14, },
  	{ .compatible = "qcom,sm6350", .data = &ubwc_2_0_hbb14, },
 diff --git a/drivers/soundwire/qcom.c b/drivers/soundwire/qcom.c
-index 55678a30c..dda9e9ad1 100644
+index c5e48e8a8..f4b148c32 100644
 --- a/drivers/soundwire/qcom.c
 +++ b/drivers/soundwire/qcom.c
 @@ -93,6 +93,9 @@
@@ -20265,9 +20265,9 @@ index 55678a30c..dda9e9ad1 100644
  
  #ifdef CONFIG_DEBUG_FS
  	ctrl->debugfs = debugfs_create_dir("qualcomm-sdw", ctrl->bus.debugfs);
-@@ -1731,7 +1776,13 @@ static int __maybe_unused swrm_runtime_resume(struct device *dev)
- 
+@@ -1732,7 +1777,13 @@ static int __maybe_unused swrm_runtime_resume(struct device *dev)
  	clk_prepare_enable(ctrl->hclk);
+ 	enable_irq(ctrl->irq);
  
 -	if (ctrl->clock_stop_not_supported) {
 +	/*
@@ -20280,7 +20280,7 @@ index 55678a30c..dda9e9ad1 100644
  		reinit_completion(&ctrl->enumeration);
  		ctrl->reg_write(ctrl, SWRM_COMP_SW_RESET, 0x01);
  		usleep_range(100, 105);
-@@ -1790,7 +1841,7 @@ static int __maybe_unused swrm_runtime_suspend(struct device *dev)
+@@ -1791,7 +1842,7 @@ static int __maybe_unused swrm_runtime_suspend(struct device *dev)
  	int ret;
  
  	swrm_wait_for_wr_fifo_done(ctrl);
@@ -20290,7 +20290,7 @@ index 55678a30c..dda9e9ad1 100644
  		ctrl->intr_mask &= ~SWRM_INTERRUPT_STATUS_MASTER_CLASH_DET;
  		if (ctrl->version < SWRM_VERSION_2_0_0)
 diff --git a/drivers/tty/serial/qcom_geni_serial.c b/drivers/tty/serial/qcom_geni_serial.c
-index a851b8f0e..76eba7d93 100644
+index dbb1bb716..7688ce38b 100644
 --- a/drivers/tty/serial/qcom_geni_serial.c
 +++ b/drivers/tty/serial/qcom_geni_serial.c
 @@ -530,6 +530,9 @@ static void qcom_geni_serial_handle_rx_fifo(struct uart_port *uport, bool drop)
@@ -20327,7 +20327,7 @@ index a851b8f0e..76eba7d93 100644
  	.set_termios = qcom_geni_serial_set_termios,
  	.startup = qcom_geni_serial_startup,
  	.request_port = qcom_geni_serial_request_port,
-@@ -2156,7 +2159,7 @@ static const struct qcom_geni_device_data sa8255p_qcom_geni_console_data = {
+@@ -2162,7 +2165,7 @@ static const struct qcom_geni_device_data sa8255p_qcom_geni_console_data = {
  
  static const struct qcom_geni_device_data qcom_geni_uart_data = {
  	.console = false,
@@ -20337,10 +20337,10 @@ index a851b8f0e..76eba7d93 100644
  	.set_rate = geni_serial_set_rate,
  	.power_on = geni_se_resources_activate,
 diff --git a/drivers/ufs/core/ufshcd.c b/drivers/ufs/core/ufshcd.c
-index ca8329052..1d1b8826b 100644
+index 4339b33c0..3b1199207 100644
 --- a/drivers/ufs/core/ufshcd.c
 +++ b/drivers/ufs/core/ufshcd.c
-@@ -9550,7 +9550,12 @@ static void ufshcd_async_scan(void *data, async_cookie_t cookie)
+@@ -9594,7 +9594,12 @@ static void ufshcd_async_scan(void *data, async_cookie_t cookie)
  
  out:
  	ufshcd_release(hba);
@@ -20354,7 +20354,7 @@ index ca8329052..1d1b8826b 100644
  
  	if (ret)
  		dev_err(hba->dev, "%s failed: %d\n", __func__, ret);
-@@ -11318,7 +11323,9 @@ int ufshcd_init(struct ufs_hba *hba, void __iomem *mmio_base, unsigned int irq)
+@@ -11368,7 +11373,9 @@ int ufshcd_init(struct ufs_hba *hba, void __iomem *mmio_base, unsigned int irq)
  	INIT_DELAYED_WORK(&hba->ufs_rtc_update_work, ufshcd_rtc_work);
  
  	/* Set the default auto-hiberate idle timer value to 150 ms */
@@ -20366,7 +20366,7 @@ index ca8329052..1d1b8826b 100644
  			    FIELD_PREP(UFSHCI_AHIBERN8_SCALE_MASK, 3);
  	}
 diff --git a/drivers/ufs/host/ufs-qcom.c b/drivers/ufs/host/ufs-qcom.c
-index 954be9343..e32a8691c 100644
+index 08f83d789..a39055f6c 100644
 --- a/drivers/ufs/host/ufs-qcom.c
 +++ b/drivers/ufs/host/ufs-qcom.c
 @@ -15,6 +15,7 @@
@@ -20537,10 +20537,10 @@ index 954be9343..e32a8691c 100644
  
  	return 0;
  }
-@@ -3012,6 +3087,8 @@ static const struct ufs_qcom_drvdata ufs_qcom_sa8255p_drvdata = {
- 
+@@ -3017,6 +3092,8 @@ static const struct ufs_qcom_drvdata ufs_qcom_sa8255p_drvdata = {
  static const struct of_device_id ufs_qcom_of_match[] __maybe_unused = {
  	{ .compatible = "qcom,ufshc" },
+ 	{ .compatible = "qcom,milos-ufshc", .data = &ufs_qcom_milos_drvdata },
 +	{ .compatible = "qcom,sm6225-ufshc" },
 +	{ .compatible = "qcom,sm6350-ufshc" },
  	{ .compatible = "qcom,sm8550-ufshc", .data = &ufs_qcom_sm8550_drvdata },
@@ -20669,10 +20669,10 @@ index d3fad0fcf..8145390d4 100644
  };
  MODULE_DEVICE_TABLE(of, dwc3_qcom_of_match);
 diff --git a/drivers/usb/dwc3/gadget.c b/drivers/usb/dwc3/gadget.c
-index ee8372356..29e8ab241 100644
+index a76f669a7..68c5d5052 100644
 --- a/drivers/usb/dwc3/gadget.c
 +++ b/drivers/usb/dwc3/gadget.c
-@@ -2448,7 +2448,7 @@ static int dwc3_gadget_wakeup(struct usb_gadget *g)
+@@ -2478,7 +2478,7 @@ static int dwc3_gadget_wakeup(struct usb_gadget *g)
  	int			ret;
  
  	if (!dwc->wakeup_configured) {
@@ -20681,7 +20681,7 @@ index ee8372356..29e8ab241 100644
  		return -EINVAL;
  	}
  
-@@ -2458,7 +2458,7 @@ static int dwc3_gadget_wakeup(struct usb_gadget *g)
+@@ -2488,7 +2488,7 @@ static int dwc3_gadget_wakeup(struct usb_gadget *g)
  		return -ESHUTDOWN;
  	}
  	if (!dwc->gadget->wakeup_armed) {
@@ -20690,7 +20690,7 @@ index ee8372356..29e8ab241 100644
  		spin_unlock_irqrestore(&dwc->lock, flags);
  		return -EINVAL;
  	}
-@@ -2479,7 +2479,7 @@ static int dwc3_gadget_func_wakeup(struct usb_gadget *g, int intf_id)
+@@ -2509,7 +2509,7 @@ static int dwc3_gadget_func_wakeup(struct usb_gadget *g, int intf_id)
  	int			link_state;
  
  	if (!dwc->wakeup_configured) {
@@ -21213,7 +21213,7 @@ index b0ab4f5ac..34c0c820e 100644
  	}
  
 diff --git a/net/qrtr/ns.c b/net/qrtr/ns.c
-index bcb090ee7..e46977b8b 100644
+index 820957322..8e264eb05 100644
 --- a/net/qrtr/ns.c
 +++ b/net/qrtr/ns.c
 @@ -327,8 +327,43 @@ static int server_del(struct qrtr_node *node, unsigned int port, bool bcast)
@@ -21260,7 +21260,7 @@ index bcb090ee7..e46977b8b 100644
  	return announce_servers(sq);
  }
  
-@@ -745,6 +780,10 @@ int qrtr_ns_init(void)
+@@ -744,6 +779,10 @@ int qrtr_ns_init(void)
  	qrtr_ns.bcast_sq.sq_node = QRTR_NODE_BCAST;
  	qrtr_ns.bcast_sq.sq_port = QRTR_PORT_CTRL;
  
@@ -21272,7 +21272,7 @@ index bcb090ee7..e46977b8b 100644
  	 * to decrease the qrtr module reference count to guarantee that it
  	 * remains zero after the ns socket is created, otherwise, executing
 diff --git a/sound/soc/codecs/lpass-rx-macro.c b/sound/soc/codecs/lpass-rx-macro.c
-index 282a6aaa9..2c6233674 100644
+index 1737d525c..4f21a04ce 100644
 --- a/sound/soc/codecs/lpass-rx-macro.c
 +++ b/sound/soc/codecs/lpass-rx-macro.c
 @@ -3,6 +3,7 @@
@@ -21381,7 +21381,7 @@ index dbc5795b9..2ee4211ee 100644
  			version = LPASS_CODEC_VERSION_2_5;
  			break;
 diff --git a/sound/soc/codecs/wcd937x.c b/sound/soc/codecs/wcd937x.c
-index 0dd05604f..b792613ff 100644
+index 7ffbb445f..99da1313f 100644
 --- a/sound/soc/codecs/wcd937x.c
 +++ b/sound/soc/codecs/wcd937x.c
 @@ -547,9 +547,6 @@ static int wcd937x_codec_aux_dac_event(struct snd_soc_dapm_widget *w,
@@ -21630,7 +21630,7 @@ index 0dd05604f..b792613ff 100644
  
  	SOC_SINGLE_EXT("HPHL Switch", WCD937X_HPH_L, 0, 1, 0,
  		       wcd937x_get_swr_port, wcd937x_set_swr_port),
-@@ -2976,6 +3050,10 @@ static void wcd937x_remove(struct platform_device *pdev)
+@@ -2986,6 +3060,10 @@ static void wcd937x_remove(struct platform_device *pdev)
  static const struct of_device_id wcd937x_of_match[] = {
  	{ .compatible = "qcom,wcd9370-codec" },
  	{ .compatible = "qcom,wcd9375-codec" },

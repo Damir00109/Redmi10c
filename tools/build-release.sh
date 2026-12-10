@@ -15,7 +15,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 JOBS="${JOBS:-$(nproc)}"
-KERN_OUT="$ROOT/out/build/linux-7.3"
+KERN_OUT="$ROOT/out/build/linux-7.3.8"
 DIST="$ROOT/dist"
 MAKE_ARCH=(ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-)
 
