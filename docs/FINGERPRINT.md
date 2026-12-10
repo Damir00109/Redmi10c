@@ -491,3 +491,32 @@ fallback — сам кадр). Когда будет палец — один п�
   а `0x1d` — `-1032`. Нужен vendor REE/storage слой.
 
 Полный разбор и план port'а vendor HAL: `docs/FINGERPRINT-STORAGE-PORT.md`.
+
+### 2026-12-10: база v7.3.8 и живые проверки питания/SPI
+
+Ветка `feature/fingerprint` переведена на Linux 7.3.8 (`kernel.patch`
+перегенерирован, конфликт только `ufs-qcom`). Собран и загружен
+fp-образ; проверено на телефоне:
+
+- TA `sileadta` загружается, `silead_fp INIT ret=0`,
+  `dev_id=6`, 4.8 МГц, `dev=silead_spi`.
+- `0x0e INIT(0x80064,0x493e00,0x64000,0)` → **chip id `0x6135a080`**
+  (SPI реально работает).
+- `0x1b INIT2("silead@fp")` → **status 0**, flags `0x00200038`
+  (bit0=0 — storage-стиль заглушки подтверждён).
+- `0x39 GET_OTP` → данные; `0x38 CHECK_ESD` → **4**; `0x56` img info
+  64×64; `0x52 TEST_IMAGE_CAPTURE` (send_mod4, 0x1000, mode 3) →
+  **status 0, 4096 байт** (кадр нулевой) — bulk-read в TEE работает.
+- `0x1c LOAD_TEMPLATE` с dummy → **0** (no-op); `0x1d SAVE_TEMPLATE`
+  → **-1032**, size 0. Статический вывод о storage-заглушке
+  подтверждён живьём.
+- `0x02`/`0x03` без пальца → `-1026` (нет кадра, 505 мс); с пальцем
+  не проверялось (сессия пользователя).
+- IRQ `msmgpio 83 Edge silead_fp`; gpio100/104 `out high`,
+  gpio83 `in high`; `pm6125_l9` 1.8 В с потребителями
+  `silead_fp-vddio/-avdd`.
+
+`tools/ta-load.c` дополнен: `test` теперь использует
+`capture_test_frame()` (был -1012), `enroll` после `0x09` сразу
+делает `0x04→0x02→0x05→0x06` в том же инстансе TA (session-only),
+добавлены `tpltest` и `cfgextern`.
