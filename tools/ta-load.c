@@ -2617,6 +2617,76 @@ authsnap_done:
 		send_cmd(fd, req.app_id, 0x39, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x0d, 0, 0, 0, 0);
 		send_cmd(fd, req.app_id, 0x50, 0, 0, 0, 0);
+	} else if (argc > 3 && !strcmp(argv[3], "tpltest")) {
+		static uint8_t tbuf[0x1000];
+
+		power_cycle();
+		send_mod2(fd, req.app_id, 0x59, 8, 0x1003);
+		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
+		send_mod(fd, req.app_id, 0x20, 14);
+		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
+		/* 0x1c LOAD_TEMPLATE with a dummy buffer, extern off */
+		memset(tbuf, 0, sizeof(tbuf));
+		g_data_in = tbuf;
+		g_data_in_len = 4;
+		g_dlen = 4;
+		g_size8 = 4;
+		send_mod4(fd, req.app_id, 0x1c, 4, 1, 0, 0);
+		printf("TPL: 0x1c extern-off status=%d rsp0=%#x\n",
+		       (int32_t)g_last_rx[4], (uint32_t)g_last_rx[0]);
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		/* 0x1d SAVE_TEMPLATE */
+		g_dlen = 0x1000;
+		g_frame_out = tbuf;
+		send_mod4(fd, req.app_id, 0x1d, 0x1000, 0, 0, 0);
+		printf("TPL: 0x1d status=%d size=%u\n",
+		       (int32_t)g_last_rx[4], (uint32_t)g_last_rx[0]);
+		g_frame_out = NULL;
+		g_dlen = 0x1000;
+	} else if (argc > 3 && !strcmp(argv[3], "cfgextern")) {
+		uint32_t field = argc > 4 ? strtoul(argv[4], NULL, 0) : 0x6400000F;
+		uint32_t val = argc > 5 ? strtoul(argv[5], NULL, 0) : 1;
+		static uint8_t pkg[64], tbuf[0x1000];
+		uint32_t total = 24, magic = 0x511EADCF;
+		uint32_t rs = 16, plen = 4;
+
+		memcpy(pkg, &total, 4);
+		memcpy(pkg + 4, &magic, 4);
+		memcpy(pkg + 8, &rs, 4);
+		memcpy(pkg + 12, &field, 4);
+		memcpy(pkg + 16, &plen, 4);
+		memcpy(pkg + 20, &val, 4);
+
+		power_cycle();
+		send_mod2(fd, req.app_id, 0x59, 8, 0x1003);
+		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
+		send_mod(fd, req.app_id, 0x20, 14);
+		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
+		g_data_in = pkg;
+		g_data_in_len = sizeof(pkg);
+		g_dlen = sizeof(pkg);
+		g_size8 = sizeof(pkg);
+		send_mod4(fd, req.app_id, 0x1a, (uint32_t)sizeof(pkg), 0, 0, 0);
+		printf("CFG: field %#x=%u status=%d\n", field, val,
+		       (int32_t)g_last_rx[4]);
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		memset(tbuf, 0, sizeof(tbuf));
+		g_data_in = tbuf;
+		g_data_in_len = 4;
+		g_dlen = 4;
+		g_size8 = 4;
+		send_mod4(fd, req.app_id, 0x1c, 4, 1, 0, 0);
+		printf("CFG: 0x1c after field %#x status=%d\n", field,
+		       (int32_t)g_last_rx[4]);
+		g_data_in = NULL;
+		g_data_in_len = 0;
+		g_dlen = 0x1000;
 	} else if (argc > 3 && !strcmp(argv[3], "spi")) {
 		uint32_t dev = argc > 4 ? strtoul(argv[4], NULL, 0) : 14;
 
