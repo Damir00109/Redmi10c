@@ -2518,7 +2518,7 @@ authsnap_done:
 		g_dlen = 0x10000;
 		g_dump = 1;
 		printf("TOUCH_NOW\n");
-		send_mod2(fd, req.app_id, 0x52, 0, 0);        /* TEST_IMAGE_CAPTURE */
+		capture_test_frame(fd, req.app_id, 1);
 		send_cmd(fd, req.app_id, 0x54, 0, 0, 0, 0);   /* TEST_IMAGE_FINISH */
 	} else if (argc > 3 && !strcmp(argv[3], "scanid")) {
 		uint32_t id;
@@ -2788,6 +2788,16 @@ authsnap_done:
 		}
 		send_cmd(fd, req.app_id, 0x09, 0, 0, 0, 0);
 		printf("ENROLL: end status %d\n", (int32_t)g_last_rx[4]);
+		/* SESSION-ONLY: same TA instance, auth without 0x11/unload */
+		send_cmd(fd, req.app_id, 0x04, 0, 0, 0, 0);
+		printf("AUTH: start status %d\n", (int32_t)g_last_rx[4]);
+		send_cmd(fd, req.app_id, 0x02, 0, 0, 0, 0);
+		printf("AUTH: capture status %d\n", (int32_t)g_last_rx[4]);
+		send_cmd(fd, req.app_id, 0x05, 0, 0, 0, 0);
+		printf("AUTH: step status %d id %u\n",
+		       (int32_t)g_last_rx[4], (uint32_t)g_last_rx[0]);
+		send_cmd(fd, req.app_id, 0x06, 0, 0, 0, 0);
+		printf("AUTH: end status %d\n", (int32_t)g_last_rx[4]);
 		free(tpl);
 	} else if (argc > 3 && !strcmp(argv[3], "stepfile")) {
 		static uint8_t key_data[256];
