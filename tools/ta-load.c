@@ -3002,6 +3002,82 @@ authsnap_done:
 			sleep_ms(200);
 		}
 		printf("FMON done\n");
+	} else if (argc > 3 && !strcmp(argv[3], "navdump")) {
+		static uint8_t fbuf[0x1000];
+		int i, j;
+
+		power_cycle();
+		send_mod2(fd, req.app_id, 0x59, 8, 0x1003);
+		send_cmd(fd, req.app_id, 0x1f, 2, 0, 0, 0);
+		send_mod(fd, req.app_id, 0x20, 14);
+		send_cmd(fd, req.app_id, 0x0e, 0x80064, 0x493e00, 0x64000, 0);
+		send_cfg(fd, req.app_id);
+		send_init2(fd, req.app_id, name);
+		send_cmd(fd, req.app_id, 0x0d, 0, 0, 0, 0);
+		send_cmd(fd, req.app_id, 0x0a, 0, 0, 0, 0);
+		/* drain stale nav events */
+		for (i = 0; i < 20; i++) {
+			send_cmd(fd, req.app_id, 0x03, 0, 0, 0, 0);
+			send_cmd(fd, req.app_id, 0x0b, 0, 0, 0, 0);
+			sleep_ms(100);
+		}
+		printf("NAVDUMP: touch and HOLD 15s (fresh event)\n");
+		fflush(stdout);
+		for (i = 0; i < 600; i++) {
+			int ev;
+
+			send_cmd(fd, req.app_id, 0x03, 0, 0, 0, 0);
+			ev = (int32_t)g_last_rx[4];
+			if (ev == 8) {
+				printf("NAVDUMP: 0x03 down at %d\n", i);
+				break;
+			}
+			send_cmd(fd, req.app_id, 0x0b, 0, 0, 0, 0);
+			ev = (int32_t)g_last_rx[4];
+			if (ev == 8) {
+				printf("NAVDUMP: 0x0b down at %d\n", i);
+				break;
+			}
+			sleep_ms(100);
+		}
+		for (j = 0; j < 10; j++) {
+			uint64_t sum = 0, sq = 0;
+			int mn = 255, mx = 0, k, grad = 0;
+
+			memset(fbuf, 0, sizeof(fbuf));
+			g_dlen = 0x1000;
+			g_frame_out = fbuf;
+			send_mod4(fd, req.app_id, 0x52, 0x1000, 0, 0, 3);
+			g_frame_out = NULL;
+			g_dlen = 0x1000;
+			for (k = 0; k < 0x1000; k++) {
+				sum += fbuf[k];
+				sq += (uint64_t)fbuf[k] * fbuf[k];
+				if (fbuf[k] < mn) mn = fbuf[k];
+				if (fbuf[k] > mx) mx = fbuf[k];
+			}
+			for (k = 0; k < 0x1000 - 1; k++)
+				grad += fbuf[k] > fbuf[k+1] ?
+					fbuf[k] - fbuf[k+1] : fbuf[k+1] - fbuf[k];
+			printf("NAVDUMP %d: status=%d mean=%llu min=%d max=%d grad=%d\n",
+			       j, (int32_t)g_last_rx[4],
+			       (unsigned long long)(sum / 0x1000), mn, mx, grad);
+			fflush(stdout);
+			{
+				char fn[64];
+				FILE *fp;
+
+				snprintf(fn, sizeof(fn), "/tmp/nav-%d.pgm", j);
+				fp = fopen(fn, "wb");
+				if (fp) {
+					fprintf(fp, "P5\n64 64\n255\n");
+					fwrite(fbuf, 1, 0x1000, fp);
+					fclose(fp);
+				}
+			}
+			sleep_ms(300);
+		}
+		printf("NAVDUMP: done\n");
 	} else if (argc > 3 && !strcmp(argv[3], "spi")) {
 		uint32_t dev = argc > 4 ? strtoul(argv[4], NULL, 0) : 14;
 
