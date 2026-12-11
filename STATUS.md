@@ -1,12 +1,29 @@
 # Статус bring-up
 
-Обновлено: **2026-12-09**  
+Обновлено: **2026-12-11**  
 Устройство: **Xiaomi Redmi 10C `rain`/`fog`** (SM6225 «Khaje», вариант 3/64).  
 Linux: **7.3.8** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на разделе `cust`
 (слот `b`), Android сохранён на слоте `a`. Загрузка — прошивка `boot_b` +
 `set_active b` (на этом ABL `fastboot boot` отдаёт `Load Error`).
 Полная матрица по компонентам: [`docs/HARDWARE-MATRIX-2026-12-01.md`](docs/HARDWARE-MATRIX-2026-12-01.md).
 Автопроверка железа: `tools/hw-matrix.sh`.
+
+## 2026-12-11: fp-ядро v7.3.8 и повторный прогон
+
+- `boot_b` = `rootfs/out/boot-linux-fp.img` (7.3.8 + fp-драйверы),
+  `set_active b`, холодная загрузка: `running`, failed units **0**.
+- `tools/hw-matrix.sh`: **34 OK, 0 FAIL, 1 skip** (SIM отсутствует).
+- Камеры: rear 4080x3072, front 2592x1944, depth 1600x1200 — живые кадры.
+- Аудио (TTS-слова, тихо): Speaker и Earpiece играют, Mic пишет; новых
+  `q6asm/q6adm` ошибок при воспроизведении нет (только probe PA на старте).
+- HAL-порт отпечатка (bionic-chroot): `init=0`, `set_active_group=0`,
+  `auth=0`; снят вендорский enroll-трейс
+  (`0x10/0x11/0x1c/0x36/0x15/0x37/0x24/0x07`). Живой кадр/enroll ждут
+  касания.
+- Без SIM ModemManager не создаёт объект (`Failed to find a net port`),
+  GNSS/NMEA недоступны; проверить с SIM отдельно.
+- VCM: статический разбор в `docs/CAMERA.md` (PM8008 выключен и в стоке,
+  VDD — GPIO102, VDDIO — 1.8 В модуля).
 
 ## Релизная сборка 2026-12-09 (финализация)
 
