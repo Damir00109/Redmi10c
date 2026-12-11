@@ -415,6 +415,13 @@ int QSEECom_send_cmd(struct QSEECom_handle *handle, void *send_buf,
 	fprintf(stderr, "qseecom-shim: SEND cmd=0x%x slen=%u rlen=%u app=%u\n",
 		send_buf ? ((uint32_t *)send_buf)[0] : 0, send_len, rcv_len,
 		handle ? handle->app_id : g_app_id);
+	if (send_buf) {
+		uint32_t *q = send_buf;
+
+		fprintf(stderr,
+			"  req=%08x %08x %08x %08x %08x %08x %08x %08x\n",
+			q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7]);
+	}
 	memset(&req, 0, sizeof(req));
 	req.app_id = handle ? handle->app_id : g_app_id;
 	req.req_len = send_len;
@@ -472,12 +479,25 @@ int QSEECom_send_modified_cmd(struct QSEECom_handle *handle, void *send_buf,
 		"ih=%p fd=%d\n",
 		send_buf ? ((uint32_t *)send_buf)[0] : 0, send_len, rcv_len,
 		dlen, ihandle, fd);
+	if (send_buf) {
+		uint32_t *q = send_buf;
+
+		fprintf(stderr,
+			"  req=%08x %08x %08x %08x %08x %08x %08x %08x\n",
+			q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7]);
+	}
 	if (dlen && fd >= 0) {
 		data = mmap(NULL, dlen, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 		if (data == MAP_FAILED) {
 			fprintf(stderr, "qseecom-shim: mmap data failed\n");
 			data = NULL;
 		}
+	}
+	if (data && dlen >= 4) {
+		uint32_t *dd = data;
+
+		fprintf(stderr, "  data=%08x %08x %08x %08x %08x %08x %08x %08x\n",
+			dd[0], dd[1], dd[2], dd[3], dd[4], dd[5], dd[6], dd[7]);
 	}
 	memset(&req, 0, sizeof(req));
 	req.app_id = handle ? handle->app_id : g_app_id;
