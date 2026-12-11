@@ -182,3 +182,29 @@ VCM или сравнение вендорского CCI power-trace на уро
 - `docs/CAMERA-CHROMATIX.md` — разбор вендорских `.bin`.
 - `tools/camera/` — `raincam`, `camshot.sh`, `raw2png.py`, отладочные
   утилиты (`i2cack`, `i2cerr`, `eetool`, `dactest.sh`).
+
+## 2026-12-11: статический разбор питания VCM (DTBO + Chromatix)
+
+Разобрал стоковый `dtbo.img` (Android DTBO: BE-заголовок, 32 записи,
+`dtc -I dtb -O dts`) и `com.qti.sensormodule.c3q_sunny_s5kjn1.bin`
+(`tools/qti-chromatix-parser --json`).
+
+- В камера-оверлее `qcom,actuator0` (`cci-master = 0`) объявляет
+  `cam_vaf-supply = <&L5P>` (2.8 В), и `__symbols__` действительно
+  связывает его с **PM8008 L5P**.
+- Но `khaje.dtsi` держит `&pm8008_8`/`&pm8008_9` в `status = "disable"`,
+  а `fog.dtsi`/`fog-khaje-idp-nopmi-overlay.dts` его не включают.
+  L5P не регистрируется, и вендорский драйвер получает dummy-regulator
+  (`supply cam_vaf not found, using dummy regulator`).
+  **Вывод: гипотеза «VDD VCM не поднимается из-за отсутствия PM8008
+  L5P» неверна — в стоке PM8008 тоже выключен, а VCM работает.**
+- WL2866D даёт только DVDD1/DVDD2/AVDD1/AVDD2 (1.2/1.05/2.8/2.8 В);
+  1.8 В VDDIO — отдельный рейл модуля.
+- Chromatix `actuatorDriver`/`powerSetting` содержит только
+  `slaveAddr`/`registerData`/`delayUs` (I2C-записи и задержки), без
+  регуляторов/GPIO. Рейлами VCM управляет power-последовательность
+  сенсора: dummy `cam_vaf` + **GPIO102** (2.8 В load switch).
+
+Остаются: тайминг/полярность GPIO102, фактическое 1.8 В на VDDIO VCM
+(замер исключён), электрика CCI. Методика разбора DTBO/бина —
+`worklog/2026-12-11-vcm.md`.
