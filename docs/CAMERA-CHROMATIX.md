@@ -81,3 +81,33 @@ python3 tools/qti-chromatix-parser/chromatix_parser.py \
    `cam_vaf` поднят, но subdev open даёт `ENXIO`.
 3. **EEPROM/ISP**: разобрать `EEPROMDriverData`/`calibrationInfo` —
    AWB/LSC/AF-раскладка; применить в userspace ISP.
+
+## 2026-12-11: декодирован actuatorDriver (GT9764)
+
+Ключ: `data_offset` в таблице символов — это смещение **внутри секции
+данных** (`sec[1]`), а не файла. С `blob = raw[sec1_off:sec1_off+sec1_sz]`
+парсерный `_read_reg_array` читает и актуатор.
+
+Из `com.qti.sensormodule.c3q_sunny_s5kjn1.bin` (символы 2857–2860):
+
+- `actuatorDriver` (sym 5): **`slaveAddr = 0x18`** (8-bit) → 7-bit
+  **0x0c**, `addr_type = 1`, `data_type = 1` (8/8) — совпадает с
+  Android CCI `sid 0x0c`.
+- `powerSetting` 2857: одна запись питания `{seq_type=4, seq_val=0,
+  config_val=1, delay=4}` — это `SENSOR_VAF`/`CAM_VAF` (2.8 В) и
+  пауза, как в `cam_actuator_core.c` (там delay=2).
+- `regSetting` 2860 — **точная init-последовательность VCM**:
+  ```
+  0x00 = 0x00
+  0x02 = 0x02
+  0x06 = 0x40
+  0x07 = 0x6f
+  ```
+  (все 8-битные, `atype=1 dtype=1 op=0`).
+
+Сравнение с mainline `drivers/media/i2c/dw9768.c`: драйвер пишет
+`0x00=0`, затем `0x02=0` (PD off) и `0x02=1` (AAC on), а `0x06/0x07`
+пишет только если `aac_timing`/`clock_presc` отличаются от дефолта.
+То есть вендорская последовательность `0x02=2, 0x06=0x40, 0x07=0x6f`
+не совпадает. Это стоит привести к вендору, но на NACK по адресу
+(чип не подтверждает 0x0c ещё до первой записи) это не влияет.
