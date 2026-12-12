@@ -14,6 +14,12 @@ log() { echo "$(date -Is) $*" >> "$LOG"; }
 
 case "$1" in
   unbind)
+    # Keep the wedge-recovery timer away for the whole sleep transition: it
+    # would otherwise see hci0 gone (we just detached it) and bind the serdev
+    # back, aborting the sleep with qca_suspend -110.  Set the flag *before*
+    # the unbind so there is no window for that race.
+    mkdir -p /run
+    : > /run/rain-bt-suspended
     if [ ! -e "$DRV/$DEV" ]; then
       log "unbind: $DEV not bound"
       exit 0
@@ -26,6 +32,7 @@ case "$1" in
     fi
     ;;
   rebind)
+    rm -f /run/rain-bt-suspended
     # The controller comes back rfkill-soft-blocked after resume; clear it
     # and explicitly power hci0, otherwise bluetoothd sees DOWN/Powered:no.
     if [ -e "$DRV/$DEV" ]; then

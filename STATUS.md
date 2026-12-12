@@ -43,6 +43,13 @@ Linux: **7.3.8** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на раздел�
 - Камеры: AE-цикл до 4 шагов (front: mean 169→413), устойчивый gray-world
   AWB (R/G/B 138/146/144); переключение front→depth→rear без ребута
   проверено (все rc=0).
+- **Найден и исправлен ещё один suspend-баг:** `rain-bt-recover.timer`
+  (каждые 45 с) видел отвязанный suspend-шимом `hci0` и привязывал serdev
+  обратно → `qca_suspend -110`, 2 из 21 снов срывались. Фикс: флаг
+  `/run/rain-bt-suspended` (ставится **до** unbind, снимается в rebind),
+  recovery его уважает. После фикса: **20/20**, `fail` не растёт.
+- Ребут-стресс: 5/5 `systemctl reboot`, каждый — `running`, failed=0,
+  0 WARNING/Oops; hw-matrix после — 34/0/1.
 
 ## 2026-12-11: fp-ядро v7.3.8 и повторный прогон
 

@@ -16,6 +16,10 @@ log() { echo "$(date -Is) $*" >> "$LOG"; }
 # Adapter is present: nothing to do (also covers a user-powered-off radio).
 [ -e /sys/class/bluetooth/hci0 ] && exit 0
 
+# A sleep transition detached the serdev on purpose; do not bind it back
+# (that races with the freeze and makes qca_suspend abort the whole sleep).
+[ -e /run/rain-bt-suspended ] && exit 0
+
 # Do not fight a deliberately rfkill-blocked radio.
 if rfkill list bluetooth 2>/dev/null | grep -q "Soft blocked: yes"; then
 	log "hci0 missing but bluetooth is soft-blocked; skip"
