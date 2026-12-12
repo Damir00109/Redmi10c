@@ -1,12 +1,30 @@
 # Статус bring-up
 
-Обновлено: **2026-12-10**  
+Обновлено: **2026-12-12**  
 Устройство: **Xiaomi Redmi 10C `rain`/`fog`** (SM6225 «Khaje», вариант 3/64).  
 Linux: **7.3.8** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на разделе `cust`
 (слот `b`), Android сохранён на слоте `a`. Загрузка — прошивка `boot_b` +
 `set_active b` (на этом ABL `fastboot boot` отдаёт `Load Error`).
 Полная матрица по компонентам: [`docs/HARDWARE-MATRIX-2026-12-01.md`](docs/HARDWARE-MATRIX-2026-12-01.md).
 Автопроверка железа: `tools/hw-matrix.sh`.
+
+## 2026-12-12: suspend больше не паникует (BT unbind)
+
+- Причина паники при `systemctl suspend` (он делает unbind BT-сервиса):
+  upstream-баг 7.3.8 — `hci_unregister_dev()` сносит `hdev->debugfs`
+  **раньше**, чем `hci_uart_unregister_device()` закрывает протокол;
+  `qca_close()` затем зовёт `debugfs_remove()` по уже отрицательному
+  dentry `ibs`, а `simple_recursive_removal()` разыменовывает NULL
+  `d_inode` (`Ooops` в `down_write`, `Comm: rain-bt-suspend`).
+- Фикс (`drivers/bluetooth/hci_qca.c`): каталог `hciN-ibs` создаётся под
+  корнем debugfs, а не под `hdev->debugfs`, поэтому его время жизни
+  принадлежит драйверу и не зависит от `hci_unregister_dev()`.
+- Проверено на fp-ядре 7.3.8: unbind/bind BT без паники,
+  `systemctl suspend` → `success=1 fail=0`, **тот же `boot_id`**,
+  BT/сенсоры/regdom/Wi-Fi восстанавливаются после resume.
+- В cmdline загрузки `panic=0` заменён на **`panic=10`**: паника теперь
+  сама уходит в ребут, а не висит с логами на экране.
+- `tools/check-style.sh`: 0 errors, 2 warnings, 370 checks.
 
 ## Релизная сборка 2026-12-09 (финализация)
 

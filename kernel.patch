@@ -4426,10 +4426,36 @@ index 5378a2579..963f3801a 100644
  }
  
 diff --git a/drivers/bluetooth/hci_qca.c b/drivers/bluetooth/hci_qca.c
-index dfaf4861f..c5f03f499 100644
+index dfaf4861f..4371215ce 100644
 --- a/drivers/bluetooth/hci_qca.c
 +++ b/drivers/bluetooth/hci_qca.c
-@@ -1769,6 +1769,9 @@ static int qca_port_reopen(struct hci_uart *hu)
+@@ -657,6 +657,7 @@ static void qca_debugfs_init(struct hci_dev *hdev)
+ 	struct hci_uart *hu = hci_get_drvdata(hdev);
+ 	struct qca_data *qca = hu->priv;
+ 	struct dentry *ibs_dir;
++	char name[32];
+ 	umode_t mode;
+ 
+ 	if (!hdev->debugfs)
+@@ -665,7 +666,16 @@ static void qca_debugfs_init(struct hci_dev *hdev)
+ 	if (test_and_set_bit(QCA_DEBUGFS_CREATED, &qca->flags))
+ 		return;
+ 
+-	ibs_dir = debugfs_create_dir("ibs", hdev->debugfs);
++	/*
++	 * Keep this directory independent of hdev->debugfs.  The HCI core
++	 * removes hdev->debugfs in hci_unregister_dev(), which runs before
++	 * hci_uart_unregister_device() closes the protocol; qca_close() then
++	 * calls debugfs_remove() on the already-negative "ibs" dentry and
++	 * simple_recursive_removal() dereferences the NULL d_inode.  That
++	 * panics on unbind (e.g. the BT suspend shim).
++	 */
++	snprintf(name, sizeof(name), "%s-ibs", hdev->name);
++	ibs_dir = debugfs_create_dir(name, NULL);
+ 	qca->debugfs_ibs_dir = ibs_dir;
+ 
+ 	/* read only */
+@@ -1769,6 +1779,9 @@ static int qca_port_reopen(struct hci_uart *hu)
  
  	hci_uart_set_flow_control(hu, false);
  
@@ -4439,7 +4465,7 @@ index dfaf4861f..c5f03f499 100644
  	return 0;
  }
  
-@@ -1777,7 +1780,6 @@ static int qca_regulator_init(struct hci_uart *hu)
+@@ -1777,7 +1790,6 @@ static int qca_regulator_init(struct hci_uart *hu)
  	enum qca_btsoc_type soc_type = qca_soc_type(hu);
  	struct qca_serdev *qcadev;
  	int ret;
@@ -4447,7 +4473,7 @@ index dfaf4861f..c5f03f499 100644
  
  	/* Check for vregs status, may be hci down has turned
  	 * off the voltage regulator.
-@@ -1790,40 +1792,49 @@ static int qca_regulator_init(struct hci_uart *hu)
+@@ -1790,40 +1802,49 @@ static int qca_regulator_init(struct hci_uart *hu)
  		if (ret)
  			return ret;
  
@@ -4519,7 +4545,7 @@ index dfaf4861f..c5f03f499 100644
  	}
  
  	qca_set_speed(hu, QCA_INIT_SPEED);
-@@ -1837,7 +1848,12 @@ static int qca_regulator_init(struct hci_uart *hu)
+@@ -1837,7 +1858,12 @@ static int qca_regulator_init(struct hci_uart *hu)
  		ret = qca_send_power_pulse(hu, true);
  		if (ret)
  			return ret;
@@ -4533,7 +4559,7 @@ index dfaf4861f..c5f03f499 100644
  
  	default:
  		break;
-@@ -1914,6 +1930,15 @@ static int qca_configure_hfp_offload(struct hci_dev *hdev)
+@@ -1914,6 +1940,15 @@ static int qca_configure_hfp_offload(struct hci_dev *hdev)
  	return 0;
  }
  
@@ -4549,7 +4575,7 @@ index dfaf4861f..c5f03f499 100644
  static int qca_setup(struct hci_uart *hu)
  {
  	struct hci_dev *hdev = hu->hdev;
-@@ -2038,7 +2063,8 @@ static int qca_setup(struct hci_uart *hu)
+@@ -2038,7 +2073,8 @@ static int qca_setup(struct hci_uart *hu)
  	ret = qca_uart_setup(hdev, qca_baudrate, soc_type, ver,
  			firmware_name, rampatch_name);
  	if (!ret) {
@@ -4559,7 +4585,7 @@ index dfaf4861f..c5f03f499 100644
  		qca_debugfs_init(hdev);
  		hu->hdev->hw_error = qca_hw_error;
  		hu->hdev->reset = qca_reset;
-@@ -2314,9 +2340,18 @@ static int qca_hci_shutdown(struct hci_dev *hdev)
+@@ -2314,9 +2350,18 @@ static int qca_hci_shutdown(struct hci_dev *hdev)
  	timer_delete_sync(&qca->wake_retrans_timer);
  	timer_delete_sync(&qca->tx_idle_timer);
  
