@@ -38,6 +38,11 @@ Linux: **7.3.8** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на раздел�
   BT/сенсоры/regdom/Wi-Fi поднимаются после resume.
 - Заодно cmdline `panic=0` → **`panic=10`**: паника теперь сама уходит в
   ребут, а не висит с логами на экране.
+- Suspend soak: **5 циклов**, `success=5 fail=0`, `boot_id` один и тот же;
+  после каждого resume BT/Wi-Fi/regdom/сенсоры поднимаются, 0 failed units.
+- Камеры: AE-цикл до 4 шагов (front: mean 169→413), устойчивый gray-world
+  AWB (R/G/B 138/146/144); переключение front→depth→rear без ребута
+  проверено (все rc=0).
 
 ## 2026-12-11: fp-ядро v7.3.8 и повторный прогон
 
