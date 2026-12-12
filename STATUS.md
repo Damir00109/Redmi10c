@@ -59,6 +59,12 @@ Linux: **7.3.8** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на раздел�
   `CONFIG_CMDLINE_FORCE=y`, действует встроенный `CONFIG_CMDLINE`.
   Поэтому `panic=10` добавлен в `kernel.config` (проверено:
   `/sys/module/kernel/parameters/panic = 10`).
+- **Boot-шум `q6asm/q6adm -22` убран:** PulseAudio на старте пробовал
+  профиль `VoiceCall` — duplex (Mic+Earpiece) на `hw:0,0`, q6asm такой
+  `hw_params` отвергает (`-ENOMEM`), затем `close copp -22` /
+  `stream reg failed -22` (8 строк). Профиль убран из UCM (`raincall`
+  использует HiFi+Mic). Проверено: **0 ошибок**, `speaker-test` rc=0,
+  PA active, `journal_err` 63 → 8.
 - Запущен суточный soak (`tools/stability-soak.sh`), снимки в
   `/var/log/rain-soak.log`.
 
