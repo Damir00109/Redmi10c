@@ -43,6 +43,8 @@ static const char *type_name(uint32_t t)
 }
 
 static volatile int enroll_done;
+static volatile int auth_done;
+static int auth_status;
 static void *g_init_fn;
 static int g_dumped;
 static int g_frames;
@@ -214,6 +216,10 @@ static void notify_cb(void *p)
 		enroll_done = 1;
 		printf("ENROLL_DONE\n");
 	}
+	if (n->type == 5) {
+		auth_status = (int)n->result;
+		auth_done = 1;
+	}
 	if (n->type == 1 || n->type == 6 || n->type == 5)
 		dump_skt("/tmp/skt.raw");
 	if (n->type == 1 &&
@@ -339,23 +345,40 @@ int main(int argc, char **argv)
 		return 0;
 	}
 	if (!strcmp(mode, "enrollauth")) {
-		int i;
+		int w = 0, iv = 0;
 
 		r = pre_enroll ? pre_enroll() : -1;
 		printf("pre_enroll=%d\n", r);
+		/* No short timeout: the HAL keeps waiting for the user's touches. */
 		r = enroll ? enroll(buf, 0, secs) : -1;
-		printf("enroll=%d (quick taps, up to %d s)\n", r, secs);
+		printf("enroll=%d — touch the sensor repeatedly, waiting (no timeout)\n",
+		       r);
 		fflush(stdout);
-		for (i = 0; i < 45 && !enroll_done; i++)
+		while (!enroll_done) {
 			sleep(1);
-		printf("enroll_wait_done=%d after %d s\n", enroll_done, i);
+			if (++w % 10 == 0) {
+				printf("... waiting for enroll (%d s)\n", w);
+				fflush(stdout);
+			}
+		}
+		printf("ENROLL COMPLETE after %d s\n", w);
 		fflush(stdout);
 		if (post_enroll)
 			post_enroll();
 		memset(buf, 0, sizeof(buf));
 		r = auth(buf, sizeof(buf));
-		printf("auth=%d (same TA session, tap now)\n", r);
-		secs = 150;
+		printf("auth=%d — touch the sensor now, waiting (no timeout)\n", r);
+		fflush(stdout);
+		while (!auth_done) {
+			sleep(1);
+			if (++iv % 10 == 0) {
+				printf("... waiting for auth (%d s)\n", iv);
+				fflush(stdout);
+			}
+		}
+		printf("AUTH RESULT status=%d\n", auth_status);
+		fflush(stdout);
+		return 0;
 	} else if (!strcmp(mode, "enroll")) {
 		r = pre_enroll ? pre_enroll() : -1;
 		printf("pre_enroll=%d\n", r);
