@@ -70,27 +70,39 @@ capture() {
 
 AUTO=${AUTO:-1}
 if [ "$AUTO" = "1" ]; then
-	setctrl "$EXP" "$GAIN" "$DGAIN"
-	capture
-	STATS=$(python3 "$ROOT/tools/camera/rawstat.py" "$RAW" \
-		--width "$W" --height "$H" --stride "$STRIDE" 2>/dev/null || true)
-	MEAN=$(echo "$STATS" | sed -n 's/.*mean=\([0-9.]*\).*/\1/p')
-	if [ -n "$MEAN" ]; then
-		M=${MEAN%%.*}
-		if [ "$M" -lt 150 ] 2>/dev/null; then
-			GAIN=$((GAIN * 2))
-			[ "$GAIN" -gt "$GAIN_MAX" ] && GAIN=$GAIN_MAX
-			if [ "$GAIN" -eq "$GAIN_MAX" ]; then
-				EXP=$((EXP * 2))
-				[ "$EXP" -gt "$EXP_MAX" ] && EXP=$EXP_MAX
-			fi
-		elif [ "$M" -gt 700 ] 2>/dev/null; then
-			EXP=$((EXP / 2))
-			[ "$EXP" -lt "$EXP_MIN" ] && EXP=$EXP_MIN
-		fi
-		echo "auto-exposure: $STATS -> exposure=$EXP gain=$GAIN"
+	i=0
+	while [ "$i" -lt 4 ]; do
+		i=$((i + 1))
 		setctrl "$EXP" "$GAIN" "$DGAIN"
-	fi
+		capture
+		STATS=$(python3 "$ROOT/tools/camera/rawstat.py" "$RAW" \
+			--width "$W" --height "$H" --stride "$STRIDE" 2>/dev/null || true)
+		MEAN=$(echo "$STATS" | sed -n 's/.*mean=\([0-9.]*\).*/\1/p')
+		[ -n "$MEAN" ] || break
+		M=${MEAN%%.*}
+		echo "auto-exposure[$i]: mean=$M exposure=$EXP gain=$GAIN"
+		if [ "$M" -ge 350 ] && [ "$M" -le 600 ] 2>/dev/null; then
+			break
+		fi
+		if [ "$M" -lt 350 ] 2>/dev/null; then
+			# Too dark: open the shutter first, then raise analogue gain.
+			if [ "$EXP" -lt "$EXP_MAX" ]; then
+				EXP=$((EXP * 3 / 2))
+				[ "$EXP" -gt "$EXP_MAX" ] && EXP=$EXP_MAX
+			else
+				GAIN=$((GAIN * 3 / 2))
+				[ "$GAIN" -gt "$GAIN_MAX" ] && GAIN=$GAIN_MAX
+			fi
+		else
+			# Too bright: drop gain first to keep the image clean.
+			if [ "$GAIN" -gt 4 ]; then
+				GAIN=$((GAIN * 2 / 3))
+			else
+				EXP=$((EXP * 2 / 3))
+				[ "$EXP" -lt "$EXP_MIN" ] && EXP=$EXP_MIN
+			fi
+		fi
+	done
 fi
 
 capture
