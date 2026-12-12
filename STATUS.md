@@ -25,6 +25,11 @@ Linux: **7.3.8** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на раздел�
 - В cmdline загрузки `panic=0` заменён на **`panic=10`**: паника теперь
   сама уходит в ребут, а не висит с логами на экране.
 - `tools/check-style.sh`: 0 errors, 2 warnings, 370 checks.
+- Suspend soak: **5 циклов**, `success=5 fail=0`, `boot_id` неизменен;
+  после каждого resume BT/Wi-Fi/regdom/сенсоры поднимаются, 0 failed units.
+- Камеры: AE-цикл до 4 шагов (front: mean 169→413), устойчивый
+  gray-world AWB (R/G/B 138/146/144); переключение front→depth→rear без
+  ребута проверено.
 
 ## Релизная сборка 2026-12-09 (финализация)
 
