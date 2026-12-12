@@ -37,6 +37,17 @@ Linux: **7.3.8** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на раздел�
   recovery его уважает. После фикса: **20/20**, `fail` не растёт.
 - Ребут-стресс: 5/5 `systemctl reboot` — каждый `running`, failed=0,
   0 WARNING/Oops; hw-matrix после — 34/0/1.
+- **Стабильность:** UFS 1 ГБ запись/чтение — md5 совпал после
+  `drop_caches`, 0 ошибок; память 1.5 ГБ alloc+touch — без OOM/oops;
+  thermal 8×нагрузка 3 мин — failed=0; камеры 6 прогонов по 20 кадров —
+  rc=0, 0 warn; Wi-Fi/BT reconnect 3/3; sysrq-паника → авто-ребут,
+  pstore-лог сохранён.
+- **Грабли:** cmdline из boot-образа **игнорируется** — в ядре
+  `CONFIG_CMDLINE_FORCE=y`, действует встроенный `CONFIG_CMDLINE`.
+  Поэтому `panic=10` добавлен в `kernel.config` (проверено:
+  `/sys/module/kernel/parameters/panic = 10`).
+- Запущен суточный soak (`tools/stability-soak.sh`), снимки в
+  `/var/log/rain-soak.log`.
 
 ## Релизная сборка 2026-12-09 (финализация)
 
