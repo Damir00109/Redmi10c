@@ -77,7 +77,14 @@ def bayer_preview(px: np.ndarray, width: int, height: int, pattern: str,
 
     # White balance: gray-world by default, optional explicit R,G,B gains.
     if wb == "gray":
-        means = rgb.reshape(-1, 3).mean(axis=0)
+        # Robust gray-world: ignore black and near-clipped pixels so a bright
+        # window or a dark corner does not skew the channel gains.
+        flat = rgb.reshape(-1, 3)
+        luma = flat.mean(axis=1)
+        hi = np.percentile(luma, 99.0)
+        mask = (luma > max(black * 2.0, 8.0)) & (luma < hi * 0.98)
+        sel = flat[mask] if mask.any() else flat
+        means = sel.mean(axis=0)
         gains = means[1] / np.maximum(means, 1e-6)
     else:
         gains = np.array([float(x) for x in wb.split(",")], dtype=np.float32)
