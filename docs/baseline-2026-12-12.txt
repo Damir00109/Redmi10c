@@ -1,0 +1,183 @@
+
+##### DATE #####
+сб 12 дек 2026 08:58:05 UTC
+Sat Dec 12 08:58:05 UTC 2026
+ 08:58:05 up 2 min,  0 users,  load average: 0.68, 0.37, 0.14
+Linux rain-ubuntu 7.3.8-dirty #1 SMP PREEMPT Thu Dec 10 19:52:52 MSK 2026 aarch64 GNU/Linux
+
+##### CMDLINE #####
+console=tty0 console=ttyGS0,115200 console=ttyMSM0,115200n8 earlycon consoleblank=0 log_buf_len=2M pd_ignore_unused clk_ignore_unused fw_devlink=off deferred_probe_timeout=120 rcupdate.rcu_cpu_stall_timeout=20 rcupdate.rcu_cpu_stall_suppress=1
+
+##### SLOT #####
+Active slot: _b
+
+##### SYSTEMD #####
+running
+
+##### SERVICES_RUNNING #####
+ModemManager.service
+NetworkManager-dispatcher.service
+NetworkManager.service
+adbd.service
+bluetooth.service
+chrony.service
+dbus.service
+getty@tty1.service
+gnss-share.service
+hexagonrpcd-adsp-rootpd.service
+hexagonrpcd-adsp-sensorspd.service
+iio-sensor-proxy.service
+networkd-dispatcher.service
+polkit.service
+pulseaudio.service
+qrtr-ns.service
+raincall-monitor.service
+rmtfs.service
+rsyslog.service
+ssh.service
+systemd-journald.service
+systemd-logind.service
+systemd-resolved.service
+systemd-udevd.service
+tqftpserv.service
+udisks2.service
+uim-hotplug.service
+upower.service
+user@1000.service
+wpa_supplicant.service
+
+##### SERVICES_FAILED #####
+
+##### REMOTEPROC #####
+modem: running
+adsp: running
+
+##### POWER #####
+DEVTYPE=power_supply
+POWER_SUPPLY_NAME=bms
+POWER_SUPPLY_TYPE=Battery
+POWER_SUPPLY_STATUS=Full
+POWER_SUPPLY_HEALTH=Good
+POWER_SUPPLY_PRESENT=1
+POWER_SUPPLY_TECHNOLOGY=Li-ion
+POWER_SUPPLY_CYCLE_COUNT=47
+POWER_SUPPLY_VOLTAGE_NOW=4427000
+POWER_SUPPLY_VOLTAGE_OCV=4400000
+POWER_SUPPLY_CURRENT_NOW=186000
+POWER_SUPPLY_CHARGE_FULL_DESIGN=5096000
+POWER_SUPPLY_CHARGE_FULL=4622000
+POWER_SUPPLY_CHARGE_NOW=4589000
+POWER_SUPPLY_ENERGY_FULL=18828000
+POWER_SUPPLY_ENERGY_NOW=18686000
+POWER_SUPPLY_CAPACITY=100
+POWER_SUPPLY_TEMP=335
+POWER_SUPPLY_TEMP_AMBIENT=348
+POWER_SUPPLY_TYPE=Battery
+POWER_SUPPLY_MODEL_NAME=sh366101
+---
+DEVTYPE=power_supply
+OF_NAME=smb1351
+OF_FULLNAME=/soc/geniqup@4ac0000/i2c@4a88000/smb1351@55
+OF_COMPATIBLE_0=summit,smb1351
+OF_COMPATIBLE_N=1
+POWER_SUPPLY_NAME=battery
+POWER_SUPPLY_TYPE=Battery
+POWER_SUPPLY_STATUS=Charging
+POWER_SUPPLY_CHARGE_TYPE=Fast
+POWER_SUPPLY_HEALTH=Good
+POWER_SUPPLY_PRESENT=1
+POWER_SUPPLY_TECHNOLOGY=Li-ion
+
+##### NET #####
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+wlan0            UP             192.168.0.146/24 fe80::4ffc:56a8:7c4c:e379/64 
+---
+Connected to 50:fe:39:e3:93:13 (on wlan0)
+	SSID: Xiaomi_E4C4
+	freq: 5240.0
+	RX: 473561 bytes (2003 packets)
+	TX: 10409 bytes (66 packets)
+	signal: -45 dBm
+
+##### STORAGE #####
+NAME        MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS
+sda           8:0    0 53.5G  0 disk 
+├─sda1        8:1    0    8K  0 part 
+├─sda2        8:2    0   32M  0 part /mnt/persist
+├─sda3        8:3    0    1M  0 part 
+├─sda4        8:4    0    2M  0 part 
+├─sda5        8:5    0  512K  0 part 
+├─sda6        8:6    0  512K  0 part 
+├─sda7        8:7    0  128M  0 part 
+├─sda8        8:8    0 19.1G  0 part /
+├─sda9        8:9    0  8.5G  0 part 
+├─sda10       8:10   0   64K  0 part 
+├─sda11       8:11   0   64K  0 part 
+├─sda12       8:12   0   16M  0 part 
+├─sda13       8:13   0  128M  0 part 
+├─sda14       8:14   0   16M  0 part 
+├─sda15       8:15   0    8M  0 part 
+└─sda16     259:0    0 23.6G  0 part 
+sdb           8:16   0    8M  0 disk 
+├─sdb1        8:17   0    7M  0 part 
+---
+SDINDDK4-64G    
+
+##### THERMAL #####
+battery: 33500
+bms: 33500
+cpu-thermal: 37200
+cpuss-thermal: 37600
+modem-thermal: 36000
+gpu-thermal: 36400
+
+##### AUDIO #####
+ 0 [XiaomiRedmi10C ]: qcm6490 - Xiaomi-Redmi10C
+                      Xiaomi-Redmi10C
+---
+0	alsa_output.platform-sound.HiFi__Speaker__sink	module-alsa-card.c	s16le 2ch 44100Hz	SUSPENDED
+
+##### SENSORS #####
+active
+active
+inactive
+d 0
+
+##### I2C #####
+0-000c: dw9768
+0-0010: s5kjn1
+1-0028: hi556
+1-003c: ov02b1b
+2-0028: wl2866d
+2-0055: sh366101-fg
+2-0058: aw87xxx-mini
+3-002a: nxp-nci_i2c
+3-0055: smb1351-charger
+3-0060: wusb3801
+
+##### INPUT #####
+gpio-vibrator
+pm8941_pwrkey
+pm8941_resin
+Xiaomi-Redmi10C Headset Jack
+gpio-keys
+fts_ts
+
+##### DMESG_ERR_WARN_COUNT #####
+55
+---
+[   27.839373] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: ASoC error (-22): at snd_soc_pcm_component_prepare() on ab00000.remoteproc:glink-edge:apr:service@7:dais
+[   27.863197] qcom-q6adm aprsvc:service:4:8: cmd = 0x10327 return error = 0x2
+[   27.866107] qcom-q6adm aprsvc:service:4:8: DSP returned error[2]
+[   27.867885] qcom-q6adm aprsvc:service:4:8: Failed to close copp -22
+[   27.872848] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: q6asm_dai_prepare: stream reg failed ret:-22
+[   27.879492] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: ASoC error (-22): at snd_soc_pcm_component_prepare() on ab00000.remoteproc:glink-edge:apr:service@7:dais
+[   27.916649] qcom-q6adm aprsvc:service:4:8: cmd = 0x10327 return error = 0x2
+[   27.918958] qcom-q6adm aprsvc:service:4:8: DSP returned error[2]
+[   27.918973] qcom-q6adm aprsvc:service:4:8: Failed to close copp -22
+[   27.923103] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: q6asm_dai_prepare: stream reg failed ret:-22
+[   27.926502] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: ASoC error (-22): at snd_soc_pcm_component_prepare() on ab00000.remoteproc:glink-edge:apr:service@7:dais
+[   27.949738] qcom-q6asm aprsvc:service:4:7: DSP returned error[1]
+[   27.951784] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: Memory_map_regions failed
+[   27.951796] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: Audio Start: Buffer Allocation failed rc = -22
+[   27.951803] q6asm-dai ab00000.remoteproc:glink-edge:apr:service@7:dais: ASoC error (-12): at snd_soc_pcm_component_prepare() on ab00000.remoteproc:glink-edge:apr:service@7:dais

@@ -1,12 +1,43 @@
 # Статус bring-up
 
-Обновлено: **2026-12-11**  
+Обновлено: **2026-12-12**  
 Устройство: **Xiaomi Redmi 10C `rain`/`fog`** (SM6225 «Khaje», вариант 3/64).  
 Linux: **7.3.8** + `kernel.patch`; rootfs: **Ubuntu 26.04.1** на разделе `cust`
 (слот `b`), Android сохранён на слоте `a`. Загрузка — прошивка `boot_b` +
 `set_active b` (на этом ABL `fastboot boot` отдаёт `Load Error`).
 Полная матрица по компонентам: [`docs/HARDWARE-MATRIX-2026-12-01.md`](docs/HARDWARE-MATRIX-2026-12-01.md).
 Автопроверка железа: `tools/hw-matrix.sh`.
+
+## 2026-12-12: baseline, VCM закрыт софтово
+
+- `tools/hw-matrix.sh`: **34 OK, 0 FAIL, 1 skip** (SIM отсутствует);
+  baseline [`docs/baseline-2026-12-12.txt`](docs/baseline-2026-12-12.txt)
+  (+ `-dmesg.txt`), 0 WARNING/BUG/Oops.
+- `tools/check-style.sh`: **0 errors, 2 warnings, 370 checks**.
+- VCM GT9764: извлечена **применённая** запись живого `dtbo_a`
+  (`ro.boot.dtbo_idx=58`, всего 61 запись) — совпала с прежним разбором.
+  С реально открытой камерой вендор забирает **gpio102**
+  (`qcom,actuator0`, pinctrl active-high) — `CAM_VAF0` подтверждён
+  (прежнее «unclaimed» было снято при закрытой камере).
+- В fp-DTB убран `always-on` у `cam_vaf`: VDD (gpio102) теперь поднимается
+  **после** VDDIO на старте сессии (`s5kjn1` → `afvdd`). Проверено:
+  gpio102 low в буте, high в стриме. VCM всё равно NACK.
+- Итог по VCM: софтовые версии закрыты (адрес, 8/16-бит, 100k/400k/1M,
+  запись/чтение, сканы, рельсы, порядок питания) — нужен замер или
+  донорский модуль. Подробно: [`docs/CAMERA.md`](docs/CAMERA.md).
+- **Suspend паниковал — причина найдена и исправлена.** Это upstream-баг
+  7.3.8: `rain-bt-suspend` делает unbind serdev → `qca_close()` →
+  `debugfs_remove()` по уже отрицательному dentry `ibs`, потому что
+  `hci_unregister_dev()` сносит `hdev->debugfs` **раньше**, чем
+  `hci_uart_unregister_device()` закрывает протокол
+  (`simple_recursive_removal()` → NULL `d_inode`). Фикс в
+  `drivers/bluetooth/hci_qca.c`: каталог `hciN-ibs` создаётся под корнем
+  debugfs, а не под `hdev->debugfs`, поэтому его время жизни принадлежит
+  драйверу. Проверено на fp-ядре: unbind/bind BT без паники,
+  `systemctl suspend` → `success=1 fail=0`, **тот же `boot_id`**,
+  BT/сенсоры/regdom/Wi-Fi поднимаются после resume.
+- Заодно cmdline `panic=0` → **`panic=10`**: паника теперь сама уходит в
+  ребут, а не висит с логами на экране.
 
 ## 2026-12-11: fp-ядро v7.3.8 и повторный прогон
 
