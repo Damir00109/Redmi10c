@@ -1,12 +1,14 @@
 #!/bin/sh
 # Hourly stability snapshot for the Redmi 10C mainline bring-up.
 #
-#   stability-soak.sh [hours]
+#   stability-soak.sh [hours] [interval_seconds] [logfile]
 #
-# Appends one block per hour to /var/log/rain-soak.log so the run survives
-# adb/host disconnects.  Check with: tail -40 /var/log/rain-soak.log
+# Appends one block per interval (default 1 h) to /var/log/rain-soak.log so
+# the run survives adb/host disconnects.  For a quick in-session drift check
+# use e.g. `stability-soak.sh 24 300 /var/log/rain-soak-fast.log`.
 H=${1:-24}
-L=/var/log/rain-soak.log
+IV=${2:-3600}
+L=${3:-/var/log/rain-soak.log}
 i=0
 
 [ -w /var/log ] || exit 1
@@ -21,5 +23,5 @@ while [ "$i" -lt "$H" ]; do
 		echo "suspend=$(cat /sys/power/suspend_stats/success 2>/dev/null)/$(cat /sys/power/suspend_stats/fail 2>/dev/null)"
 		echo "ufs=$(df -h / | awk 'NR==2{print $3"/"$2}') wlan=$(iw dev wlan0 link 2>/dev/null | awk '/SSID/{print $2}') bt=$(hciconfig hci0 2>/dev/null | awk '/RUNNING/{print "up"}')"
 	} >>"$L" 2>&1
-	[ "$i" -lt "$H" ] && sleep 3600
+	[ "$i" -lt "$H" ] && sleep "$IV"
 done
