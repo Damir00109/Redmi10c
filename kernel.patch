@@ -9746,10 +9746,10 @@ index 000000000..abd2a18b9
 +}
 diff --git a/drivers/input/touchscreen/fts_spi/focaltech_flash.c b/drivers/input/touchscreen/fts_spi/focaltech_flash.c
 new file mode 100644
-index 000000000..fd28deb9f
+index 000000000..9e905774f
 --- /dev/null
 +++ b/drivers/input/touchscreen/fts_spi/focaltech_flash.c
-@@ -0,0 +1,1260 @@
+@@ -0,0 +1,1264 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + *
@@ -9850,7 +9850,11 @@ index 000000000..fd28deb9f
 +	cmd = FTS_CMD_READ_ID;
 +	ret = fts_read(&cmd, 1, id, 2);
 +	if (ret < 0) {
-+		FTS_ERROR("read boot id(0x%02x 0x%02x) fail", id[0], id[1]);
++		/* Known panel quirk: the boot id read fails and the driver
++		 * continues with the normal firmware check.  Keep it at
++		 * debug level so it does not show up as an error on every boot.
++		 */
++		FTS_DEBUG("read boot id(0x%02x 0x%02x) fail", id[0], id[1]);
 +		return ret;
 +	}
 +
@@ -20480,6 +20484,25 @@ index 67267304e..e8a13ba7c 100644
 +obj-$(CONFIG_SND_SOC_QDSP6_Q6VOICE) += q6cvp.o q6cvs.o q6mvm.o q6voice-common.o
 +obj-$(CONFIG_SND_SOC_QDSP6_Q6VOICE) += q6voice.o
 +obj-$(CONFIG_SND_SOC_QDSP6_Q6VOICE_DAI) += q6voice-dai.o
+diff --git a/sound/soc/qcom/qdsp6/q6afe.c b/sound/soc/qcom/qdsp6/q6afe.c
+index 9ac51c304..150d8776a 100644
+--- a/sound/soc/qcom/qdsp6/q6afe.c
++++ b/sound/soc/qcom/qdsp6/q6afe.c
+@@ -1038,6 +1038,14 @@ static int q6afe_callback(struct apr_device *adev, const struct apr_resp_pkt *da
+ 				wake_up(&afe->wait);
+ 			}
+ 			break;
++		case AFE_CMD_REMOTE_LPASS_CORE_HW_DEVOTE_REQUEST:
++			/*
++			 * The DSP asks the AP to drop the LPASS island core
++			 * vote.  The mainline driver never votes, so there is
++			 * nothing to release; just acknowledge it instead of
++			 * logging "Unknown cmd" on every boot.
++			 */
++			break;
+ 		default:
+ 			dev_err(afe->dev, "Unknown cmd 0x%x\n",	res->opcode);
+ 			break;
 diff --git a/sound/soc/qcom/qdsp6/q6cvp.c b/sound/soc/qcom/qdsp6/q6cvp.c
 new file mode 100644
 index 000000000..b638f938c
